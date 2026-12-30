@@ -2,7 +2,9 @@
 """Compile Algol 68 programs with the C back end (a68j.c.Compile), run them, and
 compare the results with those of native ga68, as run_jvm.py does for the JVM
 back end.  Programs without a native result are compared with the file
-NAME.out next to them, the output of the JVM back end (tests/c).
+NAME.out next to them, the output of the JVM back end (tests/c).  The modules
+that a program needs are compiled too: those in backend/lib and those named in
+its { dg-modules } mark.
 
 First build the compiler (backend/build.sh) and the runtime (see
 runtime/CMakeLists.txt).  Then, for example:
@@ -29,14 +31,27 @@ import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
+import modtest
 import run_jvm
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# These open a directory as a file, which Windows does not allow.
+NOT_ON_WINDOWS = ("genie-transput-read-1.a68", "posix-files-1.a68")
+
+
+class Failure(Exception):
+    """A module cannot be compiled: the status and the reason."""
+
+
+def frontend_failure(what, p):
+    status, reason = run_jvm.classify({}, p.returncode, "", p.stderr.decode("latin-1"))
+    return Failure(status, what + reason)
+
 
 class Compiler:
     def __init__(self, a):
-        self.work, self.modules, self.lock = None, set(), threading.Lock()
+        self.work, self.modules, self.lock = None, {}, threading.RLock()
         self.java, self.classes, self.build = a.java, a.classpath, os.path.abspath(a.build)
         with open(os.path.join(self.build, "config.json"), encoding="utf-8") as f:
             self.config = json.load(f)
@@ -74,25 +89,71 @@ class Compiler:
         """The C library of the runtime."""
         return "dll_dbg" if os.path.basename(os.path.dirname(self.libs[0])) == "Debug" else "dll"
 
-    def module(self, name, opt):
-        """The object file of the module NAME, which is compiled when a program first needs it."""
-        with self.lock:
-            obj = os.path.join(self.work, "module-" + name.lower() + ".o")
-            if name not in self.modules:
-                c = obj[:-2] + ".c"
-                opts = ["-fbuilding-libga68"] if name == "STANDARD" else []
-                p = self.to_c("lib/" + name.lower() + ".a68", c, opts, os.path.join(ROOT, "backend"))
-                if p.returncode == 0:
-                    p = subprocess.run(self.options(opt) + ["-c", c, "-o", obj], capture_output=True)
-                if p.returncode:
-                    sys.exit(f"cannot compile the module {name}:\n" + p.stderr.decode("utf-8", "replace")[:3000])
-                self.modules.add(name)
-            return obj
+    @staticmethod
+    def used(c):
+        """The modules that the C file C uses."""
+        with open(c, encoding="latin-1") as f:
+            return re.findall(r"^/\* Uses the module (\w+)\. \*/$", f.read(4096), re.M)
 
-    def to_exe(self, src, out, opt="-O2"):
-        with open(src, encoding="latin-1") as f:
-            modules = re.findall(r"^/\* Uses the module (\w+)\. \*/$", f.read(4096), re.M)
-        cmd = self.options(opt) + [src] + [self.module(m, opt) for m in modules] + self.libs + ["-o", out]
+    def objects(self, c, opt, own):
+        """The object files of the modules that the C file C uses, and of those that they use."""
+        found = {}
+        for name in self.used(c):
+            for obj in own[name] if name in own else self.module(name, opt):
+                found[obj] = True
+        return list(found)
+
+    def object(self, c, opt, name):
+        obj = c[:-2] + ".o"
+        p = subprocess.run(self.options(opt) + ["-c", c, "-o", obj], capture_output=True)
+        if p.returncode:
+            raise Failure("crash", f"C compiler, module {name}: " + p.stderr.decode("utf-8", "replace").strip()[:600])
+        return obj
+
+    def module(self, name, opt):
+        """The object files for the bundled module NAME, which is compiled when a program first needs it."""
+        with self.lock:
+            if name not in self.modules:
+                try:
+                    c = os.path.join(self.work, "module-" + name.lower() + ".c")
+                    opts = ["-fbuilding-libga68"] if name == "STANDARD" else []
+                    p = self.to_c("lib/" + name.lower() + ".a68", c, opts, os.path.join(ROOT, "backend"))
+                    if p.returncode:
+                        raise frontend_failure("", p)
+                    self.modules[name] = [self.object(c, opt, name)] + self.objects(c, opt, {})
+                except Failure as e:
+                    self.modules[name] = e
+            if isinstance(self.modules[name], Failure):
+                raise self.modules[name]
+            return self.modules[name]
+
+    def own_modules(self, f, opt):
+        """The modules that the program F brings along ({ dg-modules }): the
+        directory with their export data, and the object files by name."""
+        names = [m for m in modtest.modules_for(f) if m not in modtest.BUNDLED]
+        if not names:
+            return None, {}
+        path = os.path.join(self.work, os.path.splitext(os.path.basename(f))[0] + ".modules")
+        os.makedirs(path, exist_ok=True)
+        own = {}
+        for m in names:
+            src = modtest.module_source(f, m)
+            opts = ["-I" + path] + run_jvm.opts_for(src)
+            # The JVM back end writes the export data.
+            p = subprocess.run([self.java, "-XX:TieredStopAtLevel=1", "-cp", self.classes, "a68j.jvm.Compile"]
+                               + opts + [src, "-d", path], capture_output=True)
+            c = os.path.join(path, m + ".c")
+            if p.returncode == 0:
+                p = self.to_c(src, c, opts)
+            if p.returncode:
+                raise frontend_failure(m + ": ", p)
+            with open(c, encoding="latin-1") as x:
+                name = re.search(r"^void a68m_(\w+)_prelude\(a68_mut \*mut\) \{", x.read(), re.M).group(1)
+            own[name] = [self.object(c, opt, name)] + self.objects(c, opt, own)
+        return path, own
+
+    def to_exe(self, src, out, opt, own):
+        cmd = self.options(opt) + [src] + self.objects(src, opt, own) + self.libs + ["-o", out]
         if self.msvc:
             # The linker does not look for the main function in a library
             # unless it knows the subsystem.
@@ -131,11 +192,14 @@ def main():
         """The program made from F, or (None, status, reason)."""
         name = os.path.splitext(os.path.basename(f))[0]
         c, exe = os.path.join(work, name + ".c"), os.path.join(work, name + ".exe")
-        p = compiler.to_c(f, c, run_jvm.opts_for(f))
-        if p.returncode:
-            status, reason = run_jvm.classify({}, p.returncode, "", p.stderr.decode("latin-1"))
-            return None, status, reason
-        p = compiler.to_exe(c, exe, "-O" + a.opt)
+        try:
+            path, own = compiler.own_modules(f, "-O" + a.opt)
+            p = compiler.to_c(f, c, (["-I" + path] if path else []) + modtest.module_map_opts(f) + run_jvm.opts_for(f))
+            if p.returncode:
+                raise frontend_failure("", p)
+            p = compiler.to_exe(c, exe, "-O" + a.opt, own)
+        except Failure as e:
+            return None, *e.args
         if p.returncode:
             return None, "crash", "C compiler: " + p.stderr.decode("utf-8", "replace").strip()[:600]
         return exe, "", ""
@@ -175,6 +239,8 @@ def main():
                 return None
         if native.get("compile") != 0 or native.get("exit") == "timeout" or native.get("nondeterministic"):
             return None
+        if sys.platform == "win32" and os.path.basename(f) in NOT_ON_WINDOWS:
+            return f, "skipped", "not on Windows"
         exe, status, reason = build(f)
         failed = 0
         for gc in [gc for gc in a.gc or [None] for _ in range(a.repeat)] if exe else []:
@@ -200,7 +266,7 @@ def main():
         results = [r for r in ex.map(one, a.files) if r]
     counts = collections.Counter(status for _, status, _ in results)
     print(f"{len(results)} programs: " + ", ".join(f"{n} {s}" for s, n in counts.most_common()))
-    good = ("pass", "approx", "unsupported")
+    good = ("pass", "approx", "unsupported", "skipped")
     for f, status, reason in results:
         if status not in good or a.v and status == "unsupported":
             print(f"{status:12s} {os.path.basename(f)}: {reason}")

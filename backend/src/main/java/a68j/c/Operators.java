@@ -127,6 +127,8 @@ final class Operators {
         C.put("opabs_lcx", "a68_cx_abs(a68_cx_d($1))");
         C.put("oparg_lcx", "a68_cx_arg(a68_cx_d($1))");
         C.put("op$minus_lcx", "a68_new_cx_d(mut, $D, a68_cx_make(-$1->s[0].d, -$1->s[1].d))");
+        C.put("opconj_lcx", "a68_new_cx_d(mut, $D, a68_cx_make($1->s[0].d, -$1->s[1].d))");
+        C.put("op$plus_lcx", "$1");
         String[][] functions = {{"$plus", "add"}, {"$minus", "sub"}, {"$times", "mul"}, {"$over", "div"}};
         for (String[] f : functions) {
             C.put(f[0] + "_lcx_lcx", "a68_new_cx_d(mut, $D, a68_cx_" + f[1] + "(a68_cx_d($1), a68_cx_d($2)))");

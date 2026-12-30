@@ -514,11 +514,13 @@ final class Clauses {
         return null;
     }
 
-    /** ACCESS_CLAUSE: only the modules that are part of the runtime. */
+    /** ACCESS_CLAUSE: a revelation and the controlled clause. */
     String access(Node p) {
-        g.modules.check(p.sub.sub);
+        g.modules.ludes(p.sub, true);
         Node e = p.sub.next;
-        return g.adjust(g.unit(e), Gen.mode(e), p.type, p);
+        String value = g.adjust(g.unit(e), Gen.mode(e), p.type, p);
+        g.modules.ludes(p.sub, false);
+        return value;
     }
 
     String assertion(Node p) {

@@ -21,16 +21,13 @@ import a68j.jvm.JType;
 
 /**
  * A module is a C file of its own. Its declarations live in one frame, which
- * is made when a program first uses the module. For every public procedure
+ * is made when a program accesses the module ({@link #elaboration}). For every public procedure
  * and operator the file has a function with the same parameters, and for every
  * public tag a function that yields its value. Their names consist of the
  * module, the tag and a digest of its mode, so that a program knows them
  * without the module's source.
  */
 final class Modules {
-    /** The modules that the C back end can compile. */
-    private static final Set<String> KNOWN = Set.of("STANDARD");
-
     private final CGen g;
     private final Set<String> used = new TreeSet<>();
 
@@ -43,47 +40,22 @@ final class Modules {
         return used;
     }
 
-    /** Check that the back end has the modules that are named below P. */
-    void check(Node p) {
-        for (; p != null; p = p.next) {
-            if (p.attribute == Attribute.MODULE_DECLARATION && (g.facts.moduleHas(Attribute.POSTLUDE_PART)
-                    || g.facts.moduleHas(Attribute.REVELATION_PART))) {
-                throw new Unsupported(p, "module with a revelation or a postlude");
-            }
-            if (p.attribute == Attribute.DEF_PART) {
-                continue;
-            }
-            if (p.attribute == Attribute.MODULE_INDICANT && !p.symbol().equalsIgnoreCase("POSIX")
-                    && !KNOWN.contains(p.symbol().toUpperCase(java.util.Locale.ROOT))) {
-                throw new Unsupported(p, "module " + p.symbol());
-            }
-            check(p.sub);
-        }
-    }
-
     // ------------------------------------------------------------------
     // Programs that use a module.
     // ------------------------------------------------------------------
 
     /** The C function of the public procedure or operator T, which is declared if it is not yet. */
     String function(Tag t, Node at) {
-        use(t, at);
+        used.add(t.moif.name);
         g.external(signature(t, t.moif.name, at));
         return name(t, t.moif.name);
     }
 
     /** The C function that yields the value of the public tag T, which is declared if it is not yet. */
     String value(Tag t, Node at) {
-        use(t, at);
+        used.add(t.moif.name);
         g.external(valueSignature(t, t.moif.name, at));
         return name(t, t.moif.name) + "_v";
-    }
-
-    private void use(Tag t, Node at) {
-        if (!KNOWN.contains(t.moif.name)) {
-            throw new Unsupported(at, "module " + t.moif.name);
-        }
-        used.add(t.moif.name);
     }
 
     private String name(Tag t, String module) {
@@ -115,22 +87,65 @@ final class Modules {
     // The module itself.
     // ------------------------------------------------------------------
 
-    /** The function with the text BODY that elaborates the module, and the one that yields its frame. */
-    String elaboration(CharSequence body) {
+    /**
+     * The functions that every module has, for one whose declarations are
+     * elaborated by the text BODY. The prelude, called where the module is
+     * accessed, elaborates it for the first of the accesses that are active,
+     * after the text BEFORE, the preludes of the modules that it accesses.
+     * The postlude, called when an access ends, executes the text AFTER for
+     * the last of them. The declarations can be used after that too; a module
+     * that is used without an access is elaborated then.
+     */
+    String elaboration(String module, CharSequence body, CharSequence before, CharSequence after) {
         return """
                 static a68_obj *elaborate(a68_mut *mut) {
-                """ + body + """
-                }
+                %s}
 
                 /* The collector finds the frame here and does not move it. */
                 static a68_obj *module_frame;
+                static int64_t accesses;
+
+                %s {
+                  if (++accesses == 1) {
+                %s    module_frame = elaborate(mut);
+                  }
+                }
+
+                %s {
+                  if (--accesses == 0) {
+                %s  }
+                }
 
                 static a68_obj *module(a68_mut *mut) {
                   if (A68_UNLIKELY(!module_frame))
-                    module_frame = elaborate(mut);
+                    a68m_%s_prelude(mut);
                   return module_frame;
                 }
-                """;
+                """.formatted(body, lude(module, true), before, lude(module, false), after, module);
+    }
+
+    private static String lude(String module, boolean prelude) {
+        return "void a68m_" + module + (prelude ? "_prelude" : "_postlude") + "(a68_mut *mut)";
+    }
+
+    /**
+     * Call the preludes or the postludes of the modules named in P and its
+     * siblings, as GenClauses#revelationLudes: those of access clauses in the
+     * controlled clause too.
+     */
+    void ludes(Node p, boolean prelude) {
+        for (; p != null; p = p.next) {
+            if (p.attribute != Attribute.MODULE_INDICANT) {
+                ludes(p.sub, prelude);
+                continue;
+            }
+            String module = g.facts.moduleOf(p);
+            if (module != null) {
+                used.add(module);
+                g.external(lude(module, prelude));
+                g.line("a68m_" + module + (prelude ? "_prelude" : "_postlude") + "(mut);");
+            }
+        }
     }
 
     /** The functions for the public tag T of the module that is being compiled. */
@@ -168,7 +183,8 @@ final class Modules {
         return sb.append(result == JType.VOID ? "  " : "  return ").append(call).append(";\n}\n").toString();
     }
 
-    private static String moduleName(Node p) {
+    /** The name of the module that is defined below P. */
+    static String moduleName(Node p) {
         for (; p != null; p = p.next) {
             if (p.attribute == Attribute.DEFINING_MODULE_INDICANT) {
                 return p.symbol().toUpperCase(java.util.Locale.ROOT);

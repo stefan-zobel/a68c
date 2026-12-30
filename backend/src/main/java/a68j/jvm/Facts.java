@@ -44,14 +44,26 @@ public final class Facts {
         return g.moduleDef == null ? null : Gen.son(g.moduleDef, Attribute.ENQUIRY_CLAUSE);
     }
 
-    /** Whether the module has the part A, a revelation or a postlude. */
-    public boolean moduleHas(Attribute a) {
-        for (Node q = g.moduleText == null ? null : g.moduleText.sub; q != null; q = q.next) {
-            if (q.attribute == a) {
-                return true;
-            }
-        }
-        return false;
+    /** The part A of the text of the module, or null. */
+    private Node modulePart(Attribute a) {
+        return g.moduleText == null ? null : Gen.son(g.moduleText, a);
+    }
+
+    /** The modules that the module accesses, or null. */
+    public Node revelation() {
+        return modulePart(Attribute.REVELATION_PART);
+    }
+
+    /** The serial clause of the postlude of the module, or null. */
+    public Node postlude() {
+        Node p = modulePart(Attribute.POSTLUDE_PART);
+        return p == null || p.sub == null ? null : p.sub.next;
+    }
+
+    /** The name of the module that the MODULE_INDICANT P denotes, or null for one without a prelude. */
+    public String moduleOf(Node p) {
+        Tag t = a68j.front.Taxes.findTagGlobal(g.a68, p.symbolTable, Attribute.MODULE_SYMBOL, p.symbol());
+        return t == null || t.moif == null || Intrinsics.ludeClass(t.moif.name) == null ? null : t.moif.name;
     }
 
     /** The public tags of the module, in order. */

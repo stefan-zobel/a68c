@@ -3,6 +3,7 @@
 
 package a68j.c;
 
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -56,6 +57,22 @@ public final class Compile {
                         output = args[++i];
                     } else if (arg.startsWith("-I") && arg.length() > 2) {
                         a68.includePaths.add(arg.substring(2));
+                    } else if (arg.startsWith("-fmodules-map=")) {
+                        if (!moduleMap(a68, arg.substring("-fmodules-map=".length()), "-fmodules-map")) {
+                            return 1;
+                        }
+                    } else if (arg.startsWith("-fmodules-map-file=")) {
+                        String map = arg.substring("-fmodules-map-file=".length());
+                        String text;
+                        try {
+                            text = Files.readString(Path.of(map), StandardCharsets.ISO_8859_1);
+                        } catch (IOException e) {
+                            System.err.println("a68c: error: cannot read " + map);
+                            return 1;
+                        }
+                        if (!moduleMap(a68, text, map)) {
+                            return 1;
+                        }
                     } else if (arg.startsWith("-")) {
                         System.err.println("a68c: error: unrecognized command-line option '" + arg + "'");
                         return 1;
@@ -94,5 +111,15 @@ public final class Compile {
 
     private static void diagnostics(A68 a68) {
         a68.diagnostics.messages().forEach(System.err::println);
+    }
+
+    /** Use the MAP from modules to file names, which comes from WHERE. */
+    private static boolean moduleMap(A68 a68, String map, String where) {
+        a68j.front.Ref<String> message = a68j.front.Ref.box(null);
+        if (a68j.front.Imports.processModuleMap(a68, map, message)) {
+            return true;
+        }
+        System.err.println("a68c: error: " + where + ": " + message.get());
+        return false;
     }
 }

@@ -92,10 +92,21 @@ public final class CGen {
         line("a68_obj *env = 0;");
         makeFrame(program);
         if (module != null) {
-            modules.check(top);
             clauses.serial(module, a68.modes.VOID);
             line("return fr;");
-            functions.append(modules.elaboration(body));
+            CharSequence declarations = body;
+            indent = 2;
+            body = new StringBuilder();
+            modules.ludes(facts.revelation(), true);
+            CharSequence before = body;
+            body = new StringBuilder();
+            Node postlude = facts.postlude();
+            if (postlude != null) {
+                clauses.yields.put(postlude, a68.modes.VOID);
+                line(function(routineFor(postlude)) + "(mut, module_frame);");
+            }
+            modules.ludes(facts.revelation(), false);
+            functions.append(modules.elaboration(Modules.moduleName(top), declarations, before, body));
             facts.publicTags().forEach(t -> functions.append(modules.entries(t, module)));
         } else {
             unit(top);
