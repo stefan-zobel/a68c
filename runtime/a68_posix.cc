@@ -407,6 +407,12 @@ int64_t system_seek(int fd, const int64_t *at) {
   }
   int64_t n = _lseeki64(fd, at ? *at : 0, at ? SEEK_SET : SEEK_CUR);
 #else
+#ifdef __APPLE__
+  // On Linux /dev/null accepts every position and stays at 0.
+  struct stat s;
+  if (fstat(fd, &s) == 0 && S_ISCHR(s.st_mode) && !isatty(fd))
+    return 0;
+#endif
   int64_t n = lseek(fd, at ? static_cast<off_t>(*at) : 0,
                     at ? SEEK_SET : SEEK_CUR);
 #endif

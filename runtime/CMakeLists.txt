@@ -37,10 +37,11 @@ target_link_libraries(a68rt PUBLIC a68gc)
 target_compile_options(a68rt PRIVATE -fno-strict-aliasing
                        $<IF:$<BOOL:${MSVC}>,/W3,-Wall>)
 if(NOT MSVC)
-  target_compile_options(a68rt PRIVATE
+  target_compile_options(a68rt PRIVATE -ffp-contract=off
     $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions> $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
 endif()
 if(MSVC)
+  target_compile_options(a68rt PRIVATE /clang:-ffp-contract=off)
   target_include_directories(a68rt PRIVATE "${WHIPPET_DIR}/compat/msvc")
   target_compile_definitions(a68rt PRIVATE _CRT_SECURE_NO_WARNINGS
                              _CRT_NONSTDC_NO_WARNINGS)

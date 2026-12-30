@@ -40,6 +40,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NOT_ON_WINDOWS = ("genie-transput-read-1.a68", "posix-files-1.a68")
 
 
+def first_difference(expected, actual):
+    """The first line that differs, for the report."""
+    a, b = expected.splitlines(), actual.splitlines()
+    for i in range(max(len(a), len(b))):
+        x, y = (s[i][:80] if i < len(s) else "the end" for s in (a, b))
+        if x != y:
+            return [f"line {i + 1}: {y}, expected {x}"]
+    return []
+
+
 class Failure(Exception):
     """A module cannot be compiled: the status and the reason."""
 
@@ -255,7 +265,9 @@ def main():
                 if failed == 1:
                     # The messages of the collector with assertions are left out.
                     lines = [x for x in err.splitlines() if not x.startswith("DEBUG")]
-                    status, reason = now, " | ".join([why + (f" [{gc}]" if gc else "")] + lines[-3:])[:600]
+                    if rc != "timeout":
+                        lines += first_difference(native.get("stdout", ""), out)
+                    status, reason = now, " | ".join([why + (f" [{gc}]" if gc else "")] + lines[-4:])[:600]
             elif not failed:
                 status, reason = now, why
         if failed and a.repeat > 1:
