@@ -1,0 +1,347 @@
+// a68c C backend: rows and strings.
+// Licensed under the GNU GPL, version 3 or later.
+
+package a68j.c;
+
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import a68j.front.Attribute;
+import a68j.front.Moid;
+import a68j.front.Node;
+import a68j.front.Pack;
+import a68j.jvm.Facts;
+import a68j.jvm.Gen;
+import a68j.jvm.Gen.Unsupported;
+import a68j.jvm.JType;
+
+/** Rows: generators, displays, slices and selections. */
+final class Rows {
+    /** A68_MAX_DIMS in the runtime. */
+    static final int MAX_DIMS = 8;
+
+    private final CGen g;
+
+    Rows(CGen g) {
+        this.g = g;
+    }
+
+    // ------------------------------------------------------------------
+    // Modes.
+    // ------------------------------------------------------------------
+
+    /** The row mode M without FLEX; null for STRING. */
+    private Moid rigid(Moid m) {
+        m = JType.base(m);
+        if (m == g.a68.modes.STRING) {
+            return null;
+        }
+        return m.attribute == Attribute.FLEX_SYMBOL ? JType.base(m.sub) : m;
+    }
+
+    int dims(Moid m) {
+        Moid r = rigid(m);
+        return r == null ? 1 : r.dim;
+    }
+
+    Moid elementMode(Moid m) {
+        Moid r = rigid(m);
+        return r == null ? g.a68.modes.CHAR : JType.base(r.sub);
+    }
+
+    boolean isFlexible(Moid m) {
+        m = JType.base(m);
+        return m == g.a68.modes.STRING || m.attribute == Attribute.FLEX_SYMBOL;
+    }
+
+    // ------------------------------------------------------------------
+    // Generators.
+    // ------------------------------------------------------------------
+
+    /**
+     * Elaborate the bounds in DECLARER (null for none) for a value of mode
+     * M: pairs of C values in the order in which {@link #initial} takes them.
+     */
+    List<String[]> bounds(Node declarer, Moid m, Node at) {
+        if (declarer == null || !JType.base(m).hasRows) {
+            return List.of();
+        }
+        List<Node[]> nodes = g.facts.declarerBounds(declarer, m);
+        if (nodes == null) {
+            throw new Unsupported(at, "bounds of this declarer");
+        }
+        List<String[]> out = new ArrayList<>();
+        Map<Node[], String[]> known = new IdentityHashMap<>();
+        for (Node[] b : nodes) {
+            // A declarer that several fields share is elaborated once.
+            String[] pair = known.get(b);
+            if (pair == null) {
+                pair = new String[] {b[0] == null ? "1" : g.unit(b[0]), b[1] == null ? "0" : g.unit(b[1])};
+                known.put(b, pair);
+            }
+            out.add(pair);
+        }
+        return out;
+    }
+
+    private static final String[] EMPTY = {"1", "0"};
+
+    /** The initial value of a location of mode M whose rows have BOUNDS, or are empty when there are no more. */
+    String initial(Moid m, Iterator<String[]> bounds, Node at) {
+        JType t = g.type(m, at);
+        if (t == JType.ROW) {
+            List<String> pairs = new ArrayList<>();
+            for (int k = 0; k < dims(m); k++) {
+                String[] b = bounds.hasNext() ? bounds.next() : EMPTY;
+                pairs.add(b[0] + ", " + b[1]);
+            }
+            String r = g.temp(t, "a68_make_row(mut, &" + g.elements(m, at) + ", " + dims(m) + ", (const int64_t[]){"
+                    + String.join(", ", pairs) + "})");
+            Moid e = elementMode(m);
+            if (CGen.isPart(g.type(e, at))) {
+                String i = g.name();
+                g.open("for (int64_t " + i + " = 0; " + i + " < a68_elements(" + r + ")->s[0].l; " + i + "++) {");
+                String v = initial(e, bounds, at);
+                g.line("a68_elem_store(mut, " + r + ", " + i + ", " + v + ");");
+                g.close("}");
+            }
+            return r;
+        }
+        if (t != JType.STRUCT || !JType.base(m).hasRows) {
+            return g.skip(m, at);
+        }
+        String s = g.skip(m, at);
+        int i = 0;
+        for (Pack f = JType.base(m).pack; f != null; f = f.next, i++) {
+            if (JType.base(f.type).hasRows && CGen.isPart(g.type(f.type, at))) {
+                String v = initial(f.type, bounds, at);
+                g.line("a68_store(mut, " + s + ", &" + s + "->s[" + i + "], " + v + ");");
+            }
+        }
+        return s;
+    }
+
+    // ------------------------------------------------------------------
+    // Displays.
+    // ------------------------------------------------------------------
+
+    String string(String text) {
+        int[] c = text.codePoints().toArray();
+        return g.temp(JType.ROW, c.length == 0 ? "a68_string(mut, 0, 0)"
+                : "a68_string(mut, (const int32_t[]){" + java.util.Arrays.stream(c).mapToObj(Integer::toString)
+                        .collect(Collectors.joining(", ")) + "}, " + c.length + ")");
+    }
+
+    /** The row of the values of UNITS. */
+    String display(Node p, List<Node> units) {
+        Moid m = p.type;
+        if (units.isEmpty()) {
+            return g.skip(m, p);
+        }
+        if (dims(m) > 1) {
+            // Rows with one dimension less, whose elements are copied.
+            List<String> rows = new ArrayList<>();
+            for (Node u : units) {
+                rows.add(g.unit(u));
+            }
+            return g.temp(JType.ROW, "a68_row_of_rows(mut, &" + g.elements(m, p) + ", " + rows.size()
+                    + ", (a68_obj *[]){" + String.join(", ", rows) + "}, " + g.where(p) + ")");
+        }
+        Moid e = elementMode(m);
+        List<String> values = new ArrayList<>();
+        for (Node u : units) {
+            values.add(g.own(g.adjust(g.unit(u), Gen.mode(u), e, u), u, e));
+        }
+        return vector(m, values, p);
+    }
+
+    /** A new row [1 : n] of mode M with the n VALUES, which nothing else holds. */
+    private String vector(Moid m, List<String> values, Node at) {
+        JType t = g.type(elementMode(m), at);
+        String r = g.temp(JType.ROW, "a68_make_row(mut, &" + g.elements(m, at) + ", 1, (const int64_t[]){1, "
+                + values.size() + "})");
+        for (int i = 0; i < values.size(); i++) {
+            g.line(t.isPrimitive() ? elementPlace(r, String.valueOf(i), t) + " = " + values.get(i) + ";"
+                    : "a68_elem_store(mut, " + r + ", " + i + ", " + values.get(i) + ");");
+        }
+        return r;
+    }
+
+    // ------------------------------------------------------------------
+    // Slices.
+    // ------------------------------------------------------------------
+
+    private static String elementPlace(String row, String index, JType t) {
+        int size = t == JType.LONG || t == JType.DOUBLE || !t.isPrimitive() ? 8 : 4;
+        return CGen.place(t, "a68_elem_at(" + row + ", " + index + ", " + size + ")");
+    }
+
+    private boolean isName(Node p) {
+        return JType.of(g.a68, Gen.mode(p)) == JType.REF;
+    }
+
+    /** The mode of the row that PRIMARY yields or refers to. */
+    private Moid rowMode(Node primary) {
+        Moid m = JType.base(Gen.mode(primary));
+        return m.attribute == Attribute.REF_SYMBOL ? JType.base(m.sub) : m;
+    }
+
+    /** The row that PRIMARY yields or refers to. */
+    private String row(Node primary, Node at) {
+        String v = g.unit(primary);
+        g.type(rowMode(primary), at);
+        return isName(primary) ? g.units.value(v, primary, rowMode(primary), at) : v;
+    }
+
+    /** The index of the element that the SLICE P selects from ROW. */
+    private String index(Node p, String row) {
+        List<Node> subs = new ArrayList<>();
+        Facts.subscripts(p.sub.next, subs);
+        List<String> parts = new ArrayList<>();
+        for (int k = 0; k < subs.size(); k++) {
+            String sub = g.unit(subs.get(k));
+            parts.add(g.int64("a68_index(" + row + ", " + k + ", " + sub + ", " + g.where(p) + ")"));
+        }
+        return parts.size() == 1 ? parts.get(0) : g.int64(String.join(" + ", parts));
+    }
+
+    /** The value of the element, of mode M, that the SLICE P selects. */
+    String element(Node p, Moid m) {
+        String r = row(p.sub, p);
+        JType t = g.type(m, p);
+        return g.temp(t, elementPlace(r, index(p, r), t));
+    }
+
+    /** a[i] := e without making the name of the element. */
+    void assignElement(Node p, Node source, Node at) {
+        String r = row(p.sub, p);
+        String i = index(p, r);
+        Moid e = elementMode(rowMode(p.sub));
+        JType t = g.type(e, at);
+        String v = g.unit(source);
+        switch (t) {
+            case STRUCT -> g.line("a68_assign_struct(mut, " + elementPlace(r, i, t) + ", " + v + ");");
+            case ROW -> {
+                v = g.own(v, source, Gen.mode(source));
+                if (isFlexible(e)) {
+                    g.line("a68_elem_store(mut, " + r + ", " + i + ", " + v + ");");
+                } else {
+                    assign(g.temp(t, elementPlace(r, i, t)), v, e, at);
+                }
+            }
+            default -> g.line(t.isPrimitive() ? elementPlace(r, i, t) + " = " + v + ";"
+                    : "a68_elem_store(mut, " + r + ", " + i + ", " + v + ");");
+        }
+    }
+
+    /** Store the elements of the row FROM, which nothing else holds, in those of TO; both of mode M. */
+    void assign(String to, String from, Moid m, Node at) {
+        g.line("a68_assign_row(mut, " + to + ", " + from + ", &" + g.elements(m, at) + ", " + g.where(at) + ");");
+    }
+
+    String slice(Node p) {
+        Node primary = p.sub;
+        if (!g.facts.isElement(p)) {
+            return trimmed(p);
+        }
+        if (!isName(primary)) {
+            return element(p, p.type);
+        }
+        Moid e = elementMode(rowMode(primary));
+        if (g.type(e, p) == JType.STRUCT) {
+            return element(p, e);
+        }
+        String r = row(primary, p);
+        return g.temp(JType.REF, "a68_elem_ref(mut, " + r + ", " + index(p, r) + ")");
+    }
+
+    private String trimmed(Node p) {
+        String r = row(p.sub, p);
+        List<Node> items = new ArrayList<>();
+        Facts.indexerItems(p.sub.next, items);
+        String t = g.name();
+        g.line("a68_trim " + t + ";");
+        g.line("a68_trim_start(&" + t + ", " + r + ");");
+        for (Node q : items) {
+            if (q.attribute == Attribute.UNIT) {
+                String sub = g.unit(q);
+                g.line("a68_trim_sub(&" + t + ", " + sub + ", " + g.where(q) + ");");
+            } else {
+                trimmer(t, q);
+            }
+        }
+        String v = g.temp(JType.ROW, "a68_trim_end(mut, &" + t + ")");
+        return isName(p.sub) ? g.temp(JType.REF, "a68_location(mut, " + v + ")") : v;
+    }
+
+    /** [lower] : [upper] [AT at], or an empty trimmer. */
+    private void trimmer(String t, Node p) {
+        String lower = "0";
+        String upper = "0";
+        String at = "0";
+        List<String> flags = new ArrayList<>();
+        boolean colon = false;
+        for (Node q = p.sub; q != null; q = q.next) {
+            switch (q.attribute) {
+                case COLON_SYMBOL -> colon = true;
+                case AT_SYMBOL -> {
+                    q = q.next;
+                    at = g.unit(q);
+                    flags.add("A68_AT");
+                }
+                case UNIT -> {
+                    if (colon) {
+                        upper = g.unit(q);
+                        flags.add("A68_UPPER");
+                    } else {
+                        lower = g.unit(q);
+                        flags.add("A68_LOWER");
+                    }
+                }
+                default -> { }
+            }
+        }
+        if (p.sub != null) {
+            flags.add("A68_REVISED");
+        }
+        g.line("a68_trim_bounds(&" + t + ", " + (flags.isEmpty() ? "0" : String.join(" | ", flags)) + ", " + lower
+                + ", " + upper + ", " + at + ", " + g.where(p) + ");");
+    }
+
+    // ------------------------------------------------------------------
+    // Selections and coercions.
+    // ------------------------------------------------------------------
+
+    /** The row of the fields that the SELECTION P selects from a row of structures. */
+    String selection(Node p) {
+        Node secondary = p.sub.next;
+        String field = Gen.son(p.sub, Attribute.FIELD_IDENTIFIER).info.symbol;
+        int i = 0;
+        for (Pack f = elementMode(rowMode(secondary)).pack; !field.equals(f.text); f = f.next) {
+            i++;
+        }
+        String v = g.temp(JType.ROW, "a68_select_row(mut, " + row(secondary, p) + ", " + i + ")");
+        return isName(secondary) ? g.temp(JType.REF, "a68_location(mut, " + v + ")") : v;
+    }
+
+    String rowing(Node p) {
+        Node s = p.sub;
+        boolean name = JType.of(g.a68, p.type) == JType.REF;
+        Moid target = name ? JType.base(p.type).sub : p.type;
+        g.type(target, p);
+        String v = g.unit(s);
+        if (dims(target) > 1) {
+            return g.temp(name ? JType.REF : JType.ROW, "a68_add_dim" + (name ? "_name" : "") + "(mut, " + v + ")");
+        }
+        if (name) {
+            boolean struct = g.type(elementMode(target), p) == JType.STRUCT;
+            return g.temp(JType.REF, "a68_row_name(mut, " + v + ", " + (struct ? 1 : 0) + ")");
+        }
+        Moid e = elementMode(target);
+        return vector(target, List.of(g.own(g.adjust(v, s.type, e, s), s, e)), p);
+    }
+}

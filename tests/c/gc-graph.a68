@@ -1,0 +1,97 @@
+{ A random graph with cycles whose edges change all the time, a test of the
+  garbage collector: much of it is reachable on many ways, which a parallel
+  collector marks from several sides, and what is cut off from it is garbage
+  with cycles.  Prints check sums. }
+
+begin mode Node = struct (int id, mark, [1:4]ref Node edge);
+      ref Node none = nil;
+
+      long int seed := LENG 1234567;
+      proc random_int = (int n) int:
+         begin seed := (seed * LENG 16807) %* LENG 2147483647;
+               1 + SHORTEN (seed %* LENG n)
+         end;
+
+      proc put_int = (int n) void:
+         begin if n >= 10 then put_int (n % 10) fi;
+               putchar (REPR (n %* 10 + ABS "0"))
+         end;
+
+      int size = 20000, roots = 50;
+      [1:roots]ref Node root;
+      int made := 0;
+      proc new_node = ref Node:
+         begin made +:= 1;
+               heap Node n;
+               id of n := made; mark of n := 0;
+               for i to 4 do (edge of n)[i] := none od;
+               n
+         end;
+
+      { Replace the whole graph. }
+      proc build = void:
+         begin [1:size]ref Node all;
+               for i to size do all[i] := new_node od;
+               for i to size
+               do for j to 4 do (edge of all[i])[j] := all[random_int (size)] od od;
+               for i to roots do root[i] := all[random_int (size)] od
+         end;
+
+      { Visit what can be reached, with a stack of its own. }
+      int round := 0;
+      proc visit = (ref int count, sum) void:
+         begin round +:= 1;
+               count := 0; sum := 0;
+               flex[1:1000]ref Node stack;
+               int top := 0;
+               proc push = (ref Node n) void:
+                  if n :/=: none
+                  then if mark of n /= round
+                       then mark of n := round;
+                            if top = UPB stack
+                            then [1:2 * top]ref Node larger;
+                                 larger[1:top] := stack;
+                                 for i from top + 1 to 2 * top do larger[i] := none od;
+                                 stack := larger
+                            fi;
+                            top +:= 1;
+                            stack[top] := n
+                       fi
+                  fi;
+               for i to roots do push (root[i]) od;
+               while top > 0
+               do ref Node n = stack[top];
+                  stack[top] := none;
+                  top -:= 1;
+                  count +:= 1;
+                  sum := (sum * 31 + id of n) %* 65521;
+                  for j to 4 do push ((edge of n)[j]) od
+               od
+         end;
+
+      { Follow a random path. }
+      proc wander = ref Node:
+         begin ref Node n := root[random_int (roots)];
+               to 12
+               do ref Node next = (edge of n)[random_int (4)];
+                  if next :/=: none then n := next fi
+               od;
+               n
+         end;
+
+      to 3
+      do build;
+         to 4
+         do to 20000
+            do ref Node old = wander, new = new_node;
+               (edge of new)[1] := wander;
+               (edge of new)[2] := wander;
+               (edge of old)[random_int (4)] := new
+            od;
+            int count, sum;
+            visit (count, sum);
+            assert (count > 1000);
+            put_int (count); puts (" nodes, check sum "); put_int (sum); puts ("'n")
+         od
+      od
+end

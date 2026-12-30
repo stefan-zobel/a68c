@@ -1,0 +1,65 @@
+{ Rows and strings of very different sizes that live for different times, a
+  test of the garbage collector: the holes that the dead ones leave seldom fit
+  the new ones, so that the heap gets fragmented unless objects move.
+  Prints check sums. }
+
+begin mode Item = struct (string text, flex[1:0]int numbers);
+
+      long int seed := LENG 99991;
+      proc random_int = (int n) int:
+         begin seed := (seed * LENG 16807) %* LENG 2147483647;
+               1 + SHORTEN (seed %* LENG n)
+         end;
+
+      proc put_int = (int n) void:
+         begin if n >= 10 then put_int (n % 10) fi;
+               putchar (REPR (n %* 10 + ABS "0"))
+         end;
+
+      { Mostly small, sometimes large. }
+      proc random_size = int:
+         begin int limit := 8;
+               while limit < 20000 AND random_int (3) = 1 do limit *:= 4 od;
+               random_int (limit)
+         end;
+
+      proc text = (int n) string:
+         begin string s := "";
+               for i to n do s +:= REPR (ABS "a" + (i + n) %* 26) od;
+               s
+         end;
+      proc numbers = (int n) []int:
+         begin [1:n]int a;
+               for i to n do a[i] := n + i od;
+               a
+         end;
+
+      proc is_good = (ref Item i) bool:
+         begin int n = UPB text of i, k = UPB numbers of i;
+               bool good := true;
+               if n > 0
+               then good := (text of i)[1] = REPR (ABS "a" + (1 + n) %* 26)
+                            AND (text of i)[n] = REPR (ABS "a" + 2 * n %* 26)
+               fi;
+               for j to k do good := good AND (numbers of i)[j] = k + j od;
+               good
+         end;
+
+      int size = 2000;
+      [1:size]Item table;
+      for i to size do table[i] := ("", ()) od;
+      for round to 10
+      do { The first quarter of the table is replaced seldom. }
+         to 6000
+         do int k = (random_int (20) = 1 | random_int (size) | size % 4 + random_int (size - size % 4));
+            table[k] := (text (random_size), numbers (random_size))
+         od;
+         int chars := 0, ints := 0;
+         for i to size
+         do assert (is_good (table[i]));
+            chars +:= UPB text of table[i];
+            ints +:= UPB numbers of table[i]
+         od;
+         put_int (chars); puts (" characters, "); put_int (ints); puts (" numbers'n")
+      od
+end

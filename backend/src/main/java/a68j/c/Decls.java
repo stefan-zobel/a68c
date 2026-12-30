@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import a68j.front.Attribute;
+import a68j.front.Moid;
 import a68j.front.Node;
 import a68j.front.Tag;
 import a68j.jvm.Facts;
@@ -45,8 +46,8 @@ final class Decls {
             }
             case IDENTITY_DECLARATION, OPERATOR_DECLARATION -> {
                 for (Node q : definitions(d)) {
-                    boolean struct = g.type(q.tag.type, q) == JType.STRUCT;
-                    g.declare(q.tag, struct && !g.visibleBefore(q) ? "0" : g.skip(q.tag.type, q), q);
+                    boolean part = CGen.isPart(g.type(q.tag.type, q));
+                    g.declare(q.tag, part && !g.visibleBefore(q) ? "0" : g.skip(q.tag.type, q), q);
                 }
             }
             case VARIABLE_DECLARATION, PROCEDURE_VARIABLE_DECLARATION -> {
@@ -56,7 +57,7 @@ final class Decls {
                         g.declare(t, g.skip(JType.base(t.type).sub, q), q);
                     } else if (Facts.cellAtEntry(t)) {
                         g.ownLocations.add(t);
-                        g.declare(t, g.generate(JType.base(t.type).sub, q), q);
+                        g.declare(t, g.generate(JType.base(t.type).sub, List.of(), q), q);
                     } else {
                         g.declare(t, "0", q);
                     }
@@ -92,19 +93,37 @@ final class Decls {
                 }
             }
             case VARIABLE_DECLARATION, PROCEDURE_VARIABLE_DECLARATION -> {
+                // The bounds are elaborated once for all variables of the declaration.
+                List<String[]> bounds = null;
                 for (Node q : definitions(p)) {
-                    variable(q);
+                    Moid m = JType.base(q.tag.type).sub;
+                    if (bounds == null && !Facts.cellAtEntry(q.tag)) {
+                        bounds = g.rows.bounds(p.attribute == Attribute.VARIABLE_DECLARATION ? declarer(p) : null, m, q);
+                    }
+                    variable(q, bounds);
                 }
             }
             default -> throw new Unsupported(p, p.attribute.name());
         }
     }
 
-    private void variable(Node q) {
+    /** The declarer of the VARIABLE_DECLARATION P. */
+    private static Node declarer(Node p) {
+        while (p.sub.attribute == Attribute.VARIABLE_DECLARATION) {
+            p = p.sub;
+        }
+        Node q = p.sub;
+        if (q.attribute == Attribute.PUBLIC_SYMBOL) {
+            q = q.next;
+        }
+        return q.attribute == Attribute.QUALIFIER ? q.next : q;
+    }
+
+    private void variable(Node q, List<String[]> bounds) {
         Tag t = q.tag;
         boolean direct = g.facts.isDirect(t);
         if (!direct && !Facts.cellAtEntry(t)) {
-            g.store(t, g.generate(JType.base(t.type).sub, q), q);
+            g.store(t, g.generate(JType.base(t.type).sub, bounds, q), q);
         }
         if (q.next == null || q.next.attribute != Attribute.ASSIGN_SYMBOL) {
             return;
@@ -114,7 +133,7 @@ final class Decls {
             g.store(t, g.unit(source), q);
         } else {
             String name = g.load(t, q);
-            g.units.assign(name, true, g.unit(source), Gen.mode(source), q);
+            g.units.assignUnit(name, true, source, JType.base(t.type).sub, q);
         }
     }
 }

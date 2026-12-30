@@ -47,6 +47,7 @@ public final class CGen {
     final Clauses clauses = new Clauses(this);
     final Decls decls = new Decls(this);
     final Operators operators = new Operators(this);
+    final Rows rows = new Rows(this);
 
     /** The routine that is being generated. */
     Routine cur;
@@ -65,6 +66,7 @@ public final class CGen {
     /** The variables (of a mode REF M) whose name is their own location, never NIL. */
     final Set<Tag> ownLocations = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
     private final Map<Moid, String> descriptors = new IdentityHashMap<>();
+    private final Map<Moid, String> elementDescriptors = new IdentityHashMap<>();
     private final Map<String, String> files = new java.util.LinkedHashMap<>();
 
     private final Map<Node, Integer> order = new IdentityHashMap<>();
@@ -144,6 +146,18 @@ public final class CGen {
         return v;
     }
 
+    /** The name of a new C variable. */
+    String name() {
+        return "t" + temps++;
+    }
+
+    /** A new variable for an index, EXPR. */
+    String int64(String expr) {
+        String v = name();
+        line("int64_t " + v + " = " + expr + ";");
+        return v;
+    }
+
     /** A new variable that the branches of a clause set to its value of mode M; null for VOID. */
     String result(Moid m, Node at) {
         JType t = type(m, at);
@@ -164,7 +178,12 @@ public final class CGen {
     JType type(Moid m, Node at) {
         JType t = JType.of(a68, m);
         switch (t) {
-            case ROW -> throw new Unsupported(at, "row");
+            case ROW -> {
+                if (rows.dims(m) > Rows.MAX_DIMS) {
+                    throw new Unsupported(at, "row with more than " + Rows.MAX_DIMS + " dimensions");
+                }
+                return t;
+            }
             case UNION -> throw new Unsupported(at, "union");
             case OBJECT -> throw new Unsupported(at, "mode " + JType.base(m).attribute);
             default -> {
@@ -200,6 +219,12 @@ public final class CGen {
         };
     }
 
+    /** The C lvalue of type T at ADDRESS. */
+    static String place(JType t, String address) {
+        String c = ctype(t);
+        return "*(" + c + (c.endsWith("*") ? "*" : " *") + ")" + address;
+    }
+
     /** The descriptor of the structures of mode M. */
     String descriptor(Moid m, Node at) {
         Moid s = JType.base(m);
@@ -207,6 +232,10 @@ public final class CGen {
         if (known != null) {
             return known;
         }
+        // Known from here on: a structure can have rows of its own mode.
+        String name = "struct_" + descriptors.size();
+        descriptors.put(s, name);
+        types.append("static const a68_desc ").append(name).append(";\n");
         List<Integer> pointers = new ArrayList<>();
         List<Integer> chars = new ArrayList<>();
         List<String> parts = new ArrayList<>();
@@ -216,17 +245,45 @@ public final class CGen {
             if (!t.isPrimitive()) {
                 pointers.add(n);
             }
-            if (t == JType.STRUCT) {
-                parts.add("{" + n + ", &" + descriptor(f.type, at) + "}");
+            if (isPart(t)) {
+                parts.add(part(n, f.type, at));
             }
             if (JType.base(f.type) == a68.modes.CHAR) {
                 chars.add(n);
             }
         }
-        String name = "struct_" + descriptors.size();
         describe(name, n, pointers, parts, chars);
-        descriptors.put(s, name);
         return name;
+    }
+
+    /** Whether values of the type T belong to the object that holds them. */
+    static boolean isPart(JType t) {
+        return t == JType.STRUCT || t == JType.ROW;
+    }
+
+    private String part(int slot, Moid m, Node at) {
+        return JType.of(a68, m) == JType.ROW
+                ? "{" + slot + ", A68_ROW, " + rows.dims(m) + ", &" + elements(m, at) + "}"
+                : "{" + slot + ", A68_STRUCT, 0, &" + descriptor(m, at) + "}";
+    }
+
+    /** The descriptor of the elements of the rows of mode M. */
+    String elements(Moid m, Node at) {
+        Moid e = rows.elementMode(m);
+        JType t = type(e, at);
+        if (!isPart(t)) {
+            return t == JType.LONG || t == JType.DOUBLE ? "a68_longs" : t.isPrimitive() ? "a68_ints" : "a68_pointers";
+        }
+        String known = elementDescriptors.get(e);
+        if (known == null) {
+            known = "elements_" + elementDescriptors.size();
+            elementDescriptors.put(e, known);
+            types.append("static const a68_desc ").append(known).append(";\n");
+            String part = part(0, e, at);
+            types.append("static const a68_desc ").append(known).append(" = {0, 0, 1, 1, 0,\n  0, ")
+                    .append(array("a68_part", List.of(part))).append(", 0, 8};\n");
+        }
+        return known;
     }
 
     private void describe(String name, int slots, List<Integer> pointers, List<String> parts, List<Integer> chars) {
@@ -460,21 +517,42 @@ public final class CGen {
         return switch (t) {
             case VOID -> null;
             case STRUCT -> temp(t, "a68_skip_struct(mut, &" + descriptor(m, at) + ")");
+            case ROW -> temp(t, "a68_empty_row(mut, &" + elements(m, at) + ", " + rows.dims(m) + ")");
             default -> "0";
         };
     }
 
-    /** A structure is copied when it gets a new holder, unless the unit P made it. */
+    /**
+     * The value of the unit P for an identity or a parameter: a structure or
+     * a row is copied, unless it is new or can never change.
+     */
     String copy(String value, Node p, Moid m) {
-        if (JType.of(a68, m) != JType.STRUCT || facts.needsNoCopy(p)) {
-            return value;
-        }
-        return temp(JType.STRUCT, "a68_copy_struct(mut, " + value + ")");
+        return facts.needsNoCopy(p) ? value : copyValue(value, m, p);
     }
 
-    /** A new location for a value of mode M, which is SKIP at first. */
-    String generate(Moid m, Node at) {
+    /** The value of the unit P for a new holder that can change it. */
+    String own(String value, Node p, Moid m) {
+        return Facts.isFresh(p) ? value : copyValue(value, m, p);
+    }
+
+    private String copyValue(String value, Moid m, Node at) {
+        return switch (JType.of(a68, m)) {
+            case STRUCT -> temp(JType.STRUCT, "a68_copy_struct(mut, " + value + ")");
+            case ROW -> temp(JType.ROW, "a68_copy_row(mut, " + value + ", &" + elements(m, at) + ")");
+            default -> value;
+        };
+    }
+
+    /**
+     * A new location for a value of mode M, which is SKIP at first, or for
+     * rows has the BOUNDS of the declarer ({@link Rows#bounds}).
+     */
+    String generate(Moid m, List<String[]> bounds, Node at) {
         JType t = type(m, at);
+        if (JType.base(m).hasRows) {
+            String v = rows.initial(m, bounds.iterator(), at);
+            return t == JType.STRUCT ? v : temp(JType.REF, "a68_location(mut, " + v + ")");
+        }
         if (t == JType.STRUCT) {
             return skip(m, at);
         }
@@ -536,7 +614,9 @@ public final class CGen {
                 yield adjust(unit(e), e.type, p.type, p);
             }
             case CALL -> units.call(p);
-            case GENERATOR -> generate(p.type.sub, p);
+            case GENERATOR -> generate(p.type.sub, rows.bounds(p.sub.next, p.type.sub, p), p);
+            case SLICE -> rows.slice(p);
+            case ROWING -> rows.rowing(p);
             case ROUTINE_TEXT -> {
                 Routine r = routineFor(p);
                 yield temp(JType.PROC, "a68_proc(mut, (void *)" + function(r) + ", fr)");

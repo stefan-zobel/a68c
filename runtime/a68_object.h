@@ -29,6 +29,15 @@
    - names of the fields of structures (a68_field_name): the structure and
      the number of the field.  The name of a field that is a structure is the
      pointer to that structure instead.
+   - rows (a68_row): the bounds and strides, and a pointer to the elements.
+     The name of a row is a location that holds the row.
+   - elements of rows (descriptors with a size of elements): their number,
+     followed by the elements without gaps, of 4 or 8 bytes.  Several rows
+     can share them.  Elements that are structures or rows are objects of
+     their own.
+   - names of the elements of rows (a68_elem_name): the elements and an
+     index.  The name of an element that is a structure is the pointer to that
+     structure instead.
    - procedures (a68_proc_desc): the function and its environment.
    - frames: slot 0 is the frame of the enclosing routine, followed by the
      values that inner routines use. */
@@ -54,10 +63,14 @@ typedef struct a68_obj {
 
 typedef struct a68_desc a68_desc;
 
-/* A field that is a structure. */
+/* A field or an element that is a structure or a row: a part, which is copied
+   with the object that it belongs to. */
+enum { A68_STRUCT, A68_ROW };
 typedef struct a68_part {
-  uint32_t slot;
-  const a68_desc *desc;
+  uint16_t slot;
+  uint8_t kind;
+  uint8_t dims;         /* of a row */
+  const a68_desc *desc; /* of the structure, or of the elements of the row */
 } a68_part;
 
 struct a68_desc {
@@ -69,7 +82,36 @@ struct a68_desc {
   const uint16_t *pointers;
   const a68_part *parts;
   const uint16_t *chars;
+  /* The size of an element, or 0 if this describes no elements.  For
+     elements only npointers (whether they are pointers) and the part (if
+     they are parts) are used otherwise. */
+  uint32_t elem;
 };
+
+/* A row. */
+typedef struct a68_dim {
+  int64_t lwb, upb, stride;
+} a68_dim;
+
+typedef struct a68_row {
+  uintptr_t header;
+  a68_obj *elements;
+  int64_t offset; /* the index of the first element */
+  /* How to get from an element of ELEMENTS to one of this row, 16 bits for
+     each step, the lowest first: 0 ends the path, A68_THROUGH_NAME follows a
+     name, and I + 1 selects field I of a structure. */
+  uint64_t path;
+  int64_t spare; /* whether a68_append may use the room after the last element */
+  a68_dim dim[];
+} a68_row;
+
+#define A68_THROUGH_NAME 0xffff
+#define A68_MAX_DIMS 8
+#define A68_ROW_SLOTS(dims) (4 + 3 * (dims))
+
+static inline void *a68_element(a68_obj *elements, int64_t i, uint32_t size) {
+  return (char *)&elements->s[1] + i * (int64_t)size;
+}
 
 #define A68_SIZE(nslots) ((uint32_t)((8 + 8 * (nslots) + 15) & ~15))
 
@@ -78,6 +120,16 @@ struct a68_desc {
 
 static inline const a68_desc *a68_header_desc(uintptr_t header) {
   return (const a68_desc *)(header & ~A68_LIVE);
+}
+
+static inline size_t a68_elements_size(int64_t n, uint32_t elem) {
+  return (16 + (size_t)n * elem + 15) & ~(size_t)15;
+}
+
+/* The size of OBJ, which may be forwarded, with the descriptor DESC. */
+static inline size_t a68_object_size(const a68_obj *obj,
+                                     const a68_desc *desc) {
+  return desc->elem ? a68_elements_size(obj->s[0].l, desc->elem) : desc->size;
 }
 
 #endif

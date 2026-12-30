@@ -302,7 +302,7 @@ final class GenRows {
      * once (docs/ga68-bug-reports.md, entries 10 and 30). Here every row
      * gets the bounds that its declarer says.
      */
-    private static List<Node[]> declarerBounds(Gen g, Node declarer, Moid m) {
+    static List<Node[]> declarerBounds(Gen g, Node declarer, Moid m) {
         if (declarer == null) {
             return null;
         }
@@ -882,7 +882,7 @@ final class GenRows {
     static final ClassDesc CD_TRIM = ClassDesc.of("a68j.rt.Row$Trim");
 
     /** The subscripts (UNIT) and trimmers (TRIMMER) of an indexer, in order. */
-    private static void indexerItems(Node p, List<Node> out) {
+    static void indexerItems(Node p, List<Node> out) {
         for (Node q = p.sub; q != null; q = q.next) {
             switch (q.attribute) {
                 case UNIT, TRIMMER -> out.add(q);

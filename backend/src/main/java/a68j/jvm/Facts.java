@@ -161,6 +161,31 @@ public final class Facts {
         return GenUnits.ownedValue(g, p) || GenUnits.freshValue(p);
     }
 
+    /** Whether the value of P is new, so that nothing else can hold it. */
+    public static boolean isFresh(Node p) {
+        return GenUnits.freshValue(p);
+    }
+
+    /** The bounds in a declarer for a value of mode M (see GenRows#declarerBounds), or null. */
+    public List<Node[]> declarerBounds(Node declarer, Moid m) {
+        return GenRows.declarerBounds(g, declarer, m);
+    }
+
+    /** Whether the SLICE P selects one element. */
+    public boolean isElement(Node p) {
+        return GenRows.isElementAccess(g, p);
+    }
+
+    /** The subscripts of an indexer P; false if there are trimmers. */
+    public static boolean subscripts(Node p, List<Node> out) {
+        return GenRows.subscripts(p, out);
+    }
+
+    /** The subscripts (UNIT) and trimmers (TRIMMER) of an indexer. */
+    public static void indexerItems(Node p, List<Node> out) {
+        GenRows.indexerItems(p, out);
+    }
+
     /** The index of the field that the SELECTION P selects from a structure or its name, or -1. */
     public static int fieldIndex(Node p) {
         Moid m = JType.base(Gen.mode(p.sub.next));

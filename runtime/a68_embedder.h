@@ -56,6 +56,15 @@ gc_trace_object(struct gc_ref ref,
                 struct gc_heap *heap, void *trace_data) {
   a68_obj *obj = (a68_obj *)gc_ref_heap_object(ref);
   const a68_desc *desc = a68_header_desc(obj->header);
+  if (desc->elem) {
+    if (trace_edge && desc->npointers)
+      for (int64_t i = 0, n = obj->s[0].l; i < n; i++) {
+        a68_slot *slot = &obj->s[1 + i];
+        if (slot->p)
+          trace_edge(gc_edge(&slot->p), heap, trace_data);
+      }
+    return a68_object_size(obj, desc);
+  }
   if (trace_edge)
     for (uint32_t i = 0; i < desc->npointers; i++) {
       a68_slot *slot = &obj->s[desc->pointers[i]];
@@ -156,7 +165,8 @@ static inline void gc_atomic_forward_abort(struct gc_atomic_forward *fwd) {
 static inline size_t
 gc_atomic_forward_object_size(struct gc_atomic_forward *fwd) {
   GC_ASSERT(fwd->state == GC_FORWARDING_STATE_ACQUIRED);
-  return a68_header_desc(fwd->data)->size;
+  return a68_object_size((a68_obj *)gc_ref_heap_object(fwd->ref),
+                         a68_header_desc(fwd->data));
 }
 
 static inline void gc_atomic_forward_commit(struct gc_atomic_forward *fwd,

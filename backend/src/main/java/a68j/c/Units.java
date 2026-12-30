@@ -26,10 +26,10 @@ final class Units {
     }
 
     String denotation(Node p) {
-        if (JType.of(g.a68, p.type) == JType.ROW) {
-            throw new Unsupported(p, "string");
-        }
         Object v = g.facts.denotationValue(p);
+        if (JType.of(g.a68, p.type) == JType.ROW) {
+            return g.rows.string((String) v);
+        }
         return v == null ? null : CGen.constant(v);
     }
 
@@ -140,21 +140,41 @@ final class Units {
         return s.attribute == Attribute.IDENTIFIER && g.ownLocations.contains(s.tag);
     }
 
-    /** The slot that NAME, of a mode REF M with values of the type T, refers to. */
-    private String slot(String name, boolean own, Node at) {
-        return own ? name + "->s[0]" : "a68_at(" + name + ", " + g.where(at) + ")[0]";
+    /** The place that NAME, of a mode REF M with values of the type T, refers to, as a C lvalue. */
+    private String slot(String name, boolean own, JType t, Node at) {
+        return own ? name + "->s[0]." + CGen.member(t)
+                : CGen.place(t, "a68_at(" + name + ", " + g.where(at) + ")");
     }
 
-    /** Store VALUE of mode M in the location NAME; OWN: see {@link #isOwnLocation}. */
+    /** Store the value of the unit SOURCE in the location NAME for values of mode M. */
+    void assignUnit(String name, boolean own, Node source, Moid m, Node at) {
+        Moid sm = Gen.mode(source);
+        String v = g.unit(source);
+        if (g.type(sm, at) == JType.ROW) {
+            v = g.own(v, source, sm);
+            if (!g.rows.isFlexible(m)) {
+                g.rows.assign(value(name, own, m, at), v, m, at);
+                return;
+            }
+        }
+        assign(name, own, v, sm, at);
+    }
+
+    /**
+     * Store VALUE of mode M in the location NAME; OWN: see
+     * {@link #isOwnLocation}. A row, which nothing else may hold, replaces
+     * the old one.
+     */
     void assign(String name, boolean own, String value, Moid m, Node at) {
         JType t = g.type(m, at);
         if (t == JType.STRUCT) {
             g.line("a68_assign_struct(mut, " + (own ? name : checked(name, at)) + ", " + value + ");");
         } else if (t.isPrimitive()) {
-            g.line(slot(name, own, at) + "." + CGen.member(t) + " = " + value + ";");
+            g.line(slot(name, own, t, at) + " = " + value + ";");
         } else {
             String base = own ? name : g.temp(JType.REF, "a68_base(" + name + ", " + g.where(at) + ")");
-            g.line("a68_store(mut, " + base + ", &" + slot(name, own, at) + ", " + value + ");");
+            g.line("a68_store(mut, " + base + ", " + (own ? "&" + name + "->s[0]"
+                    : "(a68_slot *)a68_at(" + name + ", " + g.where(at) + ")") + ", " + value + ");");
         }
     }
 
@@ -168,7 +188,7 @@ final class Units {
         if (t == JType.STRUCT) {
             return own ? name : g.temp(t, checked(name, at));
         }
-        return g.temp(t, slot(name, own, at) + "." + CGen.member(t));
+        return g.temp(t, slot(name, own, t, at));
     }
 
     /** destination := source; the value is the destination, if it is WANTED. */
@@ -181,10 +201,18 @@ final class Units {
             int i = Facts.fieldIndex(s);
             if (i >= 0) {
                 String struct = structure(s);
-                String v = g.unit(source);
+                String field = struct + "->s[" + i + "]";
                 Moid m = Gen.mode(source);
                 JType t = g.type(m, p);
-                String field = struct + "->s[" + i + "]";
+                String v = g.unit(source);
+                if (t == JType.ROW) {
+                    v = g.own(v, source, m);
+                    Moid fm = fieldMode(s, i);
+                    if (!g.rows.isFlexible(fm)) {
+                        g.rows.assign(g.temp(t, field + ".p"), v, fm, p);
+                        return null;
+                    }
+                }
                 if (t == JType.STRUCT) {
                     g.line("a68_assign_struct(mut, " + field + ".p, " + v + ");");
                 } else if (t.isPrimitive()) {
@@ -195,8 +223,12 @@ final class Units {
                 return null;
             }
         }
+        if (!wanted && s.attribute == Attribute.SLICE && g.facts.isElement(s)) {
+            g.rows.assignElement(s, source, p);
+            return null;
+        }
         String name = g.unit(destination);
-        assign(name, isOwnLocation(destination), g.unit(source), Gen.mode(source), p);
+        assignUnit(name, isOwnLocation(destination), source, JType.base(Gen.mode(destination)).sub, p);
         return name;
     }
 
@@ -222,7 +254,7 @@ final class Units {
     String selection(Node p) {
         int i = Facts.fieldIndex(p);
         if (i < 0) {
-            throw new Unsupported(p, "selection from a row");
+            return g.rows.selection(p);
         }
         Node secondary = p.sub.next;
         JType t = g.type(fieldMode(p, i), p);
@@ -273,6 +305,9 @@ final class Units {
                 return g.temp(t, structure(s) + "->s[" + i + "]." + CGen.member(t));
             }
         }
+        if (s.attribute == Attribute.SLICE && g.facts.isElement(s)) {
+            return g.rows.element(s, p.type);
+        }
         return value(g.unit(p.sub), isOwnLocation(p.sub), p.type, p);
     }
 
@@ -305,6 +340,17 @@ final class Units {
         }
         JType f = g.type(p.sub.type, p);
         JType t = g.type(p.type, p);
+        if (f.isPrimitive() && t == JType.ROW) {
+            String code = g.facts.code(p.sub.type);
+            int width = switch (code) {
+                case "ssbi" -> 8;
+                case "sbi" -> 16;
+                case "bi" -> 32;
+                case "lbi", "llbi" -> 64;
+                default -> throw new Unsupported(p, "widening " + code + " -> row");
+            };
+            return g.temp(t, "a68_bits_row(mut, (uint64_t)" + g.unit(p.sub) + ", " + width + ")");
+        }
         if (!f.isPrimitive() || !t.isPrimitive()) {
             throw new Unsupported(p, "widening " + f + " -> " + t);
         }

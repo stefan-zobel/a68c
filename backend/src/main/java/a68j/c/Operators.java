@@ -106,6 +106,28 @@ final class Operators {
         }
         C.put("opshorten_lr", "(float)$1");
         C.put("opshorten_llr", "$1");
+
+        C.put("$plus_s_s", "a68_concat(mut, $1, $2)");
+        C.put("$plus_s_c", "a68_concat_sc(mut, $1, $2)");
+        C.put("$plus_c_s", "a68_concat_cs(mut, $1, $2)");
+        C.put("$plus_c_c", "a68_concat_cc(mut, $1, $2)");
+        C.put("$times_s_i", "a68_repeat(mut, $1, $2)");
+        C.put("$times_i_s", "a68_repeat(mut, $2, $1)");
+        C.put("$times_c_i", "a68_repeat_c(mut, $1, $2)");
+        C.put("$times_i_c", "a68_repeat_c(mut, $2, $1)");
+        String[][] relations = {{"$eq", "eq", "=="}, {"$over$eq", "ne", "!="}, {"$lt", "lt", "<"},
+            {"$lt$eq", "le", "<="}, {"$gt", "gt", ">"}, {"$gt$eq", "ge", ">="}};
+        for (String[] r : relations) {
+            for (int k = 0; k < 2; k++) {
+                C.put(r[k] + "_s_s", "a68_compare($1, $2) " + r[2] + " 0");
+            }
+        }
+        C.put("oplwb_rows", "(int32_t)a68_dimension($1, 1, $W)->lwb");
+        C.put("opupb_rows", "(int32_t)a68_dimension($1, 1, $W)->upb");
+        C.put("opelems_rows", "a68_elems($1)");
+        C.put("elems_i_rows", "a68_length(a68_dimension($2, $1, $W))");
+        C.put("lwb_i_rows", "(int32_t)a68_dimension($2, $1, $W)->lwb");
+        C.put("upb_i_rows", "(int32_t)a68_dimension($2, $1, $W)->upb");
     }
 
     private String fill(String template, String a, String b, Node at) {
@@ -137,8 +159,23 @@ final class Operators {
         if (!C.containsKey(method)) {
             throw new Unsupported(p, "operator " + method);
         }
-        String a = g.adjust(g.unit(arg), Gen.mode(arg), m, arg);
-        return standard(method, a, null, proc.sub, p);
+        return standard(method, operand(arg, m), null, proc.sub, p);
+    }
+
+    /** The value of the operand ARG of mode M; for ROWS the row that is united. */
+    private String operand(Node arg, Moid m) {
+        if (m == g.a68.modes.ROWS) {
+            Node s = arg;
+            while (s.attribute != Attribute.UNITING && s.sub != null && s.sub.next == null) {
+                s = s.sub;
+            }
+            if (s.attribute != Attribute.UNITING || g.type(s.sub.type, arg) != JType.ROW) {
+                throw new Unsupported(arg, "value of mode ROWS");
+            }
+            return g.unit(s.sub);
+        }
+        g.type(m, arg);
+        return g.adjust(g.unit(arg), Gen.mode(arg), m, arg);
     }
 
     String dyadic(Node op, Node lhs, Node rhs, Node p) {
@@ -157,10 +194,21 @@ final class Operators {
             g.units.assign(name, g.units.isOwnLocation(lhs), v, m, p);
             return name;
         }
-        g.type(lm, p);
-        g.type(rm, p);
-        String a = g.adjust(g.unit(lhs), Gen.mode(lhs), lm, lhs);
-        String b = g.adjust(g.unit(rhs), Gen.mode(rhs), rm, rhs);
+        if ((n.equals("+=:") || n.equals("PLUSTO")) && JType.of(g.a68, rm) == JType.REF) {
+            // s +=: t means t := s + t.
+            Moid m = JType.base(rm).sub;
+            String a = operand(lhs, lm);
+            String name = g.unit(rhs);
+            String sum = apply("+", a, lm, g.units.value(name, rhs, m, p), m, m, p);
+            g.units.assign(name, g.units.isOwnLocation(rhs), sum, m, p);
+            return name;
+        }
+        String method = Facts.mangle(n) + "_" + g.facts.code(lm) + "_" + g.facts.code(rm);
+        if (rm == g.a68.modes.ROWS && !C.containsKey(method)) {
+            throw new Unsupported(p, "operator " + method);
+        }
+        String a = operand(lhs, lm);
+        String b = operand(rhs, rm);
         return apply(n, a, lm, b, rm, proc.sub, p);
     }
 
@@ -177,6 +225,12 @@ final class Operators {
     }
 
     private String apply(String n, String a, Moid am, String b, Moid bm, Moid result, Node at) {
+        if (result == am && n.equals("+") && am == g.a68.modes.STRING && at.attribute == Attribute.FORMULA
+                && JType.of(g.a68, JType.base(at.sub.next.tag.type).pack.type) == JType.REF) {
+            // s +:= t: the new string has room for more.
+            return g.temp(JType.ROW, "a68_append" + (JType.base(bm) == g.a68.modes.CHAR ? "_c" : "")
+                    + "(mut, " + a + ", " + b + ")");
+        }
         if (JType.base(am) == JType.base(bm)) {
             String c = common(n, JType.of(g.a68, am), JType.base(am));
             if (c != null) {
@@ -320,11 +374,15 @@ final class Operators {
             default -> null;
         };
         boolean character = JType.base(Gen.mode(s)) == g.a68.modes.CHAR;
+        if (v == null) {
+            g.line("a68_puts_row(" + g.unit(arg) + ");");
+            return;
+        }
         byte[] text = switch (v) {
             case String t -> t.getBytes(java.nio.charset.StandardCharsets.UTF_8);
             case Integer c when character ->
                 Character.toString(c).getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            case null, default -> throw new Unsupported(arg, "row");
+            default -> throw new IllegalStateException();
         };
         g.line("a68_puts(" + CGen.quote(text) + ", " + text.length + ");");
     }

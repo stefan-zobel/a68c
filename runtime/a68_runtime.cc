@@ -189,11 +189,16 @@ constexpr uint16_t kSecondSlot[] = {1};
 extern "C" {
 
 const a68_desc a68_plain_cell = {A68_SIZE(1), 1, 0, 0, 0,
-                                 nullptr, nullptr, nullptr};
+                                 nullptr, nullptr, nullptr, 0};
 const a68_desc a68_pointer_cell = {A68_SIZE(1), 1, 1, 0, 0,
                                    kFirstSlot, nullptr, nullptr};
 const a68_desc a68_field_name = {A68_SIZE(2), 2, 1, 0, 0,
                                  kFirstSlot, nullptr, nullptr};
+const a68_desc a68_elem_name = {A68_SIZE(2), 2, 1, 0, 0,
+                                kFirstSlot, nullptr, nullptr};
+const a68_desc a68_ints = {0, 0, 0, 0, 0, nullptr, nullptr, nullptr, 4};
+const a68_desc a68_longs = {0, 0, 0, 0, 0, nullptr, nullptr, nullptr, 8};
+const a68_desc a68_pointers = {0, 0, 1, 0, 0, nullptr, nullptr, nullptr, 8};
 // Slot 0 is the address of a function.
 const a68_desc a68_proc_desc = {A68_SIZE(2), 2, 1, 0, 0,
                                 kSecondSlot, nullptr, nullptr};
@@ -255,7 +260,9 @@ a68_obj *a68_skip_struct(a68_mut *mut, const a68_desc *desc) {
     obj->s[desc->chars[i]].i = ' ';
   for (uint32_t i = 0; i < desc->nparts; i++) {
     const a68_part &part = desc->parts[i];
-    a68_store(mut, obj, &obj->s[part.slot], a68_skip_struct(mut, part.desc));
+    a68_store(mut, obj, &obj->s[part.slot],
+              part.kind == A68_ROW ? a68_empty_row(mut, part.desc, part.dims)
+                                   : a68_skip_struct(mut, part.desc));
   }
   return obj;
 }
@@ -265,9 +272,12 @@ a68_obj *a68_copy_struct(a68_mut *mut, const a68_obj *from) {
   a68_obj *obj = a68_new(mut, desc);
   std::memcpy(obj->s, from->s, desc->nslots * sizeof(a68_slot));
   for (uint32_t i = 0; i < desc->nparts; i++) {
-    a68_slot *slot = &obj->s[desc->parts[i].slot];
+    const a68_part &part = desc->parts[i];
+    a68_slot *slot = &obj->s[part.slot];
+    auto value = static_cast<a68_obj *>(slot->p);
     a68_store(mut, obj, slot,
-              a68_copy_struct(mut, static_cast<a68_obj *>(slot->p)));
+              part.kind == A68_ROW ? a68_copy_row(mut, value, part.desc)
+                                   : a68_copy_struct(mut, value));
   }
   return obj;
 }
@@ -282,9 +292,12 @@ void a68_assign_struct(a68_mut *mut, a68_obj *to, const a68_obj *from) {
     bool is_pointer = pointer < desc->npointers && desc->pointers[pointer] == i;
     pointer += is_pointer;
     if (part < desc->nparts && desc->parts[part].slot == i) {
-      part++;
-      a68_assign_struct(mut, static_cast<a68_obj *>(to->s[i].p),
-                        static_cast<const a68_obj *>(from->s[i].p));
+      const a68_part &p = desc->parts[part++];
+      auto value = static_cast<a68_obj *>(from->s[i].p);
+      if (p.kind == A68_ROW)
+        a68_store(mut, to, &to->s[i], a68_copy_row(mut, value, p.desc));
+      else
+        a68_assign_struct(mut, static_cast<a68_obj *>(to->s[i].p), value);
     } else if (is_pointer) {
       a68_store(mut, to, &to->s[i], from->s[i].p);
     } else {
@@ -298,6 +311,22 @@ void a68_assign_struct(a68_mut *mut, a68_obj *to, const a68_obj *from) {
 // ---------------------------------------------------------------------------
 
 void a68_puts(const char *text, size_t length) { put(text, length); }
+
+// A string with a character that UTF-8 cannot represent is not written.
+void a68_puts_row(a68_obj *string) {
+  auto row = reinterpret_cast<a68_row *>(string);
+  int64_t n = a68_elems(string), stride = row->dim[0].stride;
+  auto at = [&](int64_t i) {
+    return *static_cast<int32_t *>(a68_elem_at(string, i * stride, 4));
+  };
+  for (int64_t i = 0; i < n; i++) {
+    auto u = static_cast<uint32_t>(at(i));
+    if (u > 0x10ffff || (u >= 0xd800 && u < 0xe000))
+      return;
+  }
+  for (int64_t i = 0; i < n; i++)
+    a68_putchar(at(i));
+}
 
 int32_t a68_putchar(int32_t c) {
   char b[4];

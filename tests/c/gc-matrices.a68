@@ -1,0 +1,47 @@
+{ Products of matrices, a test of the garbage collector: most of the memory is
+  in a few large objects without pointers, and every step makes new ones.
+  Prints check sums. }
+
+begin int size = 120, modulus = 32749;
+
+      proc put_int = (int n) void:
+         begin if n >= 10 then put_int (n % 10) fi;
+               putchar (REPR (n %* 10 + ABS "0"))
+         end;
+
+      op * = ([,]int a, b) [,]int:
+         begin [1:1 UPB a, 1:2 UPB b]int c;
+               for i to 1 UPB a
+               do []int row = a[i, ];
+                  for j to 2 UPB b
+                  do int s := 0;
+                     for k to UPB row do s := (s + row[k] * b[k, j]) %* modulus od;
+                     c[i, j] := s
+                  od
+               od;
+               c
+         end;
+      proc transpose = ([,]int a) [,]int:
+         begin [1:2 UPB a, 1:1 UPB a]int t;
+               for i to 1 UPB a do t[, i] := a[i, ] od;
+               t
+         end;
+      proc check_sum = ([,]int a) int:
+         begin int s := 0;
+               for i to 1 UPB a
+               do for j to 2 UPB a do s := (s * 31 + a[i, j]) %* modulus od od;
+               s
+         end;
+
+      [1:size, 1:size]int m;
+      for i to size do for j to size do m[i, j] := (i * 7919 + j * j * 31) %* modulus od od;
+      [1:8][1:size, 1:size]int powers;
+      for k to 8 do powers[k] := m od;
+      for step to 24
+      do int k = step %* 8 + 1;
+         m := (ODD step | m * powers[k] | transpose (m) * powers[k]);
+         powers[k] := m;
+         to 40 do assert (check_sum (transpose (transpose (powers[k]))) = check_sum (m)) od;
+         if step %* 4 = 0 then put_int (check_sum (m)); puts ("'n") fi
+      od
+end

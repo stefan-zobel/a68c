@@ -209,6 +209,9 @@ final class Clauses {
             units.forEach(g::unit);
             return null;
         }
+        if (t == JType.ROW) {
+            return g.rows.display(p, units);
+        }
         if (t != JType.STRUCT) {
             throw new Unsupported(p, "collateral clause of mode " + t);
         }
@@ -217,7 +220,7 @@ final class Clauses {
         List<String> stores = new ArrayList<>();
         Pack f = JType.base(p.type).pack;
         for (Node u : units) {
-            String v = g.copy(g.adjust(g.unit(u), Gen.mode(u), f.type, u), u, f.type);
+            String v = g.own(g.adjust(g.unit(u), Gen.mode(u), f.type, u), u, f.type);
             stores.add("->s[" + stores.size() + "]." + CGen.member(g.type(f.type, u)) + " = " + v + ";");
             f = f.next;
         }

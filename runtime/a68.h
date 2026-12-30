@@ -68,7 +68,11 @@ A68_NORETURN void a68_no_procedure(void);
 extern const a68_desc a68_plain_cell; /* a location without a pointer */
 extern const a68_desc a68_pointer_cell;
 extern const a68_desc a68_field_name;
+extern const a68_desc a68_elem_name;
 extern const a68_desc a68_proc_desc;
+extern const a68_desc a68_ints; /* elements of 4 bytes: INT, CHAR, REAL ... */
+extern const a68_desc a68_longs; /* elements of 8 bytes */
+extern const a68_desc a68_pointers; /* names and procedures */
 
 /* --- Objects -------------------------------------------------------------
 
@@ -93,7 +97,8 @@ A68_INLINE const a68_desc *a68_desc_of(const a68_obj *obj) {
 A68_INLINE void a68_store(a68_mut *mut, a68_obj *obj, a68_slot *slot,
                           void *value) {
   if (value)
-    gc_write_barrier(mut, gc_ref_from_heap_object(obj), a68_desc_of(obj)->size,
+    gc_write_barrier(mut, gc_ref_from_heap_object(obj),
+                     a68_object_size(obj, a68_desc_of(obj)),
                      gc_edge(&slot->p), gc_ref_from_heap_object(value));
   slot->p = value;
 }
@@ -130,6 +135,10 @@ A68_INLINE int a68_is_field_name(const a68_obj *name) {
   return name->header == ((uintptr_t)&a68_field_name | A68_LIVE);
 }
 
+A68_INLINE int a68_is_elem_name(const a68_obj *name) {
+  return name->header == ((uintptr_t)&a68_elem_name | A68_LIVE);
+}
+
 /* The name of field I of the structure OBJ (for a field that is not a
    structure). */
 A68_INLINE a68_obj *a68_field(a68_mut *mut, a68_obj *obj, int32_t i) {
@@ -142,22 +151,145 @@ A68_INLINE a68_obj *a68_field(a68_mut *mut, a68_obj *obj, int32_t i) {
 /* The object and the slot that NAME refers to (not for structures). */
 A68_INLINE a68_obj *a68_base(a68_obj *name, const char *file, int line) {
   a68_check(name, file, line);
-  return a68_is_field_name(name) ? (a68_obj *)name->s[0].p : name;
+  return a68_is_field_name(name) || a68_is_elem_name(name)
+             ? (a68_obj *)name->s[0].p : name;
 }
 
-A68_INLINE a68_slot *a68_at(a68_obj *name, const char *file, int line) {
+A68_INLINE void *a68_at(a68_obj *name, const char *file, int line) {
   a68_check(name, file, line);
-  return a68_is_field_name(name)
-             ? &((a68_obj *)name->s[0].p)->s[name->s[1].i]
-             : &name->s[0];
+  if (a68_is_field_name(name))
+    return &((a68_obj *)name->s[0].p)->s[name->s[1].l];
+  if (a68_is_elem_name(name)) {
+    a68_obj *elements = (a68_obj *)name->s[0].p;
+    return a68_element(elements, name->s[1].l, a68_desc_of(elements)->elem);
+  }
+  return &name->s[0];
 }
 
 A68_INLINE int32_t a68_is_same(const a68_obj *a, const a68_obj *b) {
   if (a == b)
     return 1;
-  return a && b && a68_is_field_name(a) && a68_is_field_name(b) &&
-         a->s[0].p == b->s[0].p && a->s[1].i == b->s[1].i;
+  return a && b && a->header == b->header &&
+         (a68_is_field_name(a) || a68_is_elem_name(a)) &&
+         a->s[0].p == b->s[0].p && a->s[1].l == b->s[1].l;
 }
+
+/* --- Rows ----------------------------------------------------------------
+
+   ELEM is the descriptor of the elements of a row of the mode in question.  A
+   row with a path has elements of another kind. */
+
+A68_NORETURN void a68_bad_bound(const a68_obj *row, int k, int64_t sub,
+                                const char *file, int line);
+
+/* A new row; the elements are zero.  BOUNDS has DIMS pairs. */
+a68_obj *a68_make_row(a68_mut *mut, const a68_desc *elem, int dims,
+                      const int64_t *bounds);
+a68_obj *a68_empty_row(a68_mut *mut, const a68_desc *elem, int dims);
+a68_obj *a68_copy_row(a68_mut *mut, a68_obj *row, const a68_desc *elem);
+/* Store the elements of FROM, a row that nothing else uses, in those of TO,
+   which must have the same bounds. */
+void a68_assign_row(a68_mut *mut, a68_obj *to, a68_obj *from,
+                    const a68_desc *elem, const char *file, int line);
+/* A row of the N rows ROWS, which must have the same bounds. */
+a68_obj *a68_row_of_rows(a68_mut *mut, const a68_desc *elem, int n,
+                         a68_obj **rows, const char *file, int line);
+/* The row of the fields I of a row of structures. */
+a68_obj *a68_select_row(a68_mut *mut, a68_obj *row, int i);
+/* A row with a new first dimension [1 : 1]. */
+a68_obj *a68_add_dim(a68_mut *mut, a68_obj *row);
+/* The name of a row whose only element is what NAME refers to. */
+a68_obj *a68_row_name(a68_mut *mut, a68_obj *name, int is_struct);
+/* The name of a row with one more dimension than the one of NAME. */
+a68_obj *a68_add_dim_name(a68_mut *mut, a68_obj *name);
+a68_obj *a68_bits_row(a68_mut *mut, uint64_t bits, int width);
+int32_t a68_elems(const a68_obj *row);
+/* Dimension K, counted from 1. */
+const a68_dim *a68_dimension(const a68_obj *row, int32_t k, const char *file,
+                             int line);
+
+A68_INLINE int32_t a68_length(const a68_dim *d) {
+  return d->upb < d->lwb ? 0 : (int32_t)(d->upb - d->lwb + 1);
+}
+
+A68_INLINE a68_obj *a68_location(a68_mut *mut, a68_obj *value) {
+  a68_obj *obj = a68_new(mut, &a68_pointer_cell);
+  obj->s[0].p = value;
+  return obj;
+}
+
+A68_INLINE a68_obj *a68_elements(a68_obj *row) {
+  return ((a68_row *)row)->elements;
+}
+
+/* The index of subscript SUB in dimension K, relative to the offset. */
+A68_INLINE int64_t a68_index(const a68_obj *row, int k, int32_t sub,
+                             const char *file, int line) {
+  const a68_dim *d = &((const a68_row *)row)->dim[k];
+  if (A68_UNLIKELY(sub < d->lwb || sub > d->upb))
+    a68_bad_bound(row, k, sub, file, line);
+  return (sub - d->lwb) * d->stride;
+}
+
+/* The object and the place of the element with an index that is not relative
+   to the offset, for a row with a path. */
+void *a68_locate(a68_row *row, int64_t i, a68_obj **holder);
+
+/* The place of the element with index I. */
+A68_INLINE void *a68_elem_at(a68_obj *obj, int64_t i, uint32_t size) {
+  a68_row *row = (a68_row *)obj;
+  a68_obj *holder;
+  if (A68_UNLIKELY(row->path))
+    return a68_locate(row, row->offset + i, &holder);
+  return a68_element(row->elements, row->offset + i, size);
+}
+
+/* Store a pointer in the element with index I. */
+A68_INLINE void a68_elem_store(a68_mut *mut, a68_obj *obj, int64_t i,
+                               void *value) {
+  a68_row *row = (a68_row *)obj;
+  a68_obj *holder = row->elements;
+  a68_slot *slot =
+      (a68_slot *)(A68_UNLIKELY(row->path)
+                       ? a68_locate(row, row->offset + i, &holder)
+                       : a68_element(holder, row->offset + i, 8));
+  a68_store(mut, holder, slot, value);
+}
+
+/* The name of the element with index I (not for structures). */
+a68_obj *a68_elem_ref(a68_mut *mut, a68_obj *row, int64_t i);
+
+/* A slice with trimmers, built one dimension after the other. */
+typedef struct a68_trim {
+  a68_row *row;
+  int64_t offset;
+  int from, to;
+  a68_dim dim[A68_MAX_DIMS];
+} a68_trim;
+
+enum { A68_LOWER = 1, A68_UPPER = 2, A68_AT = 4, A68_REVISED = 8 };
+
+void a68_trim_start(a68_trim *t, a68_obj *row);
+void a68_trim_sub(a68_trim *t, int32_t sub, const char *file, int line);
+/* FLAGS tells which bounds are given; A68_REVISED: the trimmer is not empty. */
+void a68_trim_bounds(a68_trim *t, int flags, int64_t lower, int64_t upper,
+                     int64_t at, const char *file, int line);
+a68_obj *a68_trim_end(a68_mut *mut, a68_trim *t);
+
+/* --- Strings: rows of CHAR, whose elements are code points ---------------- */
+
+a68_obj *a68_string(a68_mut *mut, const int32_t *text, int64_t length);
+a68_obj *a68_concat(a68_mut *mut, a68_obj *a, a68_obj *b);
+a68_obj *a68_concat_sc(a68_mut *mut, a68_obj *a, int32_t b);
+a68_obj *a68_concat_cs(a68_mut *mut, int32_t a, a68_obj *b);
+a68_obj *a68_concat_cc(a68_mut *mut, int32_t a, int32_t b);
+/* As a68_concat, for a +:= b: the result has room to grow. */
+a68_obj *a68_append(a68_mut *mut, a68_obj *a, a68_obj *b);
+a68_obj *a68_append_c(a68_mut *mut, a68_obj *a, int32_t b);
+a68_obj *a68_repeat(a68_mut *mut, a68_obj *a, int32_t n);
+a68_obj *a68_repeat_c(a68_mut *mut, int32_t a, int32_t n);
+int a68_compare(a68_obj *a, a68_obj *b); /* < 0, 0 or > 0 */
+int32_t a68_char_in_string(a68_mut *mut, int32_t c, a68_obj *name, a68_obj *s);
 
 /* --- Safepoints ----------------------------------------------------------
 
@@ -280,6 +412,7 @@ A68_INLINE int64_t a68_to_l(double d) {
 
 void a68_puts(const char *text, size_t length); /* UTF-8 */
 int32_t a68_putchar(int32_t c);
+void a68_puts_row(a68_obj *string);
 
 #ifdef __cplusplus
 }
