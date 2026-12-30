@@ -68,6 +68,7 @@ public final class CGen {
     private final Map<Moid, String> descriptors = new IdentityHashMap<>();
     private final Map<Moid, String> elementDescriptors = new IdentityHashMap<>();
     private final Map<Integer, String> unitedDescriptors = new java.util.HashMap<>();
+    private final Set<String> jumpers = new HashSet<>();
     private final Map<String, String> files = new java.util.LinkedHashMap<>();
 
     private final Map<Node, Integer> order = new IdentityHashMap<>();
@@ -83,6 +84,7 @@ public final class CGen {
         Node top = a68.job.topNode;
         number(top);
         Routine program = facts.program();
+        clauses.findJumps(top, program);
         cur = program;
         indent = 1;
         line("a68_obj *env = 0;");
@@ -386,7 +388,7 @@ public final class CGen {
         return r.method;
     }
 
-    /** The C function of the routine text TEXT, which is generated if it is not yet. */
+    /** The C function of the routine text (or clause with labels) TEXT, which is generated if it is not yet. */
     Routine routineFor(Node text) {
         Routine r = facts.routineOf(text);
         if (scheduled.add(r)) {
@@ -398,11 +400,30 @@ public final class CGen {
 
     private String signature(Routine r) {
         StringBuilder sb = new StringBuilder("static ")
-                .append(declarator(type(r.node.type.sub, r.node), function(r))).append("(a68_mut *mut, a68_obj *env");
-        for (Tag t : Facts.parameters(r.node)) {
+                .append(declarator(type(valueMode(r), r.node), function(r))).append("(a68_mut *mut, a68_obj *env");
+        for (Tag t : parameters(r)) {
             sb.append(", ").append(declarator(type(t.type, r.node), variable(t)));
         }
         return sb.append(')').toString();
+    }
+
+    private static List<Tag> parameters(Routine r) {
+        return r.node.attribute == Attribute.ROUTINE_TEXT ? Facts.parameters(r.node) : List.of();
+    }
+
+    /** The mode of the value that R yields. */
+    private Moid valueMode(Routine r) {
+        return r.node.attribute == Attribute.ROUTINE_TEXT ? r.node.type.sub : clauses.yields.get(r.node);
+    }
+
+    /** A function without parameters that performs JUMP. */
+    String jumper(int clause, int label) {
+        String name = "jump_" + clause + "_" + label;
+        if (jumpers.add(name)) {
+            prototypes.append("static void ").append(name).append("(a68_mut *mut, a68_obj *env) {\n  a68_jump(env, ")
+                    .append(clause).append(", ").append(label).append(");\n}\n");
+        }
+        return name;
     }
 
     private void routine(Routine r) {
@@ -410,24 +431,29 @@ public final class CGen {
         body = new StringBuilder();
         indent = 1;
         temps = 0;
+        clauses.start();
         if (facts.hasFrame(r)) {
             makeFrame(r);
         } else {
             line("a68_obj *fr = env;");
         }
-        for (Tag t : Facts.parameters(r.node)) {
+        for (Tag t : parameters(r)) {
             int slot = facts.frameSlot(t);
             if (slot >= 0) {
                 // Nothing was allocated since the frame: no write barrier.
                 line("fr->s[" + (slot + 1) + "]." + member(type(t.type, r.node)) + " = " + variable(t) + ";");
             }
         }
-        Node unit = r.node.sub;
-        while (unit.next != null) {
-            unit = unit.next;
+        String v;
+        if (r.node.attribute == Attribute.ROUTINE_TEXT) {
+            Node unit = r.node.sub;
+            while (unit.next != null) {
+                unit = unit.next;
+            }
+            v = adjust(unit(unit), unit.type, valueMode(r), unit);
+        } else {
+            v = clauses.serial(r.node, valueMode(r));
         }
-        Moid ret = r.node.type.sub;
-        String v = adjust(unit(unit), unit.type, ret, unit);
         line(v == null ? "return;" : "return " + v + ";");
         functions.append('\n').append(signature(r)).append(" {\n").append(body).append("}\n");
     }
@@ -505,7 +531,12 @@ public final class CGen {
         if (facts.frameSlot(t) >= 0) {
             store(t, value, at);
         } else {
-            line(declarator(holder(t, at), variable(t)) + " = " + value + ";");
+            JType jt = holder(t, at);
+            String name = variable(t);
+            // A variable keeps its value when a jump comes from another function.
+            line((!clauses.catches(cur) ? declarator(jt, name)
+                    : jt.isPrimitive() ? "volatile " + declarator(jt, name) : ctype(jt) + "volatile " + name)
+                    + " = " + value + ";");
         }
     }
 
@@ -662,6 +693,7 @@ public final class CGen {
                 yield temp(JType.PROC, "a68_proc(mut, (void *)" + function(r) + ", fr)");
             }
             case DEREFERENCING -> units.dereferencing(p);
+            case PROCEDURING -> clauses.proceduring(p);
             case DEPROCEDURING -> units.deproceduring(p);
             case UNITING -> units.uniting(p);
             case WIDENING -> units.widening(p);

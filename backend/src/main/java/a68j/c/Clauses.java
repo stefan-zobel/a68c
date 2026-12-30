@@ -4,12 +4,18 @@
 package a68j.c;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import a68j.front.Attribute;
 import a68j.front.Moid;
 import a68j.front.Node;
 import a68j.front.Pack;
+import a68j.front.Tag;
 import a68j.jvm.Facts;
 import a68j.jvm.Gen;
 import a68j.jvm.Gen.Unsupported;
@@ -41,12 +47,23 @@ final class Clauses {
      * an enquiry clause declares is visible in the parts that follow it.
      */
     private String phrases(Node p, Moid want) {
+        Gen.Routine own = g.facts.routineOf(p);
+        if (own != null && own != g.cur) {
+            // With labels, in the middle of a formula, for example: a function of its own.
+            yields.put(p, want);
+            g.routineFor(p);
+            String call = CGen.function(own) + "(mut, " + g.frame(own.parent) + ")";
+            JType t = g.type(want, p);
+            if (t == JType.VOID) {
+                g.line(call + ";");
+                return null;
+            }
+            return g.temp(t, call);
+        }
         List<Node> phrases = new ArrayList<>();
         Facts.phrases(p, phrases);
-        for (Node q : phrases) {
-            if (q.attribute == Attribute.LABELED_UNIT && !inPostlude(q) || q.attribute == Attribute.EXIT_SYMBOL) {
-                throw new Unsupported(q, "label");
-            }
+        if (clauseNumbers.containsKey(p)) {
+            return labeled(p, phrases, want);
         }
         for (Node q : phrases) {
             if (Facts.isDeclaration(q)) {
@@ -69,13 +86,182 @@ final class Clauses {
         return p != null && p.info != null && p.info.line != null && "postlude".equals(p.info.line.filename);
     }
 
-    /** A jump, only supported to the label {@code stop}, which ends the program. */
-    String jump(Node p) {
-        if (!inPostlude(Gen.son(p, Attribute.IDENTIFIER).tag.node)) {
-            throw new Unsupported(p, "jump");
+    // ------------------------------------------------------------------
+    // Labels and jumps.
+    // ------------------------------------------------------------------
+
+    /** A label: the K-th one (from 1) of the clause with the number CLAUSE. */
+    private record Target(int clause, int k) {
+        String name() {
+            return "label_" + clause + "_" + k;
         }
-        g.line("a68_exit(0);");
-        return g.skip(p.type, p);
+    }
+
+    /** The modes of the clauses with labels that are functions of their own. */
+    final Map<Node, Moid> yields = new IdentityHashMap<>();
+    private final Map<Node, Integer> clauseNumbers = new IdentityHashMap<>();
+    private final Map<Tag, Target> targets = new IdentityHashMap<>();
+    /** The clauses to which other functions jump, and the routines that they are in. */
+    private final Set<Integer> caught = new HashSet<>();
+    private final Set<Gen.Routine> catching = new HashSet<>();
+    /** The clauses of CAUGHT that enclose the current place in the current function, the outermost first. */
+    private final List<Integer> active = new ArrayList<>();
+    /** The number of them at the labels of a clause. */
+    private final Map<Integer, Integer> depths = new HashMap<>();
+
+    /** At the start of a function. */
+    void start() {
+        active.clear();
+    }
+
+    /** Whether other functions jump into the function of R. */
+    boolean catches(Gen.Routine r) {
+        return catching.contains(r);
+    }
+
+    /** Find the labels and the jumps between functions in P, which is in the routine IN. */
+    void findJumps(Node p, Gen.Routine in) {
+        findLabels(p);
+        findJumps(p, in, false);
+    }
+
+    private void findLabels(Node p) {
+        for (; p != null; p = p.next) {
+            if (p.attribute == Attribute.SERIAL_CLAUSE) {
+                List<Node> phrases = new ArrayList<>();
+                Facts.phrases(p, phrases);
+                int k = 0;
+                for (Node q : phrases) {
+                    // The parts of a clause are again clauses in the tree: the whole one comes first.
+                    if (q.attribute == Attribute.LABELED_UNIT && !inPostlude(q)
+                            && !targets.containsKey(Facts.labels(q.sub).get(0))) {
+                        int clause = clauseNumbers.computeIfAbsent(p, x -> clauseNumbers.size());
+                        k++;
+                        for (Tag t : Facts.labels(q.sub)) {
+                            targets.put(t, new Target(clause, k));
+                        }
+                    }
+                }
+            }
+            findLabels(p.sub);
+        }
+    }
+
+    private void findJumps(Node p, Gen.Routine in, boolean procedure) {
+        for (; p != null; p = p.next) {
+            Gen.Routine own = g.facts.routineOf(p);
+            Gen.Routine r = own == null ? in : own;
+            if (p.attribute == Attribute.JUMP) {
+                Tag t = Gen.son(p, Attribute.IDENTIFIER).tag;
+                Gen.Routine owner = g.facts.owner(t);
+                if (targets.containsKey(t) && (procedure || owner != r)) {
+                    caught.add(targets.get(t).clause());
+                    catching.add(owner);
+                }
+            }
+            findJumps(p.sub, r, p.attribute == Attribute.PROCEDURING);
+        }
+    }
+
+    /**
+     * The serial clause P with labels. A label is one of C, and a jump in the
+     * same function a goto. For a jump from another function the clause is
+     * entered in a list, from which a68_jump comes back with longjmp.
+     */
+    private String labeled(Node p, List<Node> phrases, Moid want) {
+        int clause = clauseNumbers.get(p);
+        String r = g.result(want, p);
+        String end = "end_" + clause;
+        boolean outer = caught.contains(clause);
+        if (outer) {
+            String c = "catch_" + clause;
+            g.line("a68_catch " + c + ";");
+            g.line(c + ".frame = fr;");
+            g.line(c + ".clause = " + clause + ";");
+            g.open("switch (a68_setjmp(" + c + ".state)) {");
+            int k = 0;
+            for (Node q : phrases) {
+                if (q.attribute == Attribute.LABELED_UNIT) {
+                    k++;
+                    g.line("case " + k + ": goto " + new Target(clause, k).name() + ";");
+                }
+            }
+            g.close("}");
+            g.line("a68_catch_ready(&" + c + ");");
+            active.add(clause);
+        }
+        depths.put(clause, active.size());
+        for (Node q : phrases) {
+            if (Facts.isDeclaration(q)) {
+                g.decls.prologue(q);
+            }
+        }
+        int k = 0;
+        for (int i = 0; i < phrases.size(); i++) {
+            Node q = phrases.get(i);
+            if (q.attribute == Attribute.EXIT_SYMBOL) {
+                continue;
+            }
+            if (q.attribute == Attribute.LABELED_UNIT) {
+                g.line(new Target(clause, ++k).name() + ":;");
+                q = Gen.son(q, Attribute.UNIT);
+            }
+            String value = g.unit(q);
+            if (i == phrases.size() - 1 || phrases.get(i + 1).attribute == Attribute.EXIT_SYMBOL) {
+                g.set(r, g.adjust(value, Facts.isDeclaration(q) ? null : Gen.mode(q), want, q));
+                g.line("goto " + end + ";");
+            }
+        }
+        g.line(end + ":;");
+        if (outer) {
+            active.remove(active.size() - 1);
+            g.line("a68_catches = catch_" + clause + ".up;");
+        }
+        return r;
+    }
+
+    String jump(Node p) {
+        Tag t = Gen.son(p, Attribute.IDENTIFIER).tag;
+        Target to = targets.get(t);
+        if (to == null) {
+            // To the label stop of the standard postlude, which ends the program.
+            if (!inPostlude(t.node)) {
+                throw new Unsupported(p, "jump");
+            }
+            g.line("a68_exit(0);");
+        } else {
+            // The jump can make a loop.
+            g.line("a68_safepoint(mut);");
+            Gen.Routine owner = g.facts.owner(t);
+            if (owner == g.cur) {
+                int depth = depths.get(to.clause());
+                if (active.size() > depth) {
+                    g.line("a68_catches = catch_" + active.get(depth) + ".up;");
+                }
+                g.line("goto " + to.name() + ";");
+            } else {
+                g.line("a68_jump(" + g.frame(owner) + ", " + to.clause() + ", " + to.k() + ");");
+            }
+        }
+        // Never reached.
+        JType type = g.type(p.type, p);
+        return type == JType.VOID ? null : g.temp(type, "0");
+    }
+
+    /** A jump as a procedure. */
+    String proceduring(Node p) {
+        Node j = p.sub;
+        while (j.attribute != Attribute.JUMP) {
+            j = j.sub;
+            if (j == null) {
+                throw new Unsupported(p, "proceduring");
+            }
+        }
+        Tag t = Gen.son(j, Attribute.IDENTIFIER).tag;
+        Target to = targets.get(t);
+        String function = to == null ? "a68_stop" : g.jumper(to.clause(), to.k());
+        String frame = to == null ? "0" : g.frame(g.facts.owner(t));
+        return g.temp(JType.PROC, "a68_proc(mut, (void *)" + function + ", " + frame + ")");
     }
 
     private String enquiry(Node part, Moid mode) {

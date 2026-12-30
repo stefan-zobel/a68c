@@ -27,6 +27,7 @@
 #include "a68_config.h"
 
 #include <math.h>
+#include <setjmp.h>
 #include <string.h>
 
 #include "gc-api.h"
@@ -300,6 +301,39 @@ int32_t a68_char_in_string(a68_mut *mut, int32_t c, a68_obj *name, a68_obj *s);
    collect garbage. */
 
 extern int *a68_stop_flag;
+
+/* A serial clause with labels to which other routines jump.  The active ones
+   are linked, the innermost first.  They are on the stack, so that the
+   collector does not move their frames. */
+typedef struct a68_catch {
+  jmp_buf state;
+  a68_obj *frame; /* of the activation of the routine with the clause */
+  int clause;     /* the number of the clause */
+  struct a68_catch *up;
+} a68_catch;
+extern a68_catch *a68_catches;
+
+/* Without the signal mask, which costs a system call to save. */
+#ifdef _WIN32
+#define a68_setjmp(state) setjmp(state)
+#else
+#define a68_setjmp(state) _setjmp(state)
+#endif
+
+/* After a68_setjmp.  On Windows longjmp unwinds the stack as an exception
+   does, unless there is no frame to unwind to: C code has nothing to unwind. */
+A68_INLINE void a68_catch_ready(a68_catch *c) {
+#ifdef _WIN32
+  ((_JUMP_BUFFER *)c->state)->Frame = 0;
+#endif
+  c->up = a68_catches;
+  a68_catches = c;
+}
+
+/* Jump to a label, 1 for the first one of the clause. */
+A68_NORETURN void a68_jump(a68_obj *frame, int clause, int label);
+/* The jump to the label "stop" as a procedure. */
+A68_NORETURN void a68_stop(a68_mut *mut, a68_obj *env);
 
 A68_INLINE void a68_safepoint(a68_mut *mut) {
   if (A68_UNLIKELY(gc_atomic_load_relaxed(a68_stop_flag)))

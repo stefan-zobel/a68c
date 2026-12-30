@@ -148,6 +148,11 @@ public final class Facts {
         GenClauses.phrases(p, out);
     }
 
+    /** The labels in the LABEL subtree P. */
+    public static List<Tag> labels(Node p) {
+        return GenClauses.labelTags(p, new java.util.ArrayList<>());
+    }
+
     public static boolean isDeclaration(Node p) {
         return GenClauses.isDeclaration(p);
     }

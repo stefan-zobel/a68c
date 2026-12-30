@@ -64,7 +64,7 @@ jobs:
       - name: Test with assertions and a small heap
         if: ${{ !cancelled() }}
         run: |
-          python tools/run_c.py --build build/debug \
+          python tools/run_c.py --build build/debug --timeout 300 \
             --gc heap-size-policy=fixed,heap-size=2000000 tests/ga68/execute/*.a68
       - name: Test the garbage collector with assertions
         if: ${{ !cancelled() }}

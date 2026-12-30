@@ -1,0 +1,143 @@
+{ Labels and jumps: in a routine, out of routines to the right activation, out
+  of clauses to which other routines jump, and as procedures.  Prints what the
+  JVM back end prints. }
+
+begin proc put_int = (int n) void:
+         begin if n < 0
+               then putchar ("-"); put_int (- n)
+               else if n >= 10 then put_int (n % 10) fi;
+                    putchar (REPR (n %* 10 + ABS "0"))
+               fi
+         end;
+      proc line = (string s, int n) void: (puts (s); puts (" "); put_int (n); puts ("'n"));
+
+      { In a routine: loops, completers, clauses that yield values. }
+      proc collatz = (int start) int:
+         begin int n := start, steps := 0;
+            again:
+               if n = 1 then goto done fi;
+               n := (ODD n | 3 * n + 1 | n % 2);
+               steps +:= 1;
+               goto again;
+            done:
+               steps
+         end;
+      line ("collatz", collatz (27));
+      proc sign = (int n) string:
+         begin if n < 0 then goto negative fi;
+               if n = 0 then goto zero fi;
+               "plus" exit
+            negative: "minus" exit
+            zero: "null"
+         end;
+      puts (sign (5) + sign (-5) + sign (0) + "'n");
+      line ("formula", 1 + (int i := 0; l: i +:= 1; if i < 10 then goto l fi; i) * 2);
+      for i to 3
+      do for j to 3
+         do if j = 2 then goto next fi;
+            line ("loop", 10 * i + j)
+         od;
+      next: skip
+      od;
+
+      { From another routine: variables keep their values. }
+      proc search = (int limit) int:
+         begin int count := 0, last := -1;
+               string trace := "";
+               [1:3]int seen := (0, 0, 0);
+               proc check = (int n) void:
+                  begin count +:= 1;
+                        last := n;
+                        if n * n > limit then goto found fi
+                  end;
+               int direct := 100;
+               for n
+               do direct +:= 1; trace +:= "."; seen[n %* 3 + 1] := n; check (n) od;
+               -1 exit
+            found:
+               line ("direct " + trace, direct);
+               line ("seen", seen[1] + seen[2] + seen[3]);
+               count * 1000 + last
+         end;
+      line ("search", search (50));
+
+      { To the activation that the routine belongs to. }
+      proc dive = (int depth, proc void quit) int:
+         begin int result := depth;
+               proc mine = void: goto bail;
+               if depth = 0 then quit fi;
+               result := 10 * dive (depth - 1, (depth = 2 | mine | quit));
+               result + 1 exit
+            bail:
+               - result
+         end;
+      proc nothing = void: skip;
+      line ("dive", dive (4, nothing));
+
+      { Out of a clause to which another routine jumps, and back into it. }
+      int rounds := 0, total := 0;
+      begin
+      outer:
+         begin rounds +:= 1;
+               int tries := 0;
+               proc again = void: goto retry;
+            retry:
+               tries +:= 1;
+               if tries < 3 then again fi;
+               if rounds < 3 then goto outer fi;
+               line ("tries", tries)
+         end;
+      line ("rounds", rounds)
+      end;
+
+      { A clause with labels in a formula, and a jump out of it. }
+      begin
+      for i to 5
+      do total +:= i * (int k := i;
+                        proc up = void: goto more;
+                     more: k +:= 1;
+                        if k < 4 then up fi;
+                        if i = 4 then goto finished fi;
+                        k)
+      od;
+      finished:
+      line ("total", total)
+      end;
+
+      { Jumps as procedures. }
+      begin int n := 0;
+            proc void p := l1;
+            n +:= 1;
+            p;
+            n +:= 100;
+         l1: n +:= 10;
+            p := l2;
+            if n < 30 then p fi;
+            n +:= 1000;
+         l2: line ("procedure", n)
+      end;
+
+      { Many jumps out of deep calls, with garbage. }
+      mode Node = struct (int value, ref Node next);
+      ref Node none = nil;
+      int sum := 0;
+      for i to 20000
+      do ref Node list := heap Node := (i, none);
+         proc deep = (int d, ref Node l) void:
+            if d = 0 then goto away
+            else ref Node n = heap Node := (d, l);
+                 list := n;
+                 deep (d - 1, n)
+            fi;
+         deep (i %* 20 + 1, list);
+         assert (false);
+      away:
+         begin ref Node l := list;
+               while l :/=: none do sum := (sum * 3 + value of l) %* 65521; l := next of l od
+         end
+      od;
+      line ("sum", sum);
+      proc finish = void: goto stop;
+      finish;
+      puts ("not reached'n")
+end

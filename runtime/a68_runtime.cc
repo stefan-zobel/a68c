@@ -206,10 +206,30 @@ const a68_desc a68_proc_desc = {A68_SIZE(2), 2, 1, 0, 0,
                                 kSecondSlot, nullptr, nullptr};
 
 int *a68_stop_flag;
+a68_catch *a68_catches;
 
 // ---------------------------------------------------------------------------
 // Errors and the end of the program.
 // ---------------------------------------------------------------------------
+
+void a68_jump(a68_obj *frame, int clause, int label) {
+  a68_catch *c = a68_catches;
+  while (c && (c->frame != frame || c->clause != clause))
+    c = c->up;
+  if (!c) {
+    flush_output();
+    std::fputs("jump to a label of a clause that has been left\n", stderr);
+    end(kAborted);
+  }
+  a68_catches = c;
+#ifdef _WIN32
+  longjmp(c->state, label);
+#else
+  _longjmp(c->state, label);
+#endif
+}
+
+void a68_stop(a68_mut *, a68_obj *) { a68_exit(0); }
 
 void a68_exit(int status) {
   flush_output();
