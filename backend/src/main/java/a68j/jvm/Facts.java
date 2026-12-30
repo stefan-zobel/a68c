@@ -1,3 +1,6 @@
+// a68j JVM backend: the analyses that the C backend shares.
+// Licensed under the GNU GPL, version 3 or later.
+
 package a68j.jvm;
 
 import java.util.List;

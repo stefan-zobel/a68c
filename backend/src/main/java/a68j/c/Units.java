@@ -1,3 +1,6 @@
+// a68j C backend: units and coercions.
+// Licensed under the GNU GPL, version 3 or later.
+
 package a68j.c;
 
 import java.util.ArrayList;

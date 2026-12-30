@@ -1,3 +1,6 @@
+// a68j C backend: the compiler driver.
+// Licensed under the GNU GPL, version 3 or later.
+
 package a68j.c;
 
 import java.io.PrintStream;
