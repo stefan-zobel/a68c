@@ -21,19 +21,47 @@ public final class Facts {
     private final Gen g;
     private final Gen.Routine program;
 
-    /** Analyse the particular program of A68, which was parsed without errors. */
+    /** Analyse the particular program or the module of A68, which was parsed without errors. */
     public Facts(A68 a68, String sourceFile) {
         g = new Gen(a68, "Program", sourceFile);
         Node top = a68.job.topNode;
         program = new Gen.Routine(0, top, null, "program");
         g.routines.add(program);
         g.routineOf.put(top, program);
+        g.moduleDef = Gen.findModuleDef(top);
+        g.moduleText = Gen.findModuleText(top);
         Capture.analyse(g, top, program);
+        g.moduleFrame(program);
         g.direct = Direct.analyse(g, top);
     }
 
     public Gen.Routine program() {
         return program;
+    }
+
+    /** The clause with the declarations of a module, or null for a particular program. */
+    public Node moduleClause() {
+        return g.moduleDef == null ? null : Gen.son(g.moduleDef, Attribute.ENQUIRY_CLAUSE);
+    }
+
+    /** Whether the module has the part A, a revelation or a postlude. */
+    public boolean moduleHas(Attribute a) {
+        for (Node q = g.moduleText == null ? null : g.moduleText.sub; q != null; q = q.next) {
+            if (q.attribute == a) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The public tags of the module, in order. */
+    public List<Tag> publicTags() {
+        return g.pubTags;
+    }
+
+    /** The name and the mode of a public tag, the same in the module and in the programs that use it. */
+    public String moduleKey(Tag t) {
+        return Intrinsics.moduleKey(g, t);
     }
 
     /** The routine of the node P (a routine text), or null if it has none of its own. */

@@ -110,6 +110,13 @@ final class Units {
                 mode.sub, at);
     }
 
+    /** Call the procedure or operator ID of a module. */
+    String callModule(Node id, List<Node> args, Node at) {
+        Moid mode = JType.base(id.tag.type);
+        String function = g.modules.function(id.tag, at);
+        return invoke(function + "(mut" + arguments(args, mode) + ")", mode.sub, at);
+    }
+
     /** The values of ARGS, each after a comma. */
     private String arguments(List<Node> args, Moid proc) {
         StringBuilder sb = new StringBuilder();

@@ -714,19 +714,8 @@ public final class Gen {
         }
     }
 
-    /** Compile the program (or module); returns the class file. */
-    public byte[] compile() {
-        Node top = a68.job.topNode;
-        checkLowering(top);
-        Routine program = new Routine(0, top, null, "program");
-        routines.add(program);
-        routineOf.put(top, program);
-        moduleDef = findModuleDef(top);
-        moduleText = findModuleText(top);
-        Capture.analyse(this, top, program);
-        if (a68.options().warnings.contains(a68j.front.Warn.FRAME_SCOPE)) {
-            FrameScope.check(this, top);
-        }
+    /** Give the tags that a module declares slots in its frame, the one of PROGRAM, and find the public ones. */
+    void moduleFrame(Routine program) {
         if (moduleDef != null) {
             // Every identifier and operator declared in the DEF part lives in
             // the module's frame, which survives the elaboration of the module.
@@ -745,6 +734,22 @@ public final class Gen {
                 }
             }
         }
+    }
+
+    /** Compile the program (or module); returns the class file. */
+    public byte[] compile() {
+        Node top = a68.job.topNode;
+        checkLowering(top);
+        Routine program = new Routine(0, top, null, "program");
+        routines.add(program);
+        routineOf.put(top, program);
+        moduleDef = findModuleDef(top);
+        moduleText = findModuleText(top);
+        Capture.analyse(this, top, program);
+        if (a68.options().warnings.contains(a68j.front.Warn.FRAME_SCOPE)) {
+            FrameScope.check(this, top);
+        }
+        moduleFrame(program);
         direct = Direct.analyse(this, top);
         hoistable = Hoist.analyse(this, top);
         numberNodes(top);
@@ -891,7 +896,7 @@ public final class Gen {
     /** The MODULE_TEXT of a module packet, or null. */
     Node moduleText;
 
-    private static Node findModuleText(Node p) {
+    static Node findModuleText(Node p) {
         for (; p != null; p = p.next) {
             if (p.attribute == Attribute.MODULE_TEXT) {
                 return p;
@@ -907,7 +912,7 @@ public final class Gen {
         return null;
     }
 
-    private static Node findModuleDef(Node p) {
+    static Node findModuleDef(Node p) {
         for (; p != null; p = p.next) {
             if (p.attribute == Attribute.DEF_PART) {
                 return p;

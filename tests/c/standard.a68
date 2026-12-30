@@ -1,0 +1,28 @@
+{ The module STANDARD: operators on complex numbers and conversions to strings. }
+begin
+      proc show = (string s) void: puts (s + "'n");
+      compl z = 3.0 I 4.0, w = 1.0 I (- 2.0);
+      show (fixed (ABS z, 0, 3));
+      compl sum = z + w, product = z * w, quotient = z / w;
+      show (fixed (re of sum, 8, 3) + fixed (im of sum, 8, 3));
+      show (fixed (re of product, 8, 3) + fixed (im of product, 8, 3));
+      show (fixed (re of quotient, 8, 3) + fixed (im of quotient, 8, 3));
+      show (fixed (ARG w, 0, 4));
+      compl c := z;
+      c +:= w;
+      c *:= CONJ w;
+      show (fixed (re of c, 8, 2) + fixed (im of c, 8, 2));
+      assert (c /= z AND z = z);
+      long compl lz = long 1.5 I long 2.5;
+      show (fixed (re of (lz * lz), 0, 6));
+      show (whole (12345, 0) + whole (-7, 5) + whole (42, -6));
+      show (float (12345.678, 12, 4, 2));
+      show (fixed (long_pi, 0, 10));
+      { Procedures of the module as values. }
+      proc (compl) real f = (compl x) real: ABS x;
+      show (fixed (f (5.0 I 12.0), 0, 1));
+      { Many strings, for the collector. }
+      int total := 0;
+      to 20000 do total +:= UPB whole (total, 0) od;
+      show (whole (total, 0))
+end

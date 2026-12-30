@@ -48,6 +48,7 @@ public final class CGen {
     final Decls decls = new Decls(this);
     final Operators operators = new Operators(this);
     final Rows rows = new Rows(this);
+    final Modules modules = new Modules(this);
 
     /** The routine that is being generated. */
     Routine cur;
@@ -79,22 +80,33 @@ public final class CGen {
         this.facts = new Facts(a68, sourceFile);
     }
 
-    /** The C source of the program. */
+    /** The C source of the program or module. */
     public String compile() {
         Node top = a68.job.topNode;
         number(top);
         Routine program = facts.program();
+        Node module = facts.moduleClause();
         clauses.findJumps(top, program);
         cur = program;
         indent = 1;
         line("a68_obj *env = 0;");
         makeFrame(program);
-        unit(top);
-        functions.append("void a68_program(a68_mut *mut) {\n").append(body).append("}\n");
+        if (module != null) {
+            modules.check(top);
+            clauses.serial(module, a68.modes.VOID);
+            line("return fr;");
+            functions.append(modules.elaboration(body));
+            facts.publicTags().forEach(t -> functions.append(modules.entries(t, module)));
+        } else {
+            unit(top);
+            functions.append("void a68_program(a68_mut *mut) {\n").append(body).append("}\n");
+        }
         while (!work.isEmpty()) {
             routine(work.poll());
         }
-        StringBuilder out = new StringBuilder("/* Generated from Algol 68 by a68c. */\n\n#include \"a68.h\"\n\n");
+        StringBuilder out = new StringBuilder("/* Generated from Algol 68 by a68c. */\n");
+        modules.used().forEach(m -> out.append("/* Uses the module ").append(m).append(". */\n"));
+        out.append("\n#include \"a68.h\"\n\n");
         files.forEach((name, id) -> out.append("static const char ").append(id).append("[] = ")
                 .append(quote(name.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1))).append(";\n"));
         return out.append(types).append('\n').append(prototypes).append('\n').append(functions).toString();
@@ -421,6 +433,13 @@ public final class CGen {
         return r.node.attribute == Attribute.ROUTINE_TEXT ? r.node.type.sub : clauses.yields.get(r.node);
     }
 
+    /** Declare the external function with the signature TEXT, if it is not yet declared. */
+    void external(String text) {
+        if (helpers.add(text)) {
+            prototypes.append(text).append(";\n");
+        }
+    }
+
     /** The static function NAME with the text TEXT, if it is not yet defined. */
     void define(String name, String text) {
         if (helpers.add(name)) {
@@ -501,7 +520,7 @@ public final class CGen {
     // Identifiers.
     // ------------------------------------------------------------------
 
-    private String variable(Tag t) {
+    String variable(Tag t) {
         return variables.computeIfAbsent(t, k -> "v" + variables.size());
     }
 

@@ -197,7 +197,9 @@ final class Operators {
     // ------------------------------------------------------------------
 
     String monadic(Node op, Node arg, Node p) {
-        checkModule(op.tag, p);
+        if (Facts.isModuleTag(op.tag)) {
+            return g.units.callModule(op, java.util.List.of(arg), p);
+        }
         Moid proc = JType.base(op.tag.type);
         Moid m = proc.pack.type;
         String method = g.facts.method("op", Facts.name(op.tag), proc);
@@ -227,7 +229,9 @@ final class Operators {
     }
 
     String dyadic(Node op, Node lhs, Node rhs, Node p) {
-        checkModule(op.tag, p);
+        if (Facts.isModuleTag(op.tag)) {
+            return g.units.callModule(op, java.util.List.of(lhs, rhs), p);
+        }
         Moid proc = JType.base(op.tag.type);
         Moid lm = proc.pack.type;
         Moid rm = proc.pack.next.type;
@@ -353,16 +357,12 @@ final class Operators {
     // Constants and procedures.
     // ------------------------------------------------------------------
 
-    private static void checkModule(Tag t, Node at) {
-        if (Facts.isModuleTag(t)) {
-            throw new Unsupported(at, "module " + t.moif.name);
-        }
-    }
-
     /** A constant. The runtime of the JVM back end has their values. */
     String identifier(Node p) {
         Tag t = p.tag;
-        checkModule(t, p);
+        if (Facts.isModuleTag(t)) {
+            return g.temp(g.type(t.type, p), g.modules.value(t, p) + "(mut)");
+        }
         String name = Facts.mangle(Facts.name(t));
         if (g.type(t.type, p) == JType.PROC) {
             return procedure(t, name, p);
@@ -378,7 +378,9 @@ final class Operators {
     }
 
     String call(Node id, List<Node> args, Node p) {
-        checkModule(id.tag, p);
+        if (Facts.isModuleTag(id.tag)) {
+            return g.units.callModule(id, args, p);
+        }
         String name = Facts.mangle(Facts.name(id.tag));
         if (id.tag.moif != null) {
             switch (name) {

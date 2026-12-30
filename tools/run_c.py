@@ -22,9 +22,11 @@ import collections
 import glob
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import run_jvm
@@ -34,6 +36,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 class Compiler:
     def __init__(self, a):
+        self.work, self.modules, self.lock = None, set(), threading.Lock()
         self.java, self.classes, self.build = a.java, a.classpath, os.path.abspath(a.build)
         with open(os.path.join(self.build, "config.json"), encoding="utf-8") as f:
             self.config = json.load(f)
@@ -56,21 +59,44 @@ class Compiler:
             # The driver with the options of GCC rather than those of cl.
             self.compiler = self.compiler.replace("clang-cl", "clang")
 
-    def to_c(self, src, out, opts):
+    def to_c(self, src, out, opts, cwd=None):
         return subprocess.run([self.java, "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-cp", self.classes,
-                               "a68j.c.Compile"] + opts + [src, "-o", out], capture_output=True)
+                               "a68j.c.Compile"] + opts + [src, "-o", out], capture_output=True, cwd=cwd)
 
-    def to_exe(self, src, out, opt="-O2"):
+    def options(self, opt):
         # -ffp-contract=off: no fused multiply-add, which only some processors
         # have by default and which changes results.
-        cmd = [self.compiler, "-std=gnu17", opt, "-w", "-ffp-contract=off", "-fno-strict-aliasing"]
-        cmd += ["-I" + d for d in self.config["include"]] + [src] + self.libs + ["-o", out]
+        return ([self.compiler, "-std=gnu17", opt, "-w", "-ffp-contract=off", "-fno-strict-aliasing"]
+                + (["-fms-runtime-lib=" + self.msvc_runtime()] if self.msvc else [])
+                + ["-I" + d for d in self.config["include"]])
+
+    def msvc_runtime(self):
+        """The C library of the runtime."""
+        return "dll_dbg" if os.path.basename(os.path.dirname(self.libs[0])) == "Debug" else "dll"
+
+    def module(self, name, opt):
+        """The object file of the module NAME, which is compiled when a program first needs it."""
+        with self.lock:
+            obj = os.path.join(self.work, "module-" + name.lower() + ".o")
+            if name not in self.modules:
+                c = obj[:-2] + ".c"
+                opts = ["-fbuilding-libga68"] if name == "STANDARD" else []
+                p = self.to_c("lib/" + name.lower() + ".a68", c, opts, os.path.join(ROOT, "backend"))
+                if p.returncode == 0:
+                    p = subprocess.run(self.options(opt) + ["-c", c, "-o", obj], capture_output=True)
+                if p.returncode:
+                    sys.exit(f"cannot compile the module {name}:\n" + p.stderr.decode("utf-8", "replace")[:3000])
+                self.modules.add(name)
+            return obj
+
+    def to_exe(self, src, out, opt="-O2"):
+        with open(src, encoding="latin-1") as f:
+            modules = re.findall(r"^/\* Uses the module (\w+)\. \*/$", f.read(4096), re.M)
+        cmd = self.options(opt) + [src] + [self.module(m, opt) for m in modules] + self.libs + ["-o", out]
         if self.msvc:
-            # The C library of the runtime.  The linker does not look for the
-            # main function in a library unless it knows the subsystem.
-            debug = os.path.basename(os.path.dirname(self.libs[0])) == "Debug"
-            cmd += ["-fms-runtime-lib=" + ("dll_dbg" if debug else "dll"), "-Xlinker", "/nodefaultlib:libcmt",
-                    "-Xlinker", "/subsystem:console"]
+            # The linker does not look for the main function in a library
+            # unless it knows the subsystem.
+            cmd += ["-Xlinker", "/nodefaultlib:libcmt", "-Xlinker", "/subsystem:console"]
         else:
             cmd += ["-lpthread", "-lm"] + (["-static"] if os.name == "nt" else [])
         return subprocess.run(cmd, capture_output=True)
@@ -99,6 +125,7 @@ def main():
     tmp = None if a.keep else tempfile.TemporaryDirectory(prefix="a68c-")
     work = a.keep or tmp.name
     os.makedirs(work, exist_ok=True)
+    compiler.work = os.path.abspath(work)
 
     def build(f):
         """The program made from F, or (None, status, reason)."""

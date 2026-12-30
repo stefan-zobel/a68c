@@ -516,18 +516,9 @@ final class Clauses {
 
     /** ACCESS_CLAUSE: only the modules that are part of the runtime. */
     String access(Node p) {
-        checkModules(p.sub.sub);
+        g.modules.check(p.sub.sub);
         Node e = p.sub.next;
         return g.adjust(g.unit(e), Gen.mode(e), p.type, p);
-    }
-
-    private static void checkModules(Node p) {
-        for (; p != null; p = p.next) {
-            if (p.attribute == Attribute.MODULE_INDICANT && !p.symbol().equalsIgnoreCase("POSIX")) {
-                throw new Unsupported(p, "module " + p.symbol());
-            }
-            checkModules(p.sub);
-        }
     }
 
     String assertion(Node p) {
