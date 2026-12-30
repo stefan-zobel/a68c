@@ -1,0 +1,51 @@
+{ Long linked lists, a test of the garbage collector: marking a list is
+  inherently sequential, and a collector that marked it by recursion would
+  overflow its stack.  The list lives through all collections while short
+  ones come and go.  Prints check sums. }
+
+begin mode Cell = struct (int value, ref Cell next);
+      ref Cell none = nil;
+
+      proc list = (int n) ref Cell:
+         begin ref Cell l := none;
+               for i to n do l := heap Cell := (i, l) od;
+               l
+         end;
+
+      proc sum = (ref Cell list) int:
+         begin int s := 0;
+               ref Cell l := list;
+               while l :/=: none
+               do s := (s * 31 + value of l) %* 65521;
+                  l := next of l
+               od;
+               s
+         end;
+
+      { Reverse in place: every name in the old list changes. }
+      proc reverse = (ref Cell list) ref Cell:
+         begin ref Cell l := list, r := none;
+               while l :/=: none
+               do ref Cell n = next of l;
+                  next of l := r;
+                  r := l;
+                  l := n
+               od;
+               r
+         end;
+
+      proc put_int = (int n) void:
+         begin if n >= 10 then put_int (n % 10) fi;
+               putchar (REPR (n %* 10 + ABS "0"))
+         end;
+
+      ref Cell kept := list (1000000);
+      int first = sum (kept);
+      to 6
+      do int s := 0;
+         to 200 do s := (s + sum (list (5000))) %* 65521 od;
+         kept := reverse (kept);
+         put_int (s); puts (" "); put_int (sum (kept)); puts ("'n")
+      od;
+      assert (sum (kept) = first)
+end

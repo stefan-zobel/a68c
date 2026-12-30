@@ -1,0 +1,94 @@
+{ A large binary search tree (a treap) under constant insertion and deletion,
+  a test of the garbage collector: most of the tree is old, every update
+  stores new nodes in old ones, and the deleted nodes were alive for long.
+  Prints check sums. }
+
+begin mode Node = struct (int key, priority, ref Node left, right);
+      ref Node none = nil;
+      ref Node root := none;
+      int size := 0;
+
+      { The generator of Park and Miller: the lowest bits are random too. }
+      long int seed := LENG 4711;
+      proc random_int = (int n) int:
+         begin seed := (seed * LENG 16807) %* LENG 2147483647;
+               SHORTEN (seed %* LENG n)
+         end;
+
+      { Join two trees, all keys of A being smaller than those of B. }
+      proc join = (ref Node a, b) ref Node:
+         if a :=: none then b
+         elif b :=: none then a
+         elif priority of a > priority of b
+         then right of a := join (right of a, b); a
+         else left of b := join (a, left of b); b
+         fi;
+
+      { Split T into the keys below KEY and the others. }
+      proc split = (ref Node t, int key, ref ref Node low, high) void:
+         if t :=: none
+         then low := none; high := none
+         elif key of t < key
+         then ref Node l := none, h := none;
+              split (right of t, key, l, h);
+              right of t := l; low := t; high := h
+         else ref Node l := none, h := none;
+              split (left of t, key, l, h);
+              left of t := h; low := l; high := t
+         fi;
+
+      proc contains = (int key) bool:
+         begin ref Node t := root;
+               while if t :/=: none then key of t /= key else false fi
+               do t := if key < key of t then left of t else right of t fi od;
+               t :/=: none
+         end;
+
+      proc insert = (int key) void:
+         if NOT contains (key)
+         then ref Node l := none, h := none;
+              split (root, key, l, h);
+              ref Node new = heap Node := (key, random_int (1000000), none, none);
+              root := join (join (l, new), h);
+              size +:= 1
+         fi;
+
+      proc delete = (int key) void:
+         if contains (key)
+         then ref Node l := none, m := none, h := none;
+              split (root, key, l, h);
+              split (h, key + 1, m, h);
+              root := join (l, h);
+              size -:= 1
+         fi;
+
+      { The number of nodes; checks the order of the keys. }
+      int last := 0, sum := 0;
+      proc walk = (ref Node t) int:
+         if t :=: none
+         then 0
+         else int n = walk (left of t);
+              assert (key of t > last);
+              last := key of t;
+              sum := (sum * 31 + last) %* 65521;
+              n + 1 + walk (right of t)
+         fi;
+
+      proc put_int = (int n) void:
+         begin if n >= 10 then put_int (n % 10) fi;
+               putchar (REPR (n %* 10 + ABS "0"))
+         end;
+
+      int keys = 60000;
+      to 10
+      do to 100000
+         do int key = 1 + random_int (keys);
+            if random_int (2) = 0 then insert (key) else delete (key) fi
+         od;
+         last := 0; sum := 0;
+         int n = walk (root);
+         assert (n = size);
+         assert (n > keys % 5);
+         put_int (n); puts (" nodes, check sum "); put_int (sum); puts ("'n")
+      od
+end
