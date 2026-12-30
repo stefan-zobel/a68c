@@ -196,6 +196,8 @@ const a68_desc a68_field_name = {A68_SIZE(2), 2, 1, 0, 0,
                                  kFirstSlot, nullptr, nullptr};
 const a68_desc a68_elem_name = {A68_SIZE(2), 2, 1, 0, 0,
                                 kFirstSlot, nullptr, nullptr};
+const a68_desc a68_no_value = {A68_SIZE(1), 1, 0, 0, 0,
+                               nullptr, nullptr, nullptr, 0, -1};
 const a68_desc a68_ints = {0, 0, 0, 0, 0, nullptr, nullptr, nullptr, 4};
 const a68_desc a68_longs = {0, 0, 0, 0, 0, nullptr, nullptr, nullptr, 8};
 const a68_desc a68_pointers = {0, 0, 1, 0, 0, nullptr, nullptr, nullptr, 8};
@@ -276,10 +278,15 @@ a68_obj *a68_copy_struct(a68_mut *mut, const a68_obj *from) {
     a68_slot *slot = &obj->s[part.slot];
     auto value = static_cast<a68_obj *>(slot->p);
     a68_store(mut, obj, slot,
-              part.kind == A68_ROW ? a68_copy_row(mut, value, part.desc)
-                                   : a68_copy_struct(mut, value));
+              part.kind == A68_ROW     ? a68_copy_row(mut, value, part.desc)
+              : part.kind == A68_UNION ? a68_copy_union(mut, value)
+                                       : a68_copy_struct(mut, value));
   }
   return obj;
+}
+
+a68_obj *a68_copy_union(a68_mut *mut, a68_obj *from) {
+  return a68_desc_of(from)->nparts ? a68_copy_struct(mut, from) : from;
 }
 
 void a68_assign_struct(a68_mut *mut, a68_obj *to, const a68_obj *from) {
@@ -296,6 +303,8 @@ void a68_assign_struct(a68_mut *mut, a68_obj *to, const a68_obj *from) {
       auto value = static_cast<a68_obj *>(from->s[i].p);
       if (p.kind == A68_ROW)
         a68_store(mut, to, &to->s[i], a68_copy_row(mut, value, p.desc));
+      else if (p.kind == A68_UNION)
+        a68_store(mut, to, &to->s[i], a68_copy_union(mut, value));
       else
         a68_assign_struct(mut, static_cast<a68_obj *>(to->s[i].p), value);
     } else if (is_pointer) {

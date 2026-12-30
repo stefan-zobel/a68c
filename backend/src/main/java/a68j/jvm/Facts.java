@@ -186,6 +186,16 @@ public final class Facts {
         GenRows.indexerItems(p, out);
     }
 
+    /** The number of the mode M in united values. */
+    public int unionTag(Moid m) {
+        return JType.unionTag(g, m);
+    }
+
+    /** The pairs {SPECIFIER, UNIT} of a conformity clause below P. */
+    public static void specifiedUnits(Node p, List<Node[]> out) {
+        GenClauses.specifiedUnits(p, out);
+    }
+
     /** The index of the field that the SELECTION P selects from a structure or its name, or -1. */
     public static int fieldIndex(Node p) {
         Moid m = JType.base(Gen.mode(p.sub.next));

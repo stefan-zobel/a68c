@@ -150,9 +150,9 @@ final class Units {
     void assignUnit(String name, boolean own, Node source, Moid m, Node at) {
         Moid sm = Gen.mode(source);
         String v = g.unit(source);
-        if (g.type(sm, at) == JType.ROW) {
+        if (g.type(sm, at) == JType.ROW || g.type(sm, at) == JType.UNION) {
             v = g.own(v, source, sm);
-            if (!g.rows.isFlexible(m)) {
+            if (g.type(sm, at) == JType.ROW && !g.rows.isFlexible(m)) {
                 g.rows.assign(value(name, own, m, at), v, m, at);
                 return;
             }
@@ -205,10 +205,10 @@ final class Units {
                 Moid m = Gen.mode(source);
                 JType t = g.type(m, p);
                 String v = g.unit(source);
-                if (t == JType.ROW) {
+                if (t == JType.ROW || t == JType.UNION) {
                     v = g.own(v, source, m);
                     Moid fm = fieldMode(s, i);
-                    if (!g.rows.isFlexible(fm)) {
+                    if (t == JType.ROW && !g.rows.isFlexible(fm)) {
                         g.rows.assign(g.temp(t, field + ".p"), v, fm, p);
                         return null;
                     }
@@ -331,6 +331,21 @@ final class Units {
             g.unit(p.sub);
         }
         return null;
+    }
+
+    String uniting(Node p) {
+        Moid m = p.sub.type;
+        String v = g.unit(p.sub);
+        JType t = g.type(m, p);
+        if (t == JType.UNION) {
+            return v;
+        }
+        String u = g.temp(JType.UNION, "a68_new(mut, &" + g.united(m, p) + ")");
+        if (t != JType.VOID) {
+            // Nothing was allocated since the object: no write barrier.
+            g.line(u + "->s[0]." + CGen.member(t) + " = " + v + ";");
+        }
+        return u;
     }
 
     String widening(Node p) {

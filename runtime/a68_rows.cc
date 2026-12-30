@@ -149,8 +149,9 @@ void copy_plain(void *to, const void *from, uint32_t size) {
 }
 
 a68_obj *copy_part(a68_mut *mut, a68_obj *value, const a68_part &part) {
-  return part.kind == A68_ROW ? a68_copy_row(mut, value, part.desc)
-                              : a68_copy_struct(mut, value);
+  return part.kind == A68_ROW     ? a68_copy_row(mut, value, part.desc)
+         : part.kind == A68_UNION ? a68_copy_union(mut, value)
+                                  : a68_copy_struct(mut, value);
 }
 
 // Copy the elements of FROM to the elements TO from index AT on, before

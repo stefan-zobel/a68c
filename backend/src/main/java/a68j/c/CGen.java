@@ -67,6 +67,7 @@ public final class CGen {
     final Set<Tag> ownLocations = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
     private final Map<Moid, String> descriptors = new IdentityHashMap<>();
     private final Map<Moid, String> elementDescriptors = new IdentityHashMap<>();
+    private final Map<Integer, String> unitedDescriptors = new java.util.HashMap<>();
     private final Map<String, String> files = new java.util.LinkedHashMap<>();
 
     private final Map<Node, Integer> order = new IdentityHashMap<>();
@@ -184,7 +185,6 @@ public final class CGen {
                 }
                 return t;
             }
-            case UNION -> throw new Unsupported(at, "union");
             case OBJECT -> throw new Unsupported(at, "mode " + JType.base(m).attribute);
             default -> {
                 return t;
@@ -258,13 +258,47 @@ public final class CGen {
 
     /** Whether values of the type T belong to the object that holds them. */
     static boolean isPart(JType t) {
-        return t == JType.STRUCT || t == JType.ROW;
+        return t == JType.STRUCT || t == JType.ROW || t == JType.UNION;
     }
 
     private String part(int slot, Moid m, Node at) {
-        return JType.of(a68, m) == JType.ROW
-                ? "{" + slot + ", A68_ROW, " + rows.dims(m) + ", &" + elements(m, at) + "}"
-                : "{" + slot + ", A68_STRUCT, 0, &" + descriptor(m, at) + "}";
+        return "{" + slot + switch (JType.of(a68, m)) {
+            case ROW -> ", A68_ROW, " + rows.dims(m) + ", &" + elements(m, at);
+            case UNION -> ", A68_UNION, 0, &" + united(firstMode(m, at), at);
+            default -> ", A68_STRUCT, 0, &" + descriptor(m, at);
+        } + "}";
+    }
+
+    /** The mode of SKIP of the union M. */
+    private static Moid firstMode(Moid m, Node at) {
+        Pack p = JType.base(m).pack;
+        if (p == null) {
+            throw new Unsupported(at, "SKIP of mode ROWS");
+        }
+        return p.type;
+    }
+
+    /** The descriptor of united values that have the mode M, which is no union. */
+    String united(Moid m, Node at) {
+        int tag = facts.unionTag(m);
+        String known = unitedDescriptors.get(tag);
+        if (known == null) {
+            known = "united_" + unitedDescriptors.size();
+            unitedDescriptors.put(tag, known);
+            types.append("static const a68_desc ").append(known).append(";\n");
+            JType t = type(m, at);
+            boolean pointer = t != JType.VOID && !t.isPrimitive();
+            boolean character = JType.base(m) == a68.modes.CHAR;
+            List<String> parts = isPart(t) ? List.of(part(0, m, at)) : List.of();
+            types.append("static const a68_desc ").append(known).append(" = {A68_SIZE(1), 1, ")
+                    .append(pointer ? 1 : 0).append(", ").append(parts.size()).append(", ")
+                    .append(character ? 1 : 0).append(",\n  ")
+                    .append(array("uint16_t", pointer ? List.of(0) : List.of())).append(", ")
+                    .append(array("a68_part", parts)).append(", ")
+                    .append(array("uint16_t", character ? List.of(0) : List.of())).append(", 0, ")
+                    .append(tag).append("};\n");
+        }
+        return known;
     }
 
     /** The descriptor of the elements of the rows of mode M. */
@@ -517,6 +551,7 @@ public final class CGen {
         return switch (t) {
             case VOID -> null;
             case STRUCT -> temp(t, "a68_skip_struct(mut, &" + descriptor(m, at) + ")");
+            case UNION -> temp(t, "a68_skip_struct(mut, &" + united(firstMode(m, at), at) + ")");
             case ROW -> temp(t, "a68_empty_row(mut, &" + elements(m, at) + ", " + rows.dims(m) + ")");
             default -> "0";
         };
@@ -539,6 +574,7 @@ public final class CGen {
         return switch (JType.of(a68, m)) {
             case STRUCT -> temp(JType.STRUCT, "a68_copy_struct(mut, " + value + ")");
             case ROW -> temp(JType.ROW, "a68_copy_row(mut, " + value + ", &" + elements(m, at) + ")");
+            case UNION -> temp(JType.UNION, "a68_copy_union(mut, " + value + ")");
             default -> value;
         };
     }
@@ -555,6 +591,9 @@ public final class CGen {
         }
         if (t == JType.STRUCT) {
             return skip(m, at);
+        }
+        if (t == JType.UNION) {
+            return temp(JType.REF, "a68_location(mut, " + skip(m, at) + ")");
         }
         String v = temp(JType.REF, "a68_new(mut, &" + (t.isPrimitive() ? "a68_plain_cell" : "a68_pointer_cell") + ")");
         if (JType.base(m) == a68.modes.CHAR) {
@@ -588,6 +627,7 @@ public final class CGen {
             case SERIAL_CLAUSE -> clauses.serial(p, p.type);
             case CONDITIONAL_CLAUSE -> clauses.conditional(p);
             case CASE_CLAUSE -> clauses.integerCase(p);
+            case CONFORMITY_CLAUSE -> clauses.conformity(p);
             case LOOP_CLAUSE -> clauses.loop(p);
             case COLLATERAL_CLAUSE -> clauses.collateral(p);
             case PARALLEL_CLAUSE -> clauses.parallel(p);
@@ -623,6 +663,7 @@ public final class CGen {
             }
             case DEREFERENCING -> units.dereferencing(p);
             case DEPROCEDURING -> units.deproceduring(p);
+            case UNITING -> units.uniting(p);
             case WIDENING -> units.widening(p);
             case VOIDING -> units.voiding(p);
             case DECLARATION_LIST, IDENTITY_DECLARATION, VARIABLE_DECLARATION, PROCEDURE_DECLARATION,

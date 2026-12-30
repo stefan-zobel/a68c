@@ -29,6 +29,8 @@
    - names of the fields of structures (a68_field_name): the structure and
      the number of the field.  The name of a field that is a structure is the
      pointer to that structure instead.
+   - united values: slot 0 holds the value, and the descriptor tells its mode.
+     They never change, but a structure or a row in one is a part of it.
    - rows (a68_row): the bounds and strides, and a pointer to the elements.
      The name of a row is a location that holds the row.
    - elements of rows (descriptors with a size of elements): their number,
@@ -63,14 +65,15 @@ typedef struct a68_obj {
 
 typedef struct a68_desc a68_desc;
 
-/* A field or an element that is a structure or a row: a part, which is copied
-   with the object that it belongs to. */
-enum { A68_STRUCT, A68_ROW };
+/* A field or an element that is a structure, a row or a united value: a part,
+   which is copied with the object that it belongs to. */
+enum { A68_STRUCT, A68_ROW, A68_UNION };
 typedef struct a68_part {
   uint16_t slot;
   uint8_t kind;
   uint8_t dims;         /* of a row */
-  const a68_desc *desc; /* of the structure, or of the elements of the row */
+  const a68_desc *desc; /* of the structure, or of the elements of the row, or
+                           of the value SKIP of the union */
 } a68_part;
 
 struct a68_desc {
@@ -86,6 +89,7 @@ struct a68_desc {
      elements only npointers (whether they are pointers) and the part (if
      they are parts) are used otherwise. */
   uint32_t elem;
+  int32_t tag; /* of united values: a number for the mode of the value */
 };
 
 /* A row. */

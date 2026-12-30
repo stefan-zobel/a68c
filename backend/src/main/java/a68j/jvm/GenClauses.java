@@ -446,7 +446,7 @@ final class GenClauses {
     }
 
     /** Pairs {SPECIFIER, UNIT} below P, in order. */
-    private static void specifiedUnits(Node p, List<Node[]> out) {
+    static void specifiedUnits(Node p, List<Node[]> out) {
         for (; p != null; p = p.next) {
             if (p.attribute == Attribute.SPECIFIER) {
                 out.add(new Node[] {p, p.next.next});

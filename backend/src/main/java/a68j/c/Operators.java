@@ -170,7 +170,7 @@ final class Operators {
                 s = s.sub;
             }
             if (s.attribute != Attribute.UNITING || g.type(s.sub.type, arg) != JType.ROW) {
-                throw new Unsupported(arg, "value of mode ROWS");
+                return g.temp(JType.ROW, g.unit(arg) + "->s[0].p");
             }
             return g.unit(s.sub);
         }

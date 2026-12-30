@@ -111,6 +111,9 @@ final class Rows {
             }
             return r;
         }
+        if (t == JType.UNION && JType.base(m).hasRows) {
+            return g.temp(t, "a68_new(mut, &a68_no_value)");
+        }
         if (t != JType.STRUCT || !JType.base(m).hasRows) {
             return g.skip(m, at);
         }
@@ -233,8 +236,9 @@ final class Rows {
                     assign(g.temp(t, elementPlace(r, i, t)), v, e, at);
                 }
             }
-            default -> g.line(t.isPrimitive() ? elementPlace(r, i, t) + " = " + v + ";"
-                    : "a68_elem_store(mut, " + r + ", " + i + ", " + v + ");");
+            case BOOL, INT, LONG, FLOAT, DOUBLE -> g.line(elementPlace(r, i, t) + " = " + v + ";");
+            default -> g.line("a68_elem_store(mut, " + r + ", " + i + ", "
+                    + g.own(v, source, Gen.mode(source)) + ");");
         }
     }
 

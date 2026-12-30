@@ -147,6 +147,52 @@ final class Clauses {
         g.close("}");
     }
 
+    String conformity(Node p) {
+        String r = g.result(p.type, p);
+        conformity(p.sub, p.type, r);
+        return r;
+    }
+
+    private void conformity(Node part, Moid want, String r) {
+        g.open("{");
+        List<Node> enquiries = new ArrayList<>();
+        Facts.phrases(Gen.son(part, Attribute.ENQUIRY_CLAUSE), enquiries);
+        String u = enquiry(part, Gen.mode(enquiries.get(enquiries.size() - 1)));
+        String tag = g.temp(JType.INT, "a68_desc_of(" + u + ")->tag");
+        Node in = part.next;
+        List<Node[]> units = new ArrayList<>();
+        Facts.specifiedUnits(in.sub.next, units);
+        for (Node[] su : units) {
+            Moid m = JType.base(su[0].sub.next.type);
+            boolean union = m.attribute == Attribute.UNION_SYMBOL;
+            List<String> tests = new ArrayList<>();
+            if (union) {
+                for (Pack q = m.pack; q != null; q = q.next) {
+                    tests.add(tag + " == " + g.facts.unionTag(q.type));
+                }
+            } else {
+                tests.add(tag + " == " + g.facts.unionTag(m));
+            }
+            g.open("if (" + String.join(" || ", tests) + ") {");
+            Node id = su[0].sub.next.next;
+            if (id != null && id.attribute == Attribute.IDENTIFIER && id.tag != null) {
+                g.declare(id.tag, union ? u : u + "->s[0]." + CGen.member(g.type(m, id)), id);
+            }
+            g.set(r, g.adjust(g.unit(su[1]), Gen.mode(su[1]), want, su[1]));
+            g.middle("} else {");
+        }
+        Node out = in.next;
+        if (out == null || out.attribute == Attribute.ESAC_SYMBOL || out.attribute == Attribute.CLOSE_SYMBOL) {
+            g.set(r, g.skip(want, part));
+        } else if (out.attribute == Attribute.OUT_PART || out.attribute == Attribute.CHOICE) {
+            g.set(r, phrases(Gen.son(out, Attribute.SERIAL_CLAUSE), want));
+        } else {
+            conformity(out.sub, want, r);
+        }
+        units.forEach(x -> g.close("}"));
+        g.close("}");
+    }
+
     // ------------------------------------------------------------------
     // Loops.
     // ------------------------------------------------------------------

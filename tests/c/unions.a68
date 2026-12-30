@@ -1,0 +1,96 @@
+{ United values: copies of the structures and rows in them, unions in
+  structures and rows, and many collections.  Prints what the JVM back end
+  prints. }
+
+begin mode Pair = struct (int a, b);
+      mode Link = struct (ref Pair target, bool ok);
+      mode Value = union (void, int, char, string, Pair, Link, []int);
+      mode Named = struct (string name, Value value);
+      mode Small = union (int, Pair);
+
+      proc put_int = (int n) void:
+         begin if n < 0
+               then putchar ("-"); put_int (- n)
+               else if n >= 10 then put_int (n % 10) fi;
+                    putchar (REPR (n %* 10 + ABS "0"))
+               fi
+         end;
+
+      proc show = (Value v) void:
+         case v
+         in (void): puts ("empty"),
+            (int i): put_int (i),
+            (char c): putchar (c),
+            (string s): puts ("<" + s + ">"),
+            (Pair p): (puts ("("); put_int (a of p); puts (","); put_int (b of p); puts (")")),
+            (Link l): (puts ("->"); put_int (a of target of l)),
+            ([]int r): (puts ("["); for i to UPB r do put_int (r[i]); puts (";") od; puts ("]"))
+         esac;
+      proc line = (string s, Value v) void:
+         begin puts (s); puts (" "); show (v); puts ("'n") end;
+
+      { The value in a union does not change with the variable it came from. }
+      Pair p := (1, 2);
+      [1:3]int r := (7, 8, 9);
+      Value v := p, w := r, x := p;
+      heap Pair h := (5, 6);
+      a of p := 100;
+      r[2] := 800;
+      line ("pair", v); line ("row", w);
+      v := Link (h, true); a of h := 55; line ("name", v);
+      v := "text"; line ("string", v);
+      v := w; w := 1; line ("copy", v); line ("int", w);
+      v := empty; line ("void", v);
+      line ("char", "c");
+
+      { In structures and rows. }
+      Named n := ("n", p);
+      Named m := n;
+      value of n := 3;
+      name of m +:= "2";
+      line (name of n, value of n); line (name of m, value of m);
+      [1:3]Value all := (1, "two", p);
+      [1:3]Value others := all;
+      all[2] := all[3];
+      for i to 3 do line ("all", all[i]); line ("others", others[i]) od;
+      flex[1:0]Named list;
+      list := (n, m, ("z", empty));
+      for i to UPB list do line (name of list[i], value of list[i]) od;
+
+      { A union in a union, nested clauses, and the part OUSE. }
+      Small s := p;
+      v := s; line ("small", v);
+      proc kind = (Value v) int:
+         case v
+         in (Small s): case s in (int): 1, (Pair q): b of q esac
+         ouse v
+         in (string s): UPB s
+         out -1
+         esac;
+      put_int (kind (v)); put_int (kind (4)); put_int (kind ("abcde")); put_int (kind (empty));
+      puts ("'n");
+
+      { Garbage: most united values die at once, some stay for long. }
+      int size = 500;
+      [1:size]Value table;
+      for i to size do table[i] := empty od;
+      int seed := 1, sum := 0;
+      to 200000
+      do seed := (seed * 1105 + 12345) %* 65536;
+         int k = seed %* size + 1;
+         table[k] := case seed % 7 %* 5 + 1
+                     in Value (seed),
+                        Value (Pair (seed, k)),
+                        Value (Link (heap Pair := (k, seed), true)),
+                        Value ("a" * (seed %* 40)),
+                        Value (r)
+                     esac;
+         sum := (sum * 3 + (table[(k * 7) %* size + 1]
+                            | (int i): i, (Pair q): a of q + b of q, (Link q): b of target of q,
+                              (string s): UPB s, ([]int q): q[1] + UPB q | 0)) %* 65521
+      od;
+      int used := 0;
+      for i to size do used +:= (table[i] | (void): 0 | 1) od;
+      assert (used = size);
+      put_int (sum); puts ("'n")
+end

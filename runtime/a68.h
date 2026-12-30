@@ -70,6 +70,7 @@ extern const a68_desc a68_pointer_cell;
 extern const a68_desc a68_field_name;
 extern const a68_desc a68_elem_name;
 extern const a68_desc a68_proc_desc;
+extern const a68_desc a68_no_value; /* a united value without any, tag -1 */
 extern const a68_desc a68_ints; /* elements of 4 bytes: INT, CHAR, REAL ... */
 extern const a68_desc a68_longs; /* elements of 8 bytes */
 extern const a68_desc a68_pointers; /* names and procedures */
@@ -107,6 +108,8 @@ A68_INLINE void a68_store(a68_mut *mut, a68_obj *obj, a68_slot *slot,
 a68_obj *a68_skip_struct(a68_mut *mut, const a68_desc *desc);
 /* A copy of a structure with its parts. */
 a68_obj *a68_copy_struct(a68_mut *mut, const a68_obj *from);
+/* A copy of a united value, if it has a part. */
+a68_obj *a68_copy_union(a68_mut *mut, a68_obj *from);
 /* Store a structure in another one of the same mode; both keep their parts. */
 void a68_assign_struct(a68_mut *mut, a68_obj *to, const a68_obj *from);
 
