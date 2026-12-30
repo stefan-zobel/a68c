@@ -21,11 +21,7 @@ if(NOT EXISTS "${WHIPPET_DIR}/CMakeLists.txt")
   message(FATAL_ERROR "Set WHIPPET_DIR to the source directory of Whippet")
 endif()
 
-find_package(Threads REQUIRED)
 add_subdirectory("${WHIPPET_DIR}" whippet EXCLUDE_FROM_ALL)
-# whippet_add_library uses this variable of Whippet's own directory.
-get_directory_property(WHIPPET_COLLECTORS DIRECTORY "${WHIPPET_DIR}"
-                       DEFINITION WHIPPET_COLLECTORS)
 whippet_add_library(a68gc COLLECTOR ${A68_COLLECTOR}
   EMBEDDER "${CMAKE_CURRENT_SOURCE_DIR}/a68_embedder.h")
 target_include_directories(a68gc PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
