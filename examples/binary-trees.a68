@@ -1,0 +1,48 @@
+{ Builds and drops binary trees, a test of the garbage collector: a tree that
+  lives as long as the program, and many short-lived ones of each depth. }
+
+begin mode Node = struct (ref Node left, right);
+
+      ref Node leaf = nil;
+
+      proc bottom_up = (int depth) ref Node:
+         if depth = 0
+         then heap Node := (leaf, leaf)
+         else ref Node l = bottom_up (depth - 1);
+              ref Node r = bottom_up (depth - 1);
+              heap Node := (l, r)
+         fi;
+
+      proc check = (ref Node t) int:
+         if left of t :=: leaf
+         then 1
+         else 1 + check (left of t) + check (right of t)
+         fi;
+
+      proc put_int = (int n) void:
+         begin if n >= 10 then put_int (n % 10) fi;
+               putchar (REPR (n %* 10 + ABS "0"))
+         end;
+
+      int min_depth = 4, max_depth = 16;
+
+      ref Node long_lived = bottom_up (max_depth);
+
+      int depth := min_depth;
+      while depth <= max_depth
+      do int iterations = 2 ** (max_depth - depth + min_depth);
+         int sum := 0;
+         to iterations do sum +:= check (bottom_up (depth)) od;
+         put_int (iterations);
+         puts (" trees of depth ");
+         put_int (depth);
+         puts (" check: ");
+         put_int (sum);
+         puts ("'n");
+         depth +:= 2
+      od;
+
+      puts ("long lived tree check: ");
+      put_int (check (long_lived));
+      puts ("'n")
+end

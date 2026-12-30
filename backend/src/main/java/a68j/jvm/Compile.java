@@ -75,7 +75,7 @@ public final class Compile {
      * cannot be written (it belongs to another user, say), the files go to a
      * new private temporary directory instead.
      */
-    private static String bundledLibDir() throws java.io.IOException {
+    static String bundledLibDir() throws java.io.IOException {
         List<String> names = new ArrayList<>();
         names.add("ga68");
         for (String m : new java.util.TreeSet<>(Intrinsics.BUNDLED_MODULES)) {

@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Compile Algol 68 programs with the C back end (a68j.c.Compile), run them, and
+compare the results with those of native ga68, as run_jvm.py does for the JVM
+back end.
+
+First build the compiler (backend/build.sh) and the runtime (see
+runtime/CMakeLists.txt).  Then, for example:
+
+  tools/run_c.py --build build --native tests/ga68/expected -j4 tests/ga68/execute/*.a68
+  tools/run_c.py --build build --run examples/binary-trees.a68
+
+--gc gives the settings of the garbage collector (the environment variable
+A68_GC of a compiled program), such as heap-size-policy=fixed,heap-size=2000000.
+A small heap makes many collections, which finds objects that the collector
+does not see.  Programs with constructs that the back end does not support yet
+are counted, but are not failures.
+"""
+
+import argparse
+import collections
+import glob
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+
+import run_jvm
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+class Compiler:
+    def __init__(self, a):
+        self.java, self.classes, self.build = a.java, a.classpath, os.path.abspath(a.build)
+        with open(os.path.join(self.build, "config.json"), encoding="utf-8") as f:
+            self.config = json.load(f)
+        # The runtime must come before the collector that it uses.
+        self.libs = []
+        for name in ("a68rt", "a68gc"):
+            found = [p for pat in (f"lib{name}.a", f"{name}.lib", f"*/{name}.lib")
+                     for p in glob.glob(os.path.join(glob.escape(self.build), pat))]
+            if not found:
+                sys.exit(f"the library {name} is not in {self.build}")
+            self.libs.append(found[0])
+        self.msvc = self.libs[0].endswith(".lib")
+        self.compiler = self.config["compiler"]
+        if self.msvc:
+            # The driver with the options of GCC rather than those of cl.
+            self.compiler = self.compiler.replace("clang-cl", "clang")
+
+    def to_c(self, src, out, opts):
+        return subprocess.run([self.java, "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-cp", self.classes,
+                               "a68j.c.Compile"] + opts + [src, "-o", out], capture_output=True)
+
+    def to_exe(self, src, out, opt="-O2"):
+        # -ffp-contract=off: no fused multiply-add, which only some processors
+        # have by default and which changes results.
+        cmd = [self.compiler, "-std=gnu17", opt, "-w", "-ffp-contract=off", "-fno-strict-aliasing"]
+        cmd += ["-I" + d for d in self.config["include"]] + [src] + self.libs + ["-o", out]
+        if self.msvc:
+            # The C library of the runtime.  The linker does not look for the
+            # main function in a library unless it knows the subsystem.
+            debug = os.path.basename(os.path.dirname(self.libs[0])) == "Debug"
+            cmd += ["-fms-runtime-lib=" + ("dll_dbg" if debug else "dll"), "-Xlinker", "/nodefaultlib:libcmt",
+                    "-Xlinker", "/subsystem:console"]
+        else:
+            cmd += ["-lpthread", "-lm"] + (["-static"] if os.name == "nt" else [])
+        return subprocess.run(cmd, capture_output=True)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--build", required=True, help="the build directory of the runtime")
+    ap.add_argument("--java", default=os.path.join(os.environ["JDK25"], "bin", "java") if "JDK25" in os.environ
+                    else "java")
+    ap.add_argument("--classpath", default=os.path.join(ROOT, "backend", "a68j-backend.jar"))
+    ap.add_argument("--native", default=os.path.join(ROOT, "tests", "ga68", "expected"))
+    ap.add_argument("--run", action="store_true", help="run one program and show its output")
+    ap.add_argument("--gc", action="append", default=[], help="run with these settings; can be repeated")
+    ap.add_argument("--default-opts", default="", help="options for programs without a dg-options line")
+    ap.add_argument("-O", dest="opt", default="2", help="the optimization level of the C compiler")
+    ap.add_argument("--keep", help="keep the C files and the programs in this directory")
+    ap.add_argument("--timeout", type=float, default=60)
+    ap.add_argument("-j", type=int, default=os.cpu_count())
+    ap.add_argument("-v", action="store_true", help="print the unsupported programs too")
+    ap.add_argument("files", nargs="+")
+    a = ap.parse_args()
+    run_jvm.DEFAULT_OPTS[:] = a.default_opts.split()
+    compiler = Compiler(a)
+    tmp = None if a.keep else tempfile.TemporaryDirectory(prefix="a68c-")
+    work = a.keep or tmp.name
+    os.makedirs(work, exist_ok=True)
+
+    def build(f):
+        """The program made from F, or (None, status, reason)."""
+        name = os.path.splitext(os.path.basename(f))[0]
+        c, exe = os.path.join(work, name + ".c"), os.path.join(work, name + ".exe")
+        p = compiler.to_c(f, c, run_jvm.opts_for(f))
+        if p.returncode:
+            status, reason = run_jvm.classify({}, p.returncode, "", p.stderr.decode("latin-1"))
+            return None, status, reason
+        p = compiler.to_exe(c, exe, "-O" + a.opt)
+        if p.returncode:
+            return None, "crash", "C compiler: " + p.stderr.decode("utf-8", "replace").strip()[:600]
+        return exe, "", ""
+
+    def execute(exe, gc, **kw):
+        env = dict(os.environ)
+        if gc:
+            env["A68_GC"] = gc
+        return subprocess.run([exe], env=env, stdin=subprocess.DEVNULL, timeout=a.timeout, cwd=work, **kw)
+
+    if a.run:
+        exe, status, reason = build(os.path.abspath(a.files[0]))
+        if not exe:
+            print(status, reason, file=sys.stderr)
+            return 1
+        return execute(exe, a.gc[0] if a.gc else None).returncode
+
+    def one(f):
+        f = os.path.abspath(f)
+        try:
+            with open(os.path.join(a.native, os.path.splitext(os.path.basename(f))[0] + ".json")) as x:
+                native = json.load(x)
+        except FileNotFoundError:
+            return None
+        if native.get("compile") != 0 or native.get("exit") == "timeout" or native.get("nondeterministic"):
+            return None
+        exe, status, reason = build(f)
+        for gc in (a.gc or [None]) if exe else []:
+            try:
+                p = execute(exe, gc, capture_output=True)
+                rc, out, err = p.returncode, p.stdout.decode("latin-1"), p.stderr.decode("latin-1")
+            except subprocess.TimeoutExpired:
+                rc, out, err = "timeout", "", ""
+            status, reason = run_jvm.classify(native, rc, out, err, os.path.dirname(f))
+            if status not in ("pass", "approx"):
+                reason += f" [{gc}]" if gc else ""
+                break
+        return f, status, reason
+
+    with ThreadPoolExecutor(a.j) as ex:
+        results = [r for r in ex.map(one, a.files) if r]
+    counts = collections.Counter(status for _, status, _ in results)
+    print(f"{len(results)} programs: " + ", ".join(f"{n} {s}" for s, n in counts.most_common()))
+    good = ("pass", "approx", "unsupported")
+    for f, status, reason in results:
+        if status not in good or a.v and status == "unsupported":
+            print(f"{status:12s} {os.path.basename(f)}: {reason}")
+    missing = collections.Counter(reason for _, s, reason in results if s == "unsupported")
+    for what, n in missing.most_common(25):
+        print(f"  {n:4d}  {what}")
+    return 0 if all(s in good for _, s, _ in results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

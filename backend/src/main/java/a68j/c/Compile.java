@@ -1,0 +1,94 @@
+package a68j.c;
+
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import a68j.front.A68;
+import a68j.front.Diagnostics;
+import a68j.front.ParserDriver;
+import a68j.front.Stropping;
+import a68j.jvm.Facts;
+import a68j.jvm.Gen;
+
+/**
+ * Compiles a particular program to C:
+ * {@code java -cp a68j-backend.jar a68j.c.Compile [options] file.a68 -o file.c}.
+ * The options are those of a68j.jvm.Compile that concern the language. The
+ * status is 1 for an error in the program, and 3 if it uses something that
+ * this back end does not support yet.
+ */
+public final class Compile {
+    private Compile() {}
+
+    /** The front end recurses deeply, see a68j.jvm.Compile. */
+    private static final long STACK_SIZE = 512L << 20;
+
+    public static void main(String[] args) throws Exception {
+        int[] status = {4};
+        Thread t = new Thread(null, () -> status[0] = compile(args), "a68c", STACK_SIZE);
+        t.start();
+        t.join();
+        System.exit(status[0]);
+    }
+
+    private static int compile(String[] args) {
+        A68 a68 = new A68();
+        String file = null;
+        String output = null;
+        for (int i = 0; i < args.length; i++) {
+            String arg = args[i];
+            switch (arg) {
+                case "-fstropping=upper" -> a68.options().stropping = Stropping.UPPER;
+                case "-fstropping=supper" -> a68.options().stropping = Stropping.SUPPER;
+                case "-std=algol68" -> a68.options().strict = true;
+                case "-std=gnu68" -> a68.options().strict = false;
+                case "-fbrackets" -> a68.options().brackets = true;
+                case "-fassert" -> a68.options().assertions = true;
+                case "-fno-assert" -> a68.options().assertions = false;
+                default -> {
+                    if (arg.equals("-o") && i + 1 < args.length) {
+                        output = args[++i];
+                    } else if (arg.startsWith("-I") && arg.length() > 2) {
+                        a68.includePaths.add(arg.substring(2));
+                    } else if (arg.startsWith("-")) {
+                        System.err.println("a68c: error: unrecognized command-line option '" + arg + "'");
+                        return 1;
+                    } else {
+                        file = arg;
+                    }
+                }
+            }
+        }
+        if (file == null || output == null) {
+            System.err.println("usage: Compile [options] file.a68 -o file.c");
+            return 2;
+        }
+        System.setErr(new PrintStream(System.err, true, StandardCharsets.ISO_8859_1));
+        try {
+            a68.importPaths.addAll(a68.includePaths);
+            a68.importPaths.add(Facts.bundledLibDir());
+            ParserDriver.parse(a68, file);
+            diagnostics(a68);
+            if (a68.job.errorCount != 0) {
+                return 1;
+            }
+            Files.writeString(Path.of(output), new CGen(a68, file).compile());
+            return 0;
+        } catch (Diagnostics.ScanError e) {
+            diagnostics(a68);
+            return 1;
+        } catch (Gen.Unsupported | UnsupportedOperationException e) {
+            System.err.println(e.getMessage());
+            return 3;
+        } catch (java.io.IOException e) {
+            System.err.println("a68c: fatal error: " + e);
+            return 1;
+        }
+    }
+
+    private static void diagnostics(A68 a68) {
+        a68.diagnostics.messages().forEach(System.err::println);
+    }
+}

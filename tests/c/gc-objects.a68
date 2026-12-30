@@ -1,0 +1,93 @@
+{ All kinds of objects of the C back end under many collections: structures
+  with parts, names of fields, locations of names, procedures with frames.
+  Run it with a small heap. }
+
+begin mode Point = struct (int x, y);
+      mode Item = struct (int key, Point pos, char tag, long int big, ref Item next);
+
+      { A linear congruential generator, so that the shape of the data differs. }
+      int seed := 12345;
+      proc random_int = (int n) int:
+         begin seed := (seed * 1103 + 12345) %* 65536;
+               seed %* n
+         end;
+
+      proc put_int = (int n) void:
+         begin if n < 0
+               then putchar ("-"); put_int (- n)
+               else if n >= 10 then put_int (n % 10) fi;
+                    putchar (REPR (n %* 10 + ABS "0"))
+               fi
+         end;
+
+      ref Item no_item = nil;
+      ref Item table := no_item;
+      int length := 0;
+
+      { Values of structures: parameters, results, and copies in new objects. }
+      proc moved = (Point p, int dx) Point: (x of p + dx, y of p - dx);
+      proc item = (int k) Item:
+         begin Point origin = (k, 2 * k);
+               Item i := (k, moved (origin, 1), REPR (ABS "a" + k %* 26), LENG k * LENG 1000003, no_item);
+               key of i := key of i + 1;
+               i
+         end;
+
+      proc push = (int k) void:
+         begin ref Item new = heap Item := item (k);
+               next of new := table;
+               table := new;
+               length +:= 1
+         end;
+
+      { Remove every item whose key is a multiple of N, through names of fields. }
+      proc remove = (int n) void:
+         begin ref ref Item link := table;
+               while ref Item (link) :/=: no_item
+               do if key of ref Item (link) %* n = 0
+                  then ref ref Item (link) := next of ref Item (link);
+                       length -:= 1
+                  else link := next of ref Item (link)
+                  fi
+               od
+         end;
+
+      { Procedures that outlive nothing they use, called through values. }
+      proc sum = (proc (Item) int f) int:
+         begin int s := 0;
+               ref Item i := table;
+               while i :/=: no_item
+               do s := (s + f (i)) %* 1000003;
+                  i := next of i
+               od;
+               s
+         end;
+
+      to 1500
+      do to 400 do push (random_int (100000)) od;
+         int n = 2 + random_int (5);
+         remove (n);
+         int calls := 0;
+         proc weight = (Item i) int:
+            begin calls +:= 1;
+                  ref Point p = heap Point := pos of i;
+                  ref int px = x of p, py = y of p;
+                  px +:= n;
+                  py := px - py;
+                  ABS (x of p + y of p) + ABS tag of i + SHORTEN (big of i %* LENG 1009)
+            end;
+         int s = sum (weight);
+         assert (calls = length);
+         ref Item first = table;
+         if first :/=: no_item
+         then Item copy = first;
+              pos of first := moved (pos of first, 5);
+              assert (x of pos of first = x of pos of copy + 5);
+              assert (pos of first :/=: pos of (heap Item := copy))
+         fi;
+         put_int (n); putchar (" ");
+         put_int (length); putchar (" ");
+         put_int (s); puts ("'n");
+         if length > 2000 then table := no_item; length := 0 fi
+      od
+end

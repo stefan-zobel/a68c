@@ -1,0 +1,314 @@
+package a68j.c;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import a68j.front.Attribute;
+import a68j.front.Moid;
+import a68j.front.Node;
+import a68j.front.Pack;
+import a68j.front.Tag;
+import a68j.jvm.Facts;
+import a68j.jvm.Gen;
+import a68j.jvm.Gen.Routine;
+import a68j.jvm.Gen.Unsupported;
+import a68j.jvm.JType;
+
+/** Units and coercions. */
+final class Units {
+    private final CGen g;
+
+    Units(CGen g) {
+        this.g = g;
+    }
+
+    String denotation(Node p) {
+        if (JType.of(g.a68, p.type) == JType.ROW) {
+            throw new Unsupported(p, "string");
+        }
+        Object v = g.facts.denotationValue(p);
+        return v == null ? null : CGen.constant(v);
+    }
+
+    String identifier(Node p) {
+        Tag t = p.tag;
+        String v = g.facts.isIntrinsic(t) ? g.operators.identifier(p) : g.load(t, p);
+        return g.adjust(v, t.type, p.type, p);
+    }
+
+    // ------------------------------------------------------------------
+    // Calls.
+    // ------------------------------------------------------------------
+
+    String formula(Node p) {
+        Node lhs = p.sub;
+        Node op = lhs.next;
+        if (op == null) {
+            return g.adjust(g.unit(lhs), Gen.mode(lhs), p.type, p);
+        }
+        String v = g.facts.isIntrinsic(op.tag) ? g.operators.dyadic(op, lhs, op.next, p)
+                : callTag(op, List.of(lhs, op.next), p);
+        return g.adjust(v, op.tag.type.sub, p.type, p);
+    }
+
+    String monadicFormula(Node p) {
+        Node op = p.sub;
+        String v = g.facts.isIntrinsic(op.tag) ? g.operators.monadic(op, op.next, p)
+                : callTag(op, List.of(op.next), p);
+        return g.adjust(v, op.tag.type.sub, p.type, p);
+    }
+
+    String call(Node p) {
+        Node primary = p.sub;
+        List<Node> args = new ArrayList<>();
+        Facts.arguments(primary.next, args);
+        int params = 0;
+        for (Pack z = JType.base(primary.type).pack; z != null; z = z.next) {
+            params++;
+        }
+        if (args.size() < params) {
+            throw new Unsupported(p, "partial parametrization");
+        }
+        return g.adjust(callUnit(primary, args, p), JType.base(primary.type).sub, p.type, p);
+    }
+
+    /** The call without arguments of the procedure that the coerced unit yields. */
+    String deproceduring(Node p) {
+        return g.adjust(callUnit(p.sub, List.of(), p), JType.base(Gen.mode(p.sub)).sub, p.type, p);
+    }
+
+    private String callUnit(Node primary, List<Node> args, Node at) {
+        Node id = Facts.strip(primary);
+        if (id.attribute == Attribute.IDENTIFIER) {
+            return g.facts.isIntrinsic(id.tag) ? g.operators.call(id, args, at) : callTag(id, args, at);
+        }
+        return callValue(g.unit(primary), JType.base(Gen.mode(primary)), args, at);
+    }
+
+    /** Call the procedure or operator that ID denotes: directly, if it is one with a routine text. */
+    private String callTag(Node id, List<Node> args, Node at) {
+        Node text = g.facts.staticProc(id.tag);
+        Routine r = text == null ? null : g.facts.routineOf(text);
+        if (r == null || !g.encloses(r.parent)) {
+            return callValue(g.load(id.tag, id), JType.base(id.tag.type), args, at);
+        }
+        g.routineFor(text);
+        String values = arguments(args, JType.base(id.tag.type));
+        return invoke(CGen.function(r) + "(mut, " + g.frame(r.parent) + values + ")", text.type.sub, at);
+    }
+
+    private String callValue(String proc, Moid mode, List<Node> args, Node at) {
+        String values = arguments(args, mode);
+        StringBuilder type = new StringBuilder(CGen.ctype(g.type(mode.sub, at))).append(" (*)(a68_mut *, a68_obj *");
+        for (Pack z = mode.pack; z != null; z = z.next) {
+            type.append(", ").append(CGen.ctype(g.type(z.type, at)));
+        }
+        return invoke("((" + type + "))a68_callee(" + proc + ")->s[0].p)(mut, " + proc + "->s[1].p" + values + ")",
+                mode.sub, at);
+    }
+
+    /** The values of ARGS, each after a comma. */
+    private String arguments(List<Node> args, Moid proc) {
+        StringBuilder sb = new StringBuilder();
+        Pack z = proc.pack;
+        for (Node a : args) {
+            sb.append(", ").append(g.copy(g.adjust(g.unit(a), Gen.mode(a), z.type, a), a, z.type));
+            z = z.next;
+        }
+        return sb.toString();
+    }
+
+    private String invoke(String call, Moid result, Node at) {
+        JType t = g.type(result, at);
+        if (t == JType.VOID) {
+            g.line(call + ";");
+            return null;
+        }
+        return g.temp(t, call);
+    }
+
+    // ------------------------------------------------------------------
+    // Names.
+    // ------------------------------------------------------------------
+
+    /** Whether P is a variable whose name is its own location, so that it needs no checks. */
+    boolean isOwnLocation(Node p) {
+        Node s = Facts.strip(p);
+        return s.attribute == Attribute.IDENTIFIER && g.ownLocations.contains(s.tag);
+    }
+
+    /** The slot that NAME, of a mode REF M with values of the type T, refers to. */
+    private String slot(String name, boolean own, Node at) {
+        return own ? name + "->s[0]" : "a68_at(" + name + ", " + g.where(at) + ")[0]";
+    }
+
+    /** Store VALUE of mode M in the location NAME; OWN: see {@link #isOwnLocation}. */
+    void assign(String name, boolean own, String value, Moid m, Node at) {
+        JType t = g.type(m, at);
+        if (t == JType.STRUCT) {
+            g.line("a68_assign_struct(mut, " + (own ? name : checked(name, at)) + ", " + value + ");");
+        } else if (t.isPrimitive()) {
+            g.line(slot(name, own, at) + "." + CGen.member(t) + " = " + value + ";");
+        } else {
+            String base = own ? name : g.temp(JType.REF, "a68_base(" + name + ", " + g.where(at) + ")");
+            g.line("a68_store(mut, " + base + ", &" + slot(name, own, at) + ", " + value + ");");
+        }
+    }
+
+    private String checked(String name, Node at) {
+        return "a68_check(" + name + ", " + g.where(at) + ")";
+    }
+
+    /** The value that NAME refers to, of mode M. */
+    private String value(String name, boolean own, Moid m, Node at) {
+        JType t = g.type(m, at);
+        if (t == JType.STRUCT) {
+            return own ? name : g.temp(t, checked(name, at));
+        }
+        return g.temp(t, slot(name, own, at) + "." + CGen.member(t));
+    }
+
+    /** destination := source; the value is the destination, if it is WANTED. */
+    String assignation(Node p, boolean wanted) {
+        Node destination = p.sub;
+        Node source = destination.next.next;
+        Node s = Facts.strip(destination);
+        if (!wanted && s.attribute == Attribute.SELECTION && JType.of(g.a68, Gen.mode(s.sub.next)) == JType.REF) {
+            // x OF p := e: no name of the field is made.
+            int i = Facts.fieldIndex(s);
+            if (i >= 0) {
+                String struct = structure(s);
+                String v = g.unit(source);
+                Moid m = Gen.mode(source);
+                JType t = g.type(m, p);
+                String field = struct + "->s[" + i + "]";
+                if (t == JType.STRUCT) {
+                    g.line("a68_assign_struct(mut, " + field + ".p, " + v + ");");
+                } else if (t.isPrimitive()) {
+                    g.line(field + "." + CGen.member(t) + " = " + v + ";");
+                } else {
+                    g.line("a68_store(mut, " + struct + ", &" + field + ", " + v + ");");
+                }
+                return null;
+            }
+        }
+        String name = g.unit(destination);
+        assign(name, isOwnLocation(destination), g.unit(source), Gen.mode(source), p);
+        return name;
+    }
+
+    /** The structure from which the SELECTION P selects a field through a name. */
+    private String structure(Node p) {
+        Node secondary = p.sub.next;
+        String name = g.unit(secondary);
+        return isOwnLocation(secondary) ? name : g.temp(JType.STRUCT, checked(name, p));
+    }
+
+    private static Moid fieldMode(Node selection, int i) {
+        Moid m = JType.base(Gen.mode(selection.sub.next));
+        if (m.attribute == Attribute.REF_SYMBOL) {
+            m = JType.base(m.sub);
+        }
+        Pack f = m.pack;
+        for (; i > 0; i--) {
+            f = f.next;
+        }
+        return f.type;
+    }
+
+    String selection(Node p) {
+        int i = Facts.fieldIndex(p);
+        if (i < 0) {
+            throw new Unsupported(p, "selection from a row");
+        }
+        Node secondary = p.sub.next;
+        JType t = g.type(fieldMode(p, i), p);
+        if (JType.of(g.a68, Gen.mode(secondary)) != JType.REF) {
+            return g.temp(t, g.unit(secondary) + "->s[" + i + "]." + CGen.member(t));
+        }
+        String struct = structure(p);
+        return g.temp(JType.REF, t == JType.STRUCT ? struct + "->s[" + i + "].p"
+                : "a68_field(mut, " + struct + ", " + i + ")");
+    }
+
+    String identityRelation(Node p) {
+        Node rel = p.sub.next;
+        String a = g.unit(p.sub);
+        String b = g.unit(rel.next);
+        return g.temp(JType.BOOL, (rel.attribute == Attribute.ISNT_SYMBOL ? "!" : "") + "a68_is_same(" + a + ", " + b + ")");
+    }
+
+    String logicFunction(Node p) {
+        Node lhs = p.sub;
+        String r = g.temp(JType.BOOL, g.unit(lhs));
+        g.open("if (" + (p.attribute == Attribute.AND_FUNCTION ? "" : "!") + r + ") {");
+        g.set(r, g.unit(lhs.next.next));
+        g.close("}");
+        return r;
+    }
+
+    // ------------------------------------------------------------------
+    // Coercions.
+    // ------------------------------------------------------------------
+
+    String dereferencing(Node p) {
+        Tag x = g.facts.directVariable(p.sub);
+        if (x != null) {
+            return g.load(x, p);
+        }
+        Node s = Facts.strip(p.sub);
+        if (s.attribute == Attribute.FORMULA && g.facts.assigningOperator(s) != null
+                && (x = g.facts.directVariable(s.sub)) != null) {
+            g.operators.assignDirect(s, x);
+            return g.load(x, s);
+        }
+        if (s.attribute == Attribute.SELECTION && JType.of(g.a68, Gen.mode(s.sub.next)) == JType.REF) {
+            // x OF p for a name p: the field itself, without making its name.
+            int i = Facts.fieldIndex(s);
+            if (i >= 0) {
+                JType t = g.type(p.type, p);
+                return g.temp(t, structure(s) + "->s[" + i + "]." + CGen.member(t));
+            }
+        }
+        return value(g.unit(p.sub), isOwnLocation(p.sub), p.type, p);
+    }
+
+    /** The value of the location NAME, for the assigning operators. */
+    String value(String name, Node unit, Moid m, Node at) {
+        return value(name, isOwnLocation(unit), m, at);
+    }
+
+    String voiding(Node p) {
+        Node s = Facts.strip(p.sub);
+        Tag x = s.sub == null ? null : g.facts.directVariable(s.sub);
+        if (s.attribute == Attribute.ASSIGNATION) {
+            if (x != null) {
+                g.store(x, g.unit(s.sub.next.next), s);
+            } else {
+                assignation(s, false);
+            }
+        } else if (s.attribute == Attribute.FORMULA && x != null && g.facts.assigningOperator(s) != null) {
+            g.operators.assignDirect(s, x);
+        } else {
+            g.unit(p.sub);
+        }
+        return null;
+    }
+
+    String widening(Node p) {
+        Object exact = g.facts.widenedDenotation(p);
+        if (exact != null) {
+            return CGen.constant(exact);
+        }
+        JType f = g.type(p.sub.type, p);
+        JType t = g.type(p.type, p);
+        if (!f.isPrimitive() || !t.isPrimitive()) {
+            throw new Unsupported(p, "widening " + f + " -> " + t);
+        }
+        String v = g.unit(p.sub);
+        if (f == t) {
+            return v;
+        }
+        return g.temp(t, g.facts.isBits(p.sub.type) ? "(uint32_t)" + v : "(" + CGen.ctype(t) + ")" + v);
+    }
+}
