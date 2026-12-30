@@ -1,8 +1,55 @@
+# a68c - Algol 68 to native code
+
+**a68c** compiles Algol 68 to C, and a C compiler makes a native program of
+it. It is based on [a68j](https://github.com/stefan-zobel/a68j), the Algol 68
+compiler for the JVM, and shares its front end and its analyses. The runtime
+is written in C++20 and uses
+[Whippet](https://github.com/stefan-zobel/whippet/tree/windows_macos), an
+embeddable garbage collector, with its collector `mmc`, optionally parallel
+and generational.
+
+This is an experiment and not complete:
+
+- **Supported:** the primitive modes, structures, names, rows and strings,
+  united modes, procedures, loops, choices, labels and jumps.
+- **Missing:** complex numbers and most procedures on reals, transput and the
+  other modules, files, formats, partial parametrization, and parallel
+  clauses with threads. The compiler reports what it does not support.
+- **Tests:** 417 of 450 programs of the ga68 test suite have the same result
+  as with ga68. The other 33 use something that is missing; none has a wrong
+  result. The programs in `tests/c`, which test the garbage collector among
+  other things, print the same as with the JVM back end.
+- **Systems:** developed on Windows (x64) and meant for Linux (x64) and macOS
+  (Apple silicon) too, where it has not been tested yet.
+
+### Build and use
+
+It needs JDK 25, CMake 3.21, Python 3 and GCC or Clang; on Windows either
+MinGW-w64 or the Clang of Visual Studio 2022 (then add `-T ClangCL` to the
+first command of CMake and `--config Release` to the second one).
+
+```
+git clone -b windows_macos https://github.com/stefan-zobel/whippet.git
+JDK25=/path/to/jdk-25 sh backend/build.sh
+cmake -S runtime -B build -DCMAKE_BUILD_TYPE=Release -DWHIPPET_DIR=whippet
+cmake --build build
+python3 tools/run_c.py --build build --java /path/to/jdk-25/bin/java --run examples/binary-trees.a68
+```
+
+`-DA68_COLLECTOR=stack-conservative-parallel-generational-mmc` selects the
+parallel generational collector. The environment variable `A68_GC` of a
+compiled program has the settings of the collector, for example
+`A68_GC=heap-size-policy=fixed,heap-size=80000000`.
+
+The code generator is in `backend/src/main/java/a68j/c`, the runtime in
+`runtime`. Everything below describes a68j, whose JVM back end is part of
+this repository as the reference for the results.
+
+# a68j - Algol 68 on the JVM
+
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.stefan-zobel/a68j.svg)](https://central.sonatype.com/artifact/io.github.stefan-zobel/a68j)
 [![javadoc.io](https://javadoc.io/badge2/io.github.stefan-zobel/a68j/javadoc.svg)](https://javadoc.io/doc/io.github.stefan-zobel/a68j)
 [![license](https://img.shields.io/badge/License-GPL--3.0--or--later--WITH--GCC--exception--3.1-blue.svg)](COPYING)
-
-# a68j - Algol 68 on the JVM
 
 Algol 68 anticipated by decades much of what modern languages take for
 granted - orthogonal design, expression orientation, type-safe unions,
