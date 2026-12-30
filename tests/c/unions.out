@@ -1,0 +1,22 @@
+pair (1,2)
+row [7;8;9;]
+name ->55
+string <text>
+copy [7;8;9;]
+int 1
+void empty
+char c
+n 3
+n2 (100,2)
+all 1
+others 1
+all (100,2)
+others <two>
+all (100,2)
+others (100,2)
+n 3
+n2 (100,2)
+z empty
+small (100,2)
+215-1
+31054

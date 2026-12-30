@@ -1,0 +1,75 @@
+name: C back end
+
+# Only run when started by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: Where to run the tests
+        type: choice
+        default: all
+        options: [all, ubuntu-latest, macos-latest, windows-latest]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.os == 'all' && '["ubuntu-latest", "macos-latest", "windows-latest"]' || format('["{0}"]', inputs.os)) }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      # The Clang of Visual Studio on Windows, the default compiler elsewhere.
+      GENERATOR: ${{ matrix.os == 'windows-latest' && '-T ClangCL' || '' }}
+      A68J_AOT: 'no'
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check out Whippet
+        uses: actions/checkout@v6
+        with:
+          repository: stefan-zobel/whippet
+          ref: windows_macos
+          path: whippet
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: 25
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Build the compiler
+        run: |
+          echo "JDK25=$JAVA_HOME" >> "$GITHUB_ENV"
+          JDK25="$JAVA_HOME" sh backend/build.sh
+      - name: Build the runtime
+        run: |
+          cmake -S runtime -B build/release $GENERATOR -DCMAKE_BUILD_TYPE=Release \
+            -DWHIPPET_DIR=whippet
+          cmake --build build/release --config Release --parallel 4
+      - name: Build the runtime with the parallel generational collector and assertions
+        run: |
+          cmake -S runtime -B build/debug $GENERATOR -DCMAKE_BUILD_TYPE=Debug \
+            -DWHIPPET_DIR=whippet \
+            -DA68_COLLECTOR=stack-conservative-parallel-generational-mmc
+          cmake --build build/debug --config Debug --parallel 4
+      - name: Test
+        run: python tools/run_c.py --build build/release tests/ga68/execute/*.a68 tests/c/*.a68
+      - name: Test with assertions and a small heap
+        if: ${{ !cancelled() }}
+        run: |
+          python tools/run_c.py --build build/debug \
+            --gc heap-size-policy=fixed,heap-size=2000000 tests/ga68/execute/*.a68
+      - name: Test the garbage collector with assertions
+        if: ${{ !cancelled() }}
+        run: |
+          python tools/run_c.py --build build/debug \
+            --gc heap-size-policy=fixed,heap-size=80000000 \
+            --gc heap-size-policy=growable,heap-size=1000000 \
+            --gc heap-size-policy=adaptive,heap-size=4000000 tests/c/*.a68

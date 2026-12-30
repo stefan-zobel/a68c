@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Compile Algol 68 programs with the C back end (a68j.c.Compile), run them, and
 compare the results with those of native ga68, as run_jvm.py does for the JVM
-back end.
+back end.  Programs without a native result are compared with the file
+NAME.out next to them, the output of the JVM back end (tests/c).
 
 First build the compiler (backend/build.sh) and the runtime (see
 runtime/CMakeLists.txt).  Then, for example:
@@ -46,6 +47,11 @@ class Compiler:
             self.libs.append(found[0])
         self.msvc = self.libs[0].endswith(".lib")
         self.compiler = self.config["compiler"]
+        if sys.platform == "darwin" and "SDKROOT" not in os.environ:
+            # CMake may name the compiler itself, which does not look for the
+            # headers of the system as the command cc does.
+            p = subprocess.run(["xcrun", "--show-sdk-path"], capture_output=True, text=True, check=True)
+            os.environ["SDKROOT"] = p.stdout.strip()
         if self.msvc:
             # The driver with the options of GCC rather than those of cl.
             self.compiler = self.compiler.replace("clang-cl", "clang")
@@ -125,7 +131,12 @@ def main():
             with open(os.path.join(a.native, os.path.splitext(os.path.basename(f))[0] + ".json")) as x:
                 native = json.load(x)
         except FileNotFoundError:
-            return None
+            # The programs in tests/c: the output of the JVM back end.
+            try:
+                with open(os.path.splitext(f)[0] + ".out", encoding="latin-1", newline="") as x:
+                    native = {"compile": 0, "exit": 0, "stdout": x.read()}
+            except FileNotFoundError:
+                return None
         if native.get("compile") != 0 or native.get("exit") == "timeout" or native.get("nondeterministic"):
             return None
         exe, status, reason = build(f)
