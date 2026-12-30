@@ -34,20 +34,21 @@ final class Decls {
      * the values they have before their declarations are elaborated, SKIP
      * for identities and the variables that exist in the whole range, NIL
      * for other variables. Procedures can be called from here on.
+     * LABELS: the range has labels, so that a jump can skip the declaration.
      */
-    void prologue(Node d) {
+    void prologue(Node d, boolean labels) {
         switch (d.attribute) {
             case DECLARATION_LIST -> {
                 for (Node q = d.sub; q != null; q = q.next) {
                     if (Facts.isDeclaration(q)) {
-                        prologue(q);
+                        prologue(q, labels);
                     }
                 }
             }
             case IDENTITY_DECLARATION, OPERATOR_DECLARATION -> {
                 for (Node q : definitions(d)) {
                     boolean part = CGen.isPart(g.type(q.tag.type, q));
-                    g.declare(q.tag, part && !g.visibleBefore(q) ? "0" : g.skip(q.tag.type, q), q);
+                    g.declare(q.tag, part && !labels && !g.visibleBefore(q) ? "0" : g.skip(q.tag.type, q), q);
                 }
             }
             case VARIABLE_DECLARATION, PROCEDURE_VARIABLE_DECLARATION -> {
@@ -57,7 +58,7 @@ final class Decls {
                         g.declare(t, g.skip(JType.base(t.type).sub, q), q);
                     } else if (Facts.cellAtEntry(t)) {
                         g.ownLocations.add(t);
-                        g.declare(t, g.generate(JType.base(t.type).sub, List.of(), q), q);
+                        g.declare(t, g.skipLocation(JType.base(t.type).sub, q), q);
                     } else {
                         g.declare(t, "0", q);
                     }

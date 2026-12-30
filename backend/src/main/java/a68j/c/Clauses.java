@@ -106,7 +106,7 @@ final class Clauses {
         }
         for (Node q : phrases) {
             if (Facts.isDeclaration(q)) {
-                g.decls.prologue(q);
+                g.decls.prologue(q, false);
             }
         }
         String value = null;
@@ -232,7 +232,7 @@ final class Clauses {
         depths.put(clause, active.size());
         for (Node q : phrases) {
             if (Facts.isDeclaration(q)) {
-                g.decls.prologue(q);
+                g.decls.prologue(q, true);
             }
         }
         int k = 0;

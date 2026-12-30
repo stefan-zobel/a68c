@@ -161,7 +161,10 @@ def main():
     def one(f):
         f = os.path.abspath(f)
         try:
-            with open(os.path.join(a.native, os.path.splitext(os.path.basename(f))[0] + ".json")) as x:
+            name = os.path.splitext(os.path.basename(f))[0] + ".json"
+            # The right result where that of ga68 is wrong (tests/extra/fixed).
+            fixed = os.path.join(os.path.dirname(os.path.abspath(a.native)), "fixed", name)
+            with open(fixed if os.path.exists(fixed) else os.path.join(a.native, name)) as x:
                 native = json.load(x)
         except FileNotFoundError:
             # The programs in tests/c: the output of the JVM back end.

@@ -107,6 +107,8 @@ A68_INLINE void a68_store(a68_mut *mut, a68_obj *obj, a68_slot *slot,
 
 /* A structure with the value SKIP. */
 a68_obj *a68_skip_struct(a68_mut *mut, const a68_desc *desc);
+/* A structure without rows that is filled with zeroes, as by a generator. */
+a68_obj *a68_zero_struct(a68_mut *mut, const a68_desc *desc);
 /* A copy of a structure with its parts. */
 a68_obj *a68_copy_struct(a68_mut *mut, const a68_obj *from);
 /* A copy of a united value, if it has a part. */

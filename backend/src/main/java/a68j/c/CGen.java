@@ -633,8 +633,9 @@ public final class CGen {
     }
 
     /**
-     * A new location for a value of mode M, which is SKIP at first, or for
-     * rows has the BOUNDS of the declarer ({@link Rows#bounds}).
+     * The name that a generator for mode M makes, with the BOUNDS of the
+     * declarer ({@link Rows#bounds}). The first value is that of
+     * {@link Rows#initial}.
      */
     String generate(Moid m, List<String[]> bounds, Node at) {
         JType t = type(m, at);
@@ -643,16 +644,32 @@ public final class CGen {
             return t == JType.STRUCT ? v : temp(JType.REF, "a68_location(mut, " + v + ")");
         }
         if (t == JType.STRUCT) {
-            return skip(m, at);
+            return zero(m, at);
         }
         if (t == JType.UNION) {
-            return temp(JType.REF, "a68_location(mut, " + skip(m, at) + ")");
+            return temp(JType.REF, "a68_location(mut, " + zero(m, at) + ")");
         }
         String v = temp(JType.REF, "a68_new(mut, &" + (t.isPrimitive() ? "a68_plain_cell" : "a68_pointer_cell") + ")");
         if (JType.base(m) == a68.modes.CHAR) {
             line(v + "->s[0].i = 32;");
         }
         return v;
+    }
+
+    /** The name of a variable of mode M without rows that holds SKIP. */
+    String skipLocation(Moid m, Node at) {
+        return switch (type(m, at)) {
+            case STRUCT -> skip(m, at);
+            case UNION -> temp(JType.REF, "a68_location(mut, " + skip(m, at) + ")");
+            default -> generate(m, List.of(), at);
+        };
+    }
+
+    /** A structure or united value of mode M without rows as a generator makes it: filled with zeroes. */
+    String zero(Moid m, Node at) {
+        JType t = type(m, at);
+        return temp(t, "a68_zero_struct(mut, &"
+                + (t == JType.STRUCT ? descriptor(m, at) : united(firstMode(m, at), at)) + ")");
     }
 
     // ------------------------------------------------------------------

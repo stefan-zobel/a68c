@@ -327,6 +327,15 @@ a68_obj *a68_skip_struct(a68_mut *mut, const a68_desc *desc) {
   return obj;
 }
 
+a68_obj *a68_zero_struct(a68_mut *mut, const a68_desc *desc) {
+  a68_obj *obj = a68_new(mut, desc);
+  for (uint32_t i = 0; i < desc->nparts; i++) {
+    const a68_part &part = desc->parts[i];
+    a68_store(mut, obj, &obj->s[part.slot], a68_zero_struct(mut, part.desc));
+  }
+  return obj;
+}
+
 a68_obj *a68_copy_struct(a68_mut *mut, const a68_obj *from) {
   const a68_desc *desc = a68_desc_of(from);
   a68_obj *obj = a68_new(mut, desc);

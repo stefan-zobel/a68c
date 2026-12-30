@@ -114,13 +114,16 @@ final class Rows {
         if (t == JType.UNION && JType.base(m).hasRows) {
             return g.temp(t, "a68_new(mut, &a68_no_value)");
         }
-        if (t != JType.STRUCT || !JType.base(m).hasRows) {
+        if (!JType.base(m).hasRows && (t == JType.STRUCT || t == JType.UNION)) {
+            return g.zero(m, at);
+        }
+        if (t != JType.STRUCT) {
             return g.skip(m, at);
         }
         String s = g.skip(m, at);
         int i = 0;
         for (Pack f = JType.base(m).pack; f != null; f = f.next, i++) {
-            if (JType.base(f.type).hasRows && CGen.isPart(g.type(f.type, at))) {
+            if (CGen.isPart(g.type(f.type, at))) {
                 String v = initial(f.type, bounds, at);
                 g.line("a68_store(mut, " + s + ", &" + s + "->s[" + i + "], " + v + ");");
             }
