@@ -67,10 +67,26 @@ jobs:
         run: |
           python tools/run_c.py --build build/debug --timeout 300 \
             --gc heap-size-policy=fixed,heap-size=2000000 tests/ga68/execute/*.a68
-      - name: Test the garbage collector with assertions
+      - id: gc
+        name: Test the garbage collector with assertions
         if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
         run: |
           python tools/run_c.py --build build/debug \
             --gc heap-size-policy=fixed,heap-size=80000000 \
             --gc heap-size-policy=growable,heap-size=1000000 \
             --gc heap-size-policy=adaptive,heap-size=4000000 tests/c/*.a68
+      - name: Find the collectors that fail
+        if: ${{ !cancelled() && steps.gc.outcome == 'failure' }}
+        run: |
+          for collector in mmc parallel-mmc generational-mmc parallel-generational-mmc; do
+            for type in Release Debug; do
+              dir=build/$collector-$type
+              cmake -S runtime -B $dir $GENERATOR -DCMAKE_BUILD_TYPE=$type -DWHIPPET_DIR=whippet \
+                -DA68_COLLECTOR=stack-conservative-$collector > /dev/null
+              cmake --build $dir --config $type --parallel 4 > /dev/null
+              echo "== $collector, $type"
+              python tools/run_c.py --build $dir --repeat 10 \
+                --gc heap-size-policy=growable,heap-size=1000000 \
+                --gc heap-size-policy=adaptive,heap-size=4000000 tests/c/*.a68 || true
+            done
+          done

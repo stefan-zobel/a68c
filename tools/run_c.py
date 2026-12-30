@@ -86,6 +86,7 @@ def main():
     ap.add_argument("--run", action="store_true", help="run one program and show its output")
     ap.add_argument("--gc", action="append", default=[], help="run with these settings; can be repeated")
     ap.add_argument("--default-opts", default="", help="options for programs without a dg-options line")
+    ap.add_argument("--repeat", type=int, default=1, help="run every program that often with each setting")
     ap.add_argument("-O", dest="opt", default="2", help="the optimization level of the C compiler")
     ap.add_argument("--keep", help="keep the C files and the programs in this directory")
     ap.add_argument("--timeout", type=float, default=60)
@@ -140,16 +141,24 @@ def main():
         if native.get("compile") != 0 or native.get("exit") == "timeout" or native.get("nondeterministic"):
             return None
         exe, status, reason = build(f)
-        for gc in (a.gc or [None]) if exe else []:
+        failed = 0
+        for gc in [gc for gc in a.gc or [None] for _ in range(a.repeat)] if exe else []:
             try:
                 p = execute(exe, gc, capture_output=True)
                 rc, out, err = p.returncode, p.stdout.decode("latin-1"), p.stderr.decode("latin-1")
             except subprocess.TimeoutExpired:
                 rc, out, err = "timeout", "", ""
-            status, reason = run_jvm.classify(native, rc, out, err, os.path.dirname(f))
-            if status not in ("pass", "approx"):
-                reason += f" [{gc}]" if gc else ""
-                break
+            now, why = run_jvm.classify(native, rc, out, err, os.path.dirname(f))
+            if now not in ("pass", "approx"):
+                failed += 1
+                if failed == 1:
+                    # The messages of the collector with assertions are left out.
+                    lines = [x for x in err.splitlines() if not x.startswith("DEBUG")]
+                    status, reason = now, " | ".join([why + (f" [{gc}]" if gc else "")] + lines[-3:])[:600]
+            elif not failed:
+                status, reason = now, why
+        if failed and a.repeat > 1:
+            reason = f"{failed} of {a.repeat * len(a.gc or [None])} runs: {reason}"
         return f, status, reason
 
     with ThreadPoolExecutor(a.j) as ex:
