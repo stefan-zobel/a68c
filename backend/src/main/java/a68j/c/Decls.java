@@ -1,4 +1,4 @@
-// a68j C backend: declarations.
+// a68c C backend: declarations.
 // Licensed under the GNU GPL, version 3 or later.
 
 package a68j.c;

@@ -1,4 +1,4 @@
-// a68j C backend: modes, frames, identifiers and dispatch.
+// a68c C backend: modes, frames, identifiers and dispatch.
 // Licensed under the GNU GPL, version 3 or later.
 
 package a68j.c;

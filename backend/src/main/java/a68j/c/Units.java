@@ -1,4 +1,4 @@
-// a68j C backend: units and coercions.
+// a68c C backend: units and coercions.
 // Licensed under the GNU GPL, version 3 or later.
 
 package a68j.c;

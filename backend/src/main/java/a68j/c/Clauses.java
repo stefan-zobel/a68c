@@ -1,4 +1,4 @@
-// a68j C backend: clauses.
+// a68c C backend: clauses.
 // Licensed under the GNU GPL, version 3 or later.
 
 package a68j.c;
