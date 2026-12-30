@@ -18,11 +18,24 @@
 
 #include "a68.h"
 
-#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
 namespace {
+
+// Not those of <algorithm>: in libc++ it includes <atomic>, which cannot be
+// used together with the <stdatomic.h> of Whippet before C++23.
+template <typename T, typename N>
+void copy_items(const T *from, N n, T *to) {
+  for (N i = 0; i < n; i++)
+    to[i] = from[i];
+}
+
+template <typename T, typename N>
+void fill_items(T *to, N n, T value) {
+  for (N i = 0; i < n; i++)
+    to[i] = value;
+}
 
 #define ROW_DESC(dims)                                                       \
   {A68_SIZE(A68_ROW_SLOTS(dims)), A68_ROW_SLOTS(dims), 1, 0, 0,              \
@@ -45,7 +58,7 @@ int dims_of(const a68_row *row) {
 }
 
 int64_t length(const a68_dim &d) {
-  return std::max<int64_t>(0, d.upb - d.lwb + 1);
+  return d.upb < d.lwb ? 0 : d.upb - d.lwb + 1;
 }
 
 int64_t count(const a68_row *row) {
@@ -94,10 +107,10 @@ int64_t set_strides(a68_dim *dim, int dims) {
 a68_row *new_compact_row(a68_mut *mut, const a68_desc *elem, int dims,
                          const a68_dim *bounds) {
   a68_dim dim[A68_MAX_DIMS];
-  std::copy_n(bounds, dims, dim);
+  copy_items(bounds, dims, dim);
   int64_t n = set_strides(dim, dims);
   a68_row *row = new_row(mut, new_elements(mut, elem, n), 0, 0, dims);
-  std::copy_n(dim, dims, row->dim);
+  copy_items(dim, dims, row->dim);
   return row;
 }
 
@@ -256,7 +269,7 @@ a68_obj *a68_make_row(a68_mut *mut, const a68_desc *elem, int dims,
 
 a68_obj *a68_empty_row(a68_mut *mut, const a68_desc *elem, int dims) {
   a68_dim dim[A68_MAX_DIMS];
-  std::fill_n(dim, dims, a68_dim{1, 0, 0});
+  fill_items(dim, dims, a68_dim{1, 0, 0});
   return as_object(new_compact_row(mut, elem, dims, dim));
 }
 
@@ -264,11 +277,11 @@ a68_obj *a68_copy_row(a68_mut *mut, a68_obj *obj, const a68_desc *elem) {
   a68_row *row = as_row(obj);
   int dims = dims_of(row);
   a68_dim dim[A68_MAX_DIMS];
-  std::copy_n(row->dim, dims, dim);
+  copy_items(row->dim, dims, dim);
   a68_obj *elements = new_elements(mut, elem, set_strides(dim, dims));
   copy_elements(mut, elements, 0, row, elem);
   a68_row *copy = new_row(mut, elements, 0, 0, dims);
-  std::copy_n(dim, dims, copy->dim);
+  copy_items(dim, dims, copy->dim);
   return as_object(copy);
 }
 
@@ -321,7 +334,7 @@ a68_obj *a68_row_of_rows(a68_mut *mut, const a68_desc *elem, int n,
   int dims = dims_of(first);
   a68_dim dim[A68_MAX_DIMS];
   dim[0] = {1, n, 0};
-  std::copy_n(first->dim, dims, dim + 1);
+  copy_items(first->dim, dims, dim + 1);
   for (int i = 1; i < n; i++)
     for (int k = 0; k < dims; k++) {
       const a68_dim &d = as_row(rows[i])->dim[k];
@@ -395,7 +408,7 @@ a68_obj *a68_select_row(a68_mut *mut, a68_obj *obj, int i) {
   int dims = dims_of(row);
   a68_row *r = new_row(mut, row->elements, row->offset,
                        row->path | static_cast<uint64_t>(i + 1) << shift, dims);
-  std::copy_n(row->dim, dims, r->dim);
+  copy_items(row->dim, dims, r->dim);
   return as_object(r);
 }
 
@@ -404,7 +417,7 @@ a68_obj *a68_add_dim(a68_mut *mut, a68_obj *obj) {
   int dims = dims_of(row);
   a68_row *r = new_row(mut, row->elements, row->offset, row->path, dims + 1);
   r->dim[0] = {1, 1, 0};
-  std::copy_n(row->dim, dims, r->dim + 1);
+  copy_items(row->dim, dims, r->dim + 1);
   return as_object(r);
 }
 
@@ -493,7 +506,7 @@ void a68_trim_bounds(a68_trim *t, int flags, int64_t lower, int64_t upper,
 
 a68_obj *a68_trim_end(a68_mut *mut, a68_trim *t) {
   a68_row *row = new_row(mut, t->row->elements, t->offset, t->row->path, t->to);
-  std::copy_n(t->dim, t->to, row->dim);
+  copy_items(t->dim, t->to, row->dim);
   return as_object(row);
 }
 
@@ -552,7 +565,7 @@ a68_obj *a68_append_c(a68_mut *mut, a68_obj *a, int32_t b) {
 }
 
 a68_obj *a68_repeat(a68_mut *mut, a68_obj *a, int32_t times) {
-  int64_t n = text_length(a), k = std::max(times, 0);
+  int64_t n = text_length(a), k = times < 0 ? 0 : times;
   a68_obj *elements = new_elements(mut, &a68_ints, n * k);
   for (int64_t i = 0; i < k; i++)
     get_text(text_of(elements) + i * n, a);
@@ -560,9 +573,9 @@ a68_obj *a68_repeat(a68_mut *mut, a68_obj *a, int32_t times) {
 }
 
 a68_obj *a68_repeat_c(a68_mut *mut, int32_t a, int32_t times) {
-  int64_t k = std::max(times, 0);
+  int64_t k = times < 0 ? 0 : times;
   a68_obj *elements = new_elements(mut, &a68_ints, k);
-  std::fill_n(text_of(elements), k, a);
+  fill_items(text_of(elements), k, a);
   return new_string(mut, elements, k);
 }
 

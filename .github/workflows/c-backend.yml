@@ -53,7 +53,8 @@ jobs:
           cmake -S runtime -B build/release $GENERATOR -DCMAKE_BUILD_TYPE=Release \
             -DWHIPPET_DIR=whippet
           cmake --build build/release --config Release --parallel 4
-      - name: Build the runtime with the parallel generational collector and assertions
+      - id: debug
+        name: Build the runtime with the parallel generational collector and assertions
         run: |
           cmake -S runtime -B build/debug $GENERATOR -DCMAKE_BUILD_TYPE=Debug \
             -DWHIPPET_DIR=whippet \
@@ -62,12 +63,12 @@ jobs:
       - name: Test
         run: python tools/run_c.py --build build/release tests/ga68/execute/*.a68 tests/c/*.a68
       - name: Test with assertions and a small heap
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
         run: |
           python tools/run_c.py --build build/debug --timeout 300 \
             --gc heap-size-policy=fixed,heap-size=2000000 tests/ga68/execute/*.a68
       - name: Test the garbage collector with assertions
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
         run: |
           python tools/run_c.py --build build/debug \
             --gc heap-size-policy=fixed,heap-size=80000000 \
