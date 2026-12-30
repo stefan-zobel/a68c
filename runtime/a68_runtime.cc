@@ -18,8 +18,10 @@
 
 #include "a68.h"
 
+#include "a68_io.h"
 #include "a68_stats.h"
 
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -53,45 +55,14 @@ size_t out_used = 0;
 
 bool print_stats = false;
 
-void write_all(int fd, const char *data, size_t length) {
-  while (length > 0) {
-#ifdef _WIN32
-    auto n = _write(fd, data, static_cast<unsigned>(length));
-#else
-    auto n = write(fd, data, length);
-#endif
-    if (n <= 0)
-      return;
-    data += n;
-    length -= static_cast<size_t>(n);
-  }
-}
-
-void flush_output() {
-  write_all(1, out_buffer, out_used);
-  out_used = 0;
-}
-
-void put(const char *data, size_t length) {
-  if (length > sizeof out_buffer - out_used) {
-    flush_output();
-    if (length > sizeof out_buffer) {
-      write_all(1, data, length);
-      return;
-    }
-  }
-  memcpy(out_buffer + out_used, data, length);
-  out_used += length;
-}
-
 [[noreturn]] void end(int status) {
-  flush_output();
+  a68_flush_output();
   std::fflush(stderr);
   std::_Exit(status);
 }
 
 void *out_of_memory(gc_heap *, size_t) {
-  flush_output();
+  a68_flush_output();
   std::fputs("Virtual memory exhausted\n", stderr);
   end(kAborted);
 }
@@ -186,6 +157,41 @@ constexpr uint16_t kSecondSlot[] = {1};
 
 }  // namespace
 
+bool a68_write_all(int fd, const char *data, size_t length) {
+  while (length > 0) {
+#ifdef _WIN32
+    size_t part = length < (1u << 30) ? length : (1u << 30);
+    auto n = _write(fd, data, static_cast<unsigned>(part));
+#else
+    auto n = write(fd, data, length);
+    if (n < 0 && errno == EINTR)
+      continue;
+#endif
+    if (n <= 0)
+      return false;
+    data += n;
+    length -= static_cast<size_t>(n);
+  }
+  return true;
+}
+
+void a68_flush_output() {
+  a68_write_all(1, out_buffer, out_used);
+  out_used = 0;
+}
+
+void a68_write_output(const char *data, size_t length) {
+  if (length > sizeof out_buffer - out_used) {
+    a68_flush_output();
+    if (length > sizeof out_buffer) {
+      a68_write_all(1, data, length);
+      return;
+    }
+  }
+  memcpy(out_buffer + out_used, data, length);
+  out_used += length;
+}
+
 extern "C" {
 
 const a68_desc a68_plain_cell = {A68_SIZE(1), 1, 0, 0, 0,
@@ -217,7 +223,7 @@ void a68_jump(a68_obj *frame, int clause, int label) {
   while (c && (c->frame != frame || c->clause != clause))
     c = c->up;
   if (!c) {
-    flush_output();
+    a68_flush_output();
     std::fputs("jump to a label of a clause that has been left\n", stderr);
     end(kAborted);
   }
@@ -264,14 +270,14 @@ double a68_cx_arg(a68_cx z) {
 void a68_stop(a68_mut *, a68_obj *) { a68_exit(0); }
 
 void a68_exit(int status) {
-  flush_output();
+  a68_flush_output();
   if (print_stats)
     a68_print_stats();
   end(status);
 }
 
 void a68_error(const char *file, int line, const char *text) {
-  flush_output();
+  a68_flush_output();
   std::fprintf(stderr, "%s:%d: runtime error: %s\n", file, line, text);
   end(kAborted);
 }
@@ -371,54 +377,10 @@ void a68_assign_struct(a68_mut *mut, a68_obj *to, const a68_obj *from) {
 // Output.
 // ---------------------------------------------------------------------------
 
-void a68_puts(const char *text, size_t length) { put(text, length); }
-
-// A string with a character that UTF-8 cannot represent is not written.
-void a68_puts_row(a68_obj *string) {
-  auto row = reinterpret_cast<a68_row *>(string);
-  int64_t n = a68_elems(string), stride = row->dim[0].stride;
-  auto at = [&](int64_t i) {
-    return *static_cast<int32_t *>(a68_elem_at(string, i * stride, 4));
-  };
-  for (int64_t i = 0; i < n; i++) {
-    auto u = static_cast<uint32_t>(at(i));
-    if (u > 0x10ffff || (u >= 0xd800 && u < 0xe000))
-      return;
-  }
-  for (int64_t i = 0; i < n; i++)
-    a68_putchar(at(i));
-}
-
-int32_t a68_putchar(int32_t c) {
-  char b[4];
-  size_t n;
-  auto u = static_cast<uint32_t>(c);
-  if (u < 0x80) {
-    b[0] = static_cast<char>(u);
-    n = 1;
-  } else if (u < 0x800) {
-    b[0] = static_cast<char>(0xc0 | u >> 6);
-    b[1] = static_cast<char>(0x80 | (u & 0x3f));
-    n = 2;
-  } else if (u < 0x10000) {
-    b[0] = static_cast<char>(0xe0 | u >> 12);
-    b[1] = static_cast<char>(0x80 | (u >> 6 & 0x3f));
-    b[2] = static_cast<char>(0x80 | (u & 0x3f));
-    n = 3;
-  } else {
-    b[0] = static_cast<char>(0xf0 | u >> 18);
-    b[1] = static_cast<char>(0x80 | (u >> 12 & 0x3f));
-    b[2] = static_cast<char>(0x80 | (u >> 6 & 0x3f));
-    b[3] = static_cast<char>(0x80 | (u & 0x3f));
-    n = 4;
-  }
-  put(b, n);
-  return c;
-}
-
 }  // extern "C"
 
-int main() {
+int main(int argc, char **argv) {
+  a68_set_arguments(argc, argv);
   start();
   // The program ends the process itself.
   std::fputs("cannot start the program\n", stderr);

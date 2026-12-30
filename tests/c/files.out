@@ -1,0 +1,20 @@
+errno 0: Success
+size 22
+errno 9: Bad file descriptor
+close 0-1
+errno 9: Bad file descriptor
+11 first line
+at 11
+228 8364 128512 
+end 22
+back 21
+before -1
+errno 22: Invalid argument
+errno 9: Bad file descriptor
+first LINE
+truncated 0 0
+errno 2: No such file or directory
+Unknown error 12345
+value
+said
+errno 84: Invalid or incomplete multibyte or wide character

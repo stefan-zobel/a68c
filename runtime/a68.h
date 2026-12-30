@@ -504,11 +504,35 @@ A68_INLINE int32_t a68_cx_eq(a68_cx a, a68_cx b) {
 double a68_cx_abs(a68_cx z);
 double a68_cx_arg(a68_cx z);
 
-/* --- Output (the POSIX prelude) ------------------------------------------- */
+/* --- The module POSIX ----------------------------------------------------- */
 
-void a68_puts(const char *text, size_t length); /* UTF-8 */
-int32_t a68_putchar(int32_t c);
-void a68_puts_row(a68_obj *string);
+/* puts for a constant in UTF-8, and for one character. */
+void a68_puts(const char *text, size_t length);
+void a68_puts_char(int32_t c);
+
+/* The procedures of the module: the names are those of the JVM back end. */
+int32_t a68_posix_argc(a68_mut *mut);
+a68_obj *a68_posix_argv(a68_mut *mut, int32_t n);
+int32_t a68_posix_errno(a68_mut *mut);
+int32_t a68_posix_fclose(a68_mut *mut, int32_t fd);
+int32_t a68_posix_fconnect(a68_mut *mut, a68_obj *host, int32_t port);
+int32_t a68_posix_fcreate(a68_mut *mut, a68_obj *path, int32_t mode);
+int32_t a68_posix_fgetc(a68_mut *mut, int32_t fd);
+a68_obj *a68_posix_fgets(a68_mut *mut, int32_t fd, int32_t count);
+int32_t a68_posix_fopen(a68_mut *mut, a68_obj *path, int32_t flags);
+int32_t a68_posix_fputc(a68_mut *mut, int32_t fd, int32_t c);
+int32_t a68_posix_fputs(a68_mut *mut, int32_t fd, a68_obj *string);
+int64_t a68_posix_fsize(a68_mut *mut, int32_t fd);
+int32_t a68_posix_getchar(a68_mut *mut);
+a68_obj *a68_posix_getenv(a68_mut *mut, a68_obj *name);
+a68_obj *a68_posix_gets(a68_mut *mut, int32_t count);
+int64_t a68_posix_lseek(a68_mut *mut, int32_t fd, int64_t offset,
+                        int32_t whence);
+void a68_posix_perror(a68_mut *mut, a68_obj *prefix);
+void a68_posix_posixexit(a68_mut *mut, int32_t status);
+int32_t a68_posix_putchar(a68_mut *mut, int32_t c);
+void a68_posix_puts(a68_mut *mut, a68_obj *string);
+a68_obj *a68_posix_strerror(a68_mut *mut, int32_t number);
 
 #ifdef __cplusplus
 }

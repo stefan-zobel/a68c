@@ -1,0 +1,59 @@
+{ The procedures of the module POSIX on files. }
+begin
+      proc show = (string s) void: puts (s + "'n");
+      proc number = (long long int n) string: whole (n, 0);
+      proc error = void: show ("errno " + whole (errno, 0) + ": " + strerror (errno));
+
+      int new = fcreate ("a68c-files.tmp", 8r644);
+      assert (new >= 3);
+      error;
+      assert (fputs (new, "first line'n") = 11);
+      assert (fputs (new, "'(u00e4,u20ac,U0001f600)'n") = 10);
+      assert (fputc (new, "z") = "z");
+      show ("size " + number (fsize (new)));
+      { A file from fcreate cannot be read. }
+      assert (fgetc (new) = eof_char);
+      assert (fputs (new, "") = 0);
+      error;
+      show ("close " + whole (fclose (new), 0) + whole (fclose (new), 0));
+      error;
+
+      int old = fopen ("a68c-files.tmp", file_o_rdonly);
+      ref string line = fgets (old, 0);
+      show (whole (UPB line, 0) + " " + line[1 : UPB line - 1]);
+      show ("at " + number (lseek (old, long long 0, seek_cur)));
+      string three = fgets (old, 3);
+      for i to UPB three do puts (whole (ABS three[i], 0) + " ") od;
+      puts ("'n");
+      show ("end " + number (lseek (old, long long 0, seek_end)));
+      assert (fgetc (old) = eof_char);
+      show ("back " + number (lseek (old, - long long 1, seek_end)));
+      assert (fgetc (old) = "z");
+      show ("before " + number (lseek (old, - long long 5, seek_set)));
+      error;
+      assert (fputs (old, "x") = 0);
+      error;
+      assert (fclose (old) = 0);
+
+      int both = fopen ("a68c-files.tmp", file_o_default);
+      assert (lseek (both, long long 6, seek_set) = long long 6);
+      assert (fputs (both, "LINE") = 4);
+      assert (lseek (both, long long 0, seek_set) = long long 0);
+      puts (fgets (both, 0));
+      fclose (both);
+      int cut = fopen ("a68c-files.tmp", file_o_trunc);
+      show ("truncated " + number (fsize (cut)) + " " + whole (UPB fgets (cut, 0), 0));
+      fclose (cut);
+      assert (fopen ("no such file", file_o_rdonly) = -1);
+      error;
+      show (strerror (12345));
+
+      { Procedures as values. }
+      proc (int, string) int write = fputs;
+      proc (string) void say = puts;
+      assert (write (stdout, "value'n") = 6);
+      say ("said'n");
+      { Bytes that are no UTF-8 cannot be written here; a character without an encoding is not. }
+      assert (fputs (stdout, eof_char) = 0);
+      error
+end

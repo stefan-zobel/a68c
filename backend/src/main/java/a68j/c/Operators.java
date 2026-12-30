@@ -357,6 +357,17 @@ final class Operators {
     // Constants and procedures.
     // ------------------------------------------------------------------
 
+    /** The procedures of the module POSIX in the runtime. */
+    private static final java.util.Set<String> POSIX = java.util.Set.of("argc", "argv", "errno", "fclose", "fconnect",
+            "fcreate", "fgetc", "fgets", "fopen", "fputc", "fputs", "fsize", "getchar", "getenv", "gets", "lseek",
+            "perror", "posixexit", "putchar", "puts", "strerror");
+
+    private static void checkPosix(String name, Node at) {
+        if (!POSIX.contains(name)) {
+            throw new Unsupported(at, "the standard procedure " + name);
+        }
+    }
+
     /** A constant. The runtime of the JVM back end has their values. */
     String identifier(Node p) {
         Tag t = p.tag;
@@ -367,9 +378,10 @@ final class Operators {
         if (g.type(t.type, p) == JType.PROC) {
             return procedure(t, name, p);
         }
-        if (t.moif == null) {
+        if (t.moif == null || !POSIX.contains(name)) {
+            Class<?> constants = t.moif == null ? a68j.rt.Std.class : a68j.rt.Posix.class;
             try {
-                return CGen.constant(a68j.rt.Std.class.getMethod(name).invoke(null));
+                return CGen.constant(constants.getMethod(name).invoke(null));
             } catch (ReflectiveOperationException | IllegalArgumentException e) {
                 // Not a constant of a primitive mode.
             }
@@ -383,20 +395,22 @@ final class Operators {
         }
         String name = Facts.mangle(Facts.name(id.tag));
         if (id.tag.moif != null) {
-            switch (name) {
-                case "puts" -> {
-                    puts(args.get(0));
-                    return null;
-                }
-                case "putchar" -> {
-                    return g.temp(JType.INT, "a68_putchar(" + value(id, args, 0) + ")");
-                }
-                case "posixexit" -> {
-                    g.line("a68_exit(" + value(id, args, 0) + ");");
-                    return null;
-                }
-                default -> { }
+            if (name.equals("puts")) {
+                puts(args.get(0));
+                return null;
             }
+            checkPosix(name, p);
+            StringBuilder call = new StringBuilder("a68_posix_").append(name).append("(mut");
+            for (int i = 0; i < args.size(); i++) {
+                call.append(", ").append(value(id, args, i));
+            }
+            call.append(')');
+            JType result = g.type(JType.base(id.tag.type).sub, p);
+            if (result == JType.VOID) {
+                g.line(call + ";");
+                return null;
+            }
+            return g.temp(result, call.toString());
         }
         JType t = g.type(JType.base(id.tag.type).sub, p);
         String f = function(name, t, args.isEmpty() ? null : value(id, args, 0));
@@ -429,24 +443,34 @@ final class Operators {
     private String procedure(Tag t, String name, Node at) {
         Moid mode = JType.base(t.type);
         JType result = g.type(mode.sub, at);
-        JType parameter = mode.pack == null ? null : g.type(mode.pack.type, at);
-        String call = t.moif == null ? function(name, result, parameter == null ? null : "x")
-                : switch (name) {
-                    case "puts" -> "a68_puts_row(x)";
-                    case "putchar" -> "a68_putchar(x)";
-                    default -> null;
-                };
-        if (call == null || mode.pack != null && mode.pack.next != null) {
+        StringBuilder parameters = new StringBuilder();
+        StringBuilder names = new StringBuilder();
+        int n = 0;
+        for (Pack z = mode.pack; z != null; z = z.next, n++) {
+            parameters.append(", ").append(CGen.declarator(g.type(z.type, at), "x" + n));
+            names.append(", x").append(n);
+        }
+        String call;
+        if (t.moif != null) {
+            checkPosix(name, at);
+            call = "a68_posix_" + name + "(mut" + names + ")";
+        } else {
+            call = n > 1 ? null : function(name, result, n == 0 ? null : "x0");
+        }
+        if (call == null) {
             throw new Unsupported(at, "the standard procedure " + name + " as a value");
         }
         g.define("std_" + name, CGen.declarator(result, "std_" + name) + "(a68_mut *mut, a68_obj *env"
-                + (parameter == null ? "" : ", " + CGen.declarator(parameter, "x")) + ") {\n  "
+                + parameters + ") {\n  "
                 + (result == JType.VOID ? "" : "return ") + call + ";\n}\n");
         return g.temp(JType.PROC, "a68_proc(mut, (void *)std_" + name + ", 0)");
     }
 
     private String value(Node id, List<Node> args, int i) {
         Pack z = JType.base(id.tag.type).pack;
+        for (int k = 0; k < i; k++) {
+            z = z.next;
+        }
         Node a = args.get(i);
         return g.adjust(g.unit(a), Gen.mode(a), z.type, a);
     }
@@ -458,7 +482,7 @@ final class Operators {
             s = Facts.strip(s.sub);
             if (s.attribute != Attribute.DENOTATION && s.attribute != Attribute.ROW_CHAR_DENOTATION) {
                 if (JType.base(Gen.mode(s)) == g.a68.modes.CHAR) {
-                    g.line("a68_putchar(" + g.unit(s) + ");");
+                    g.line("a68_puts_char(" + g.unit(s) + ");");
                     return;
                 }
             }
@@ -469,7 +493,7 @@ final class Operators {
         };
         boolean character = JType.base(Gen.mode(s)) == g.a68.modes.CHAR;
         if (v == null) {
-            g.line("a68_puts_row(" + g.unit(arg) + ");");
+            g.line("a68_posix_puts(mut, " + g.unit(arg) + ");");
             return;
         }
         byte[] text = switch (v) {

@@ -144,7 +144,12 @@ def main():
         env = dict(os.environ)
         if gc:
             env["A68_GC"] = gc
-        return subprocess.run([exe], env=env, stdin=subprocess.DEVNULL, timeout=a.timeout, cwd=work, **kw)
+        # The home directory and the name of the program as in the native run.
+        env["HOME"] = "/home/test"
+        if sys.platform == "win32":
+            env["TMPDIR"] = work  # there is no /tmp
+        return subprocess.run([os.path.basename(exe)], executable=exe, env=env, stdin=subprocess.DEVNULL,
+                              timeout=a.timeout, cwd=work, **kw)
 
     if a.run:
         exe, status, reason = build(os.path.abspath(a.files[0]))
