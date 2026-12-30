@@ -229,6 +229,38 @@ void a68_jump(a68_obj *frame, int clause, int label) {
 #endif
 }
 
+int32_t a68_rand(void) {
+  // The generator of degree 31 and separation 3, with the seed 1.
+  static uint32_t state[31];
+  static int next = -1;
+  if (next < 0) {
+    state[0] = 1;
+    for (int i = 1; i < 31; i++)
+      state[i] = static_cast<uint32_t>(uint64_t{16807} * state[i - 1] %
+                                       2147483647);
+    // The first values depend too much on the seed.
+    next = 3;
+    for (int i = 0; i < 310; i++)
+      a68_rand();
+  }
+  uint32_t value = state[next] += state[(next + 28) % 31];
+  next = (next + 1) % 31;
+  return static_cast<int32_t>(value >> 1);
+}
+
+double a68_cx_abs(a68_cx z) { return sqrt(z.re * z.re + z.im * z.im); }
+
+double a68_cx_arg(a68_cx z) {
+  constexpr double kHalfPi = 3.14159265358979323846 / 2;
+  auto sign = [](double x) { return x > 0 ? 1.0 : x < 0 ? -1.0 : 0.0; };
+  if (z.re == 0 && z.im == 0)
+    return 0;
+  if (fabs(z.re) > fabs(z.im))
+    return atan(z.im / z.re) +
+           kHalfPi * (z.im < 0 ? sign(z.re) - 1 : 1 - sign(z.re));
+  return -atan(z.re / z.im) + kHalfPi * sign(z.im);
+}
+
 void a68_stop(a68_mut *, a68_obj *) { a68_exit(0); }
 
 void a68_exit(int status) {

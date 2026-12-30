@@ -28,7 +28,7 @@ final class Operators {
     /**
      * C expressions for operators by the names of {@link Facts#method}:
      * {@code $1} and {@code $2} are the operands, {@code $W} the position for
-     * a runtime error. The operators on two operands of the same mode in
+     * a runtime error, {@code $D} the descriptor of the result. The operators on two operands of the same mode in
      * {@link #common} are not in here.
      */
     private static final Map<String, String> C = new HashMap<>();
@@ -102,8 +102,39 @@ final class Operators {
             C.put("opabs_" + m, m.equals("r") ? "fabsf($1)" : "fabs($1)");
             C.put("opsign_" + m, "$1 == 0 ? 0 : $1 > 0 ? 1 : -1");
             C.put("opleng_" + m, "$1");
-            C.put("opentier_" + m, m.equals("r") ? "a68_to_i(floor($1))" : "a68_to_l(floor($1))");
+            boolean single = m.equals("r");
+            for (String floor : new String[] {"opentier_", "opfloor_"}) {
+                C.put(floor + m, single ? "a68_to_i(floor($1))" : "a68_to_l(floor($1))");
+            }
+            C.put("opround_" + m, (single ? "(int32_t)" : "") + "a68_round($1)");
+            for (String up : new String[] {"$times$times_", "$up_", "up_"}) {
+                String pow = (single ? "(float)" : "") + "pow($1, $2)";
+                C.put(up + m + "_i", pow);
+                C.put(up + m + "_" + m, pow);
+            }
         }
+        // Complex numbers. The other operators on them come from the module
+        // STANDARD, except for those on WORD COMPL.
+        complex("cx", "f", "i", "r");
+        complex("lcx", "d", "li", "lr");
+        complex("llcx", "d", "lli", "llr");
+        C.put("opshorten_cx", "$1");
+        C.put("opshorten_lcx", "a68_new_cx_f(mut, $D, a68_cx_d($1))");
+        C.put("opshorten_llcx", "$1");
+        C.put("opleng_cx", "a68_new_cx_d(mut, $D, a68_cx_f($1))");
+        C.put("opleng_lcx", "$1");
+        C.put("opleng_llcx", "$1");
+        C.put("opabs_lcx", "a68_cx_abs(a68_cx_d($1))");
+        C.put("oparg_lcx", "a68_cx_arg(a68_cx_d($1))");
+        C.put("op$minus_lcx", "a68_new_cx_d(mut, $D, a68_cx_make(-$1->s[0].d, -$1->s[1].d))");
+        String[][] functions = {{"$plus", "add"}, {"$minus", "sub"}, {"$times", "mul"}, {"$over", "div"}};
+        for (String[] f : functions) {
+            C.put(f[0] + "_lcx_lcx", "a68_new_cx_d(mut, $D, a68_cx_" + f[1] + "(a68_cx_d($1), a68_cx_d($2)))");
+        }
+        C.put("$eq_lcx_lcx", "a68_cx_eq(a68_cx_d($1), a68_cx_d($2))");
+        C.put("eq_lcx_lcx", "a68_cx_eq(a68_cx_d($1), a68_cx_d($2))");
+        C.put("$over$eq_lcx_lcx", "!a68_cx_eq(a68_cx_d($1), a68_cx_d($2))");
+        C.put("ne_lcx_lcx", "!a68_cx_eq(a68_cx_d($1), a68_cx_d($2))");
         C.put("opshorten_lr", "(float)$1");
         C.put("opshorten_llr", "$1");
 
@@ -130,6 +161,17 @@ final class Operators {
         C.put("upb_i_rows", "(int32_t)a68_dimension($2, $1, $W)->upb");
     }
 
+    /** I, RE and IM of the complex mode M with parts in the member PART, made of the modes INTEGER and REAL. */
+    private static void complex(String m, String part, String integer, String real) {
+        for (String t : new String[] {integer, real}) {
+            for (String i : new String[] {"i_", "$plus$times_"}) {
+                C.put(i + t + "_" + t, "a68_new_cx_" + part + "(mut, $D, a68_cx_make($1, $2))");
+            }
+        }
+        C.put("opre_" + m, "$1->s[0]." + part);
+        C.put("opim_" + m, "$1->s[1]." + part);
+    }
+
     private String fill(String template, String a, String b, Node at) {
         String s = template.replace("$1", a);
         s = b == null ? s : s.replace("$2", b);
@@ -143,6 +185,9 @@ final class Operators {
         }
         if (c == null) {
             throw new Unsupported(at, "operator " + method);
+        }
+        if (c.contains("$D")) {
+            c = c.replace("$D", "&" + g.descriptor(result, at));
         }
         return g.temp(g.type(result, at), fill(c, a, b, at));
     }
@@ -168,6 +213,9 @@ final class Operators {
             Node s = arg;
             while (s.attribute != Attribute.UNITING && s.sub != null && s.sub.next == null) {
                 s = s.sub;
+            }
+            if (s.attribute != Attribute.UNITING && g.type(g.clauses.mode(s), arg) == JType.ROW) {
+                return g.unit(arg);  // the parts of a clause with rows of several modes
             }
             if (s.attribute != Attribute.UNITING || g.type(s.sub.type, arg) != JType.ROW) {
                 return g.temp(JType.ROW, g.unit(arg) + "->s[0].p");
@@ -317,7 +365,7 @@ final class Operators {
         checkModule(t, p);
         String name = Facts.mangle(Facts.name(t));
         if (g.type(t.type, p) == JType.PROC) {
-            throw new Unsupported(p, "the standard procedure " + name + " as a value");
+            return procedure(t, name, p);
         }
         if (t.moif == null) {
             try {
@@ -348,7 +396,51 @@ final class Operators {
                 default -> { }
             }
         }
-        throw new Unsupported(p, "the standard procedure " + name);
+        JType t = g.type(JType.base(id.tag.type).sub, p);
+        String f = function(name, t, args.isEmpty() ? null : value(id, args, 0));
+        if (f == null) {
+            throw new Unsupported(p, "the standard procedure " + name);
+        }
+        return g.temp(t, f);
+    }
+
+    /** A call of the standard procedure NAME, which yields a real of type T, or null. */
+    private static String function(String name, JType t, String x) {
+        String n = name.replaceFirst("^(longlong|long|word)", "");
+        boolean single = t == JType.FLOAT;
+        if (x == null) {
+            return !n.equals("random") ? null : single ? "(float)a68_rand() / 2147483648.0f" : "a68_rand() / 2147483648.0";
+        }
+        String c = switch (n) {
+            case "sqrt", "exp", "sin", "cos", "tan" -> n;
+            case "ln" -> "log";
+            case "log" -> "log10";
+            case "arcsin" -> "asin";
+            case "arccos" -> "acos";
+            case "arctan" -> "atan";
+            default -> null;
+        };
+        return c == null ? null : (single ? "(float)" : "") + c + "(" + x + ")";
+    }
+
+    /** The standard procedure T as a value: a function that calls it. */
+    private String procedure(Tag t, String name, Node at) {
+        Moid mode = JType.base(t.type);
+        JType result = g.type(mode.sub, at);
+        JType parameter = mode.pack == null ? null : g.type(mode.pack.type, at);
+        String call = t.moif == null ? function(name, result, parameter == null ? null : "x")
+                : switch (name) {
+                    case "puts" -> "a68_puts_row(x)";
+                    case "putchar" -> "a68_putchar(x)";
+                    default -> null;
+                };
+        if (call == null || mode.pack != null && mode.pack.next != null) {
+            throw new Unsupported(at, "the standard procedure " + name + " as a value");
+        }
+        g.define("std_" + name, CGen.declarator(result, "std_" + name) + "(a68_mut *mut, a68_obj *env"
+                + (parameter == null ? "" : ", " + CGen.declarator(parameter, "x")) + ") {\n  "
+                + (result == JType.VOID ? "" : "return ") + call + ";\n}\n");
+        return g.temp(JType.PROC, "a68_proc(mut, (void *)std_" + name + ", 0)");
     }
 
     private String value(Node id, List<Node> args, int i) {

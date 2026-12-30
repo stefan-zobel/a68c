@@ -68,7 +68,7 @@ public final class CGen {
     private final Map<Moid, String> descriptors = new IdentityHashMap<>();
     private final Map<Moid, String> elementDescriptors = new IdentityHashMap<>();
     private final Map<Integer, String> unitedDescriptors = new java.util.HashMap<>();
-    private final Set<String> jumpers = new HashSet<>();
+    private final Set<String> helpers = new HashSet<>();
     private final Map<String, String> files = new java.util.LinkedHashMap<>();
 
     private final Map<Node, Integer> order = new IdentityHashMap<>();
@@ -187,7 +187,12 @@ public final class CGen {
                 }
                 return t;
             }
-            case OBJECT -> throw new Unsupported(at, "mode " + JType.base(m).attribute);
+            case OBJECT -> {
+                if (JType.base(m) == a68.modes.ROWS) {
+                    return JType.UNION;  // a row of any mode
+                }
+                throw new Unsupported(at, "mode " + JType.base(m).attribute);
+            }
             default -> {
                 return t;
             }
@@ -416,14 +421,11 @@ public final class CGen {
         return r.node.attribute == Attribute.ROUTINE_TEXT ? r.node.type.sub : clauses.yields.get(r.node);
     }
 
-    /** A function without parameters that performs JUMP. */
-    String jumper(int clause, int label) {
-        String name = "jump_" + clause + "_" + label;
-        if (jumpers.add(name)) {
-            prototypes.append("static void ").append(name).append("(a68_mut *mut, a68_obj *env) {\n  a68_jump(env, ")
-                    .append(clause).append(", ").append(label).append(");\n}\n");
+    /** The static function NAME with the text TEXT, if it is not yet defined. */
+    void define(String name, String text) {
+        if (helpers.add(name)) {
+            prototypes.append("static ").append(text);
         }
-        return name;
     }
 
     private void routine(Routine r) {
@@ -582,7 +584,8 @@ public final class CGen {
         return switch (t) {
             case VOID -> null;
             case STRUCT -> temp(t, "a68_skip_struct(mut, &" + descriptor(m, at) + ")");
-            case UNION -> temp(t, "a68_skip_struct(mut, &" + united(firstMode(m, at), at) + ")");
+            case UNION -> JType.base(m) == a68.modes.ROWS ? temp(t, "a68_new(mut, &a68_no_value)")
+                    : temp(t, "a68_skip_struct(mut, &" + united(firstMode(m, at), at) + ")");
             case ROW -> temp(t, "a68_empty_row(mut, &" + elements(m, at) + ", " + rows.dims(m) + ")");
             default -> "0";
         };

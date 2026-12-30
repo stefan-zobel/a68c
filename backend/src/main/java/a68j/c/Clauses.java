@@ -29,8 +29,47 @@ final class Clauses {
         this.g = g;
     }
 
+    /**
+     * The mode of the value of P. As an operand of UPB, for example, a clause
+     * can yield rows of several modes; then the mode of one of them.
+     */
+    Moid mode(Node p) {
+        Moid m = Gen.mode(p);
+        if (m == null ? p.attribute != Attribute.SERIAL_CLAUSE
+                : m.attribute != Attribute.SERIES_MODE && m.attribute != Attribute.STOWED_MODE) {
+            return m;
+        }
+        Node q = p.sub;
+        switch (p.attribute) {
+            case SERIAL_CLAUSE -> {
+                List<Node> phrases = new ArrayList<>();
+                Facts.phrases(p, phrases);
+                q = phrases.get(phrases.size() - 1);
+            }
+            case CLOSED_CLAUSE, THEN_PART, CHOICE -> q = Gen.son(p, Attribute.SERIAL_CLAUSE);
+            case CONDITIONAL_CLAUSE, CASE_CLAUSE, CONFORMITY_CLAUSE -> {
+                q = p.sub.next;
+                if (p.attribute != Attribute.CONDITIONAL_CLAUSE) {
+                    List<Node> units = new ArrayList<>();
+                    if (p.attribute == Attribute.CASE_CLAUSE) {
+                        Facts.arguments(q.sub.next, units);
+                    } else {
+                        List<Node[]> specified = new ArrayList<>();
+                        Facts.specifiedUnits(q.sub.next, specified);
+                        units.add(specified.get(0)[1]);
+                    }
+                    q = units.get(0);
+                } else {
+                    q = Gen.son(q, Attribute.SERIAL_CLAUSE);
+                }
+            }
+            default -> { }
+        }
+        return q == null ? m : mode(q);
+    }
+
     String closed(Node p) {
-        return serial(Gen.son(p, Attribute.SERIAL_CLAUSE), p.type);
+        return serial(Gen.son(p, Attribute.SERIAL_CLAUSE), mode(p));
     }
 
     /** The serial clause P with a value of mode WANT, in a block of its own. */
@@ -259,7 +298,12 @@ final class Clauses {
         }
         Tag t = Gen.son(j, Attribute.IDENTIFIER).tag;
         Target to = targets.get(t);
-        String function = to == null ? "a68_stop" : g.jumper(to.clause(), to.k());
+        String function = "a68_stop";
+        if (to != null) {
+            function = "jump_" + to.clause() + "_" + to.k();
+            g.define(function, "void " + function + "(a68_mut *mut, a68_obj *env) {\n  a68_jump(env, "
+                    + to.clause() + ", " + to.k() + ");\n}\n");
+        }
         String frame = to == null ? "0" : g.frame(g.facts.owner(t));
         return g.temp(JType.PROC, "a68_proc(mut, (void *)" + function + ", " + frame + ")");
     }
@@ -273,8 +317,8 @@ final class Clauses {
     // ------------------------------------------------------------------
 
     String conditional(Node p) {
-        String r = g.result(p.type, p);
-        conditional(p.sub, p.type, r);
+        String r = g.result(mode(p), p);
+        conditional(p.sub, mode(p), r);
         return r;
     }
 
@@ -300,8 +344,8 @@ final class Clauses {
     }
 
     String integerCase(Node p) {
-        String r = g.result(p.type, p);
-        integerCase(p.sub, p.type, r);
+        String r = g.result(mode(p), p);
+        integerCase(p.sub, mode(p), r);
         return r;
     }
 
@@ -334,8 +378,8 @@ final class Clauses {
     }
 
     String conformity(Node p) {
-        String r = g.result(p.type, p);
-        conformity(p.sub, p.type, r);
+        String r = g.result(mode(p), p);
+        conformity(p.sub, mode(p), r);
         return r;
     }
 

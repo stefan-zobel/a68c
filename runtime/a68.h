@@ -445,6 +445,65 @@ A68_INLINE int64_t a68_to_l(double d) {
          : d <= -9223372036854775808.0 ? INT64_MIN : (int64_t)d;
 }
 
+/* ROUND rounds halfway cases away from zero. */
+A68_INLINE int64_t a68_round(double d) { return a68_to_l(round(d)); }
+
+/* The next number of rand() of the GNU C library, which ga68 uses: 0 to 2^31 - 1. */
+int32_t a68_rand(void);
+
+/* --- Complex numbers ------------------------------------------------------ */
+
+/* Structures of two reals, which are of type float for COMPL and double for
+   the longer modes.  The arithmetic is that of the JVM back end. */
+typedef struct {
+  double re, im;
+} a68_cx;
+
+A68_INLINE a68_cx a68_cx_make(double re, double im) {
+  a68_cx z;
+  z.re = re;
+  z.im = im;
+  return z;
+}
+A68_INLINE a68_cx a68_cx_f(const a68_obj *z) {
+  return a68_cx_make(z->s[0].f, z->s[1].f);
+}
+A68_INLINE a68_cx a68_cx_d(const a68_obj *z) {
+  return a68_cx_make(z->s[0].d, z->s[1].d);
+}
+A68_INLINE a68_obj *a68_new_cx_f(a68_mut *mut, const a68_desc *desc, a68_cx z) {
+  a68_obj *r = a68_new(mut, desc);
+  r->s[0].f = (float)z.re;
+  r->s[1].f = (float)z.im;
+  return r;
+}
+A68_INLINE a68_obj *a68_new_cx_d(a68_mut *mut, const a68_desc *desc, a68_cx z) {
+  a68_obj *r = a68_new(mut, desc);
+  r->s[0].d = z.re;
+  r->s[1].d = z.im;
+  return r;
+}
+A68_INLINE a68_cx a68_cx_add(a68_cx a, a68_cx b) {
+  return a68_cx_make(a.re + b.re, a.im + b.im);
+}
+A68_INLINE a68_cx a68_cx_sub(a68_cx a, a68_cx b) {
+  return a68_cx_make(a.re - b.re, a.im - b.im);
+}
+A68_INLINE a68_cx a68_cx_mul(a68_cx a, a68_cx b) {
+  return a68_cx_make(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re);
+}
+A68_INLINE a68_cx a68_cx_div(a68_cx a, a68_cx b) {
+  double d = b.re * b.re + b.im * b.im;
+  return a68_cx_make((a.re * b.re + a.im * b.im) / d,
+                     (a.im * b.re - a.re * b.im) / d);
+}
+A68_INLINE int32_t a68_cx_eq(a68_cx a, a68_cx b) {
+  return a.re == b.re && a.im == b.im;
+}
+/* ABS and ARG, computed as in the standard prelude of ga68. */
+double a68_cx_abs(a68_cx z);
+double a68_cx_arg(a68_cx z);
+
 /* --- Output (the POSIX prelude) ------------------------------------------- */
 
 void a68_puts(const char *text, size_t length); /* UTF-8 */

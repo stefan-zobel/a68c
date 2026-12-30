@@ -1,0 +1,42 @@
+sqrt 1414
+exp 2718
+ln 2303
+log 3000
+sin 841
+cos 540
+tan 1557
+arcsin 524
+arccos 1047
+arctan 785
+long sqrt 1414214
+long exp 2718282
+long ln 2302585
+long sin 841471
+long arctan 785398
+integral 2000
+square 9000
+variable 1000
+-3,-3 -2,-2 -2,-2 -1,-1 -1,-1 0,0 1,0 1,1 2,1 2,2 3,2 
+-1 -2147483648
+power 3375
+power 250
+power 1414
+times re -7000000
+times im 24000000
+over re -500000
+over im 3500000
+widened re -1500000
+widened im -4000000
+assigned re -10750000
+assigned im 16000000
+abs 5000000
+arg 927295
+arg -2034444
+arg 2553590
+minus re -3000000
+minus im -4000000
+equaldifferent
+sum 22250
+long 4000000
+621
+840 394 783 798 911 197551

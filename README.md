@@ -12,11 +12,11 @@ This is an experiment and not complete:
 
 - **Supported:** the primitive modes, structures, names, rows and strings,
   united modes, procedures, loops, choices, labels and jumps.
-- **Missing:** complex numbers and most procedures on reals, transput and the
-  other modules, files, formats, partial parametrization, and parallel
-  clauses with threads. The compiler reports what it does not support.
-- **Tests:** 417 of 450 programs of the ga68 test suite have the same result
-  as with ga68. The other 33 use something that is missing; none has a wrong
+- **Missing:** the module `STANDARD` with most operators on complex numbers,
+  transput and the other modules, files, formats, partial parametrization, and
+  parallel clauses with threads. The compiler reports what it does not support.
+- **Tests:** 436 of 450 programs of the ga68 test suite have the same result
+  as with ga68. The other 14 use something that is missing; none has a wrong
   result. The programs in `tests/c`, which test the garbage collector among
   other things, print the same as with the JVM back end.
 - **Systems:** developed on Windows (x64) and meant for Linux (x64) and macOS

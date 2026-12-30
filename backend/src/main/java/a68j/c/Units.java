@@ -366,6 +366,11 @@ final class Units {
             };
             return g.temp(t, "a68_bits_row(mut, (uint64_t)" + g.unit(p.sub) + ", " + width + ")");
         }
+        if (f == JType.FLOAT && t == JType.STRUCT || f == JType.DOUBLE && t == JType.STRUCT) {
+            // A complex number.
+            return g.temp(t, "a68_new_cx_" + CGen.member(f) + "(mut, &" + g.descriptor(p.type, p) + ", a68_cx_make("
+                    + g.unit(p.sub) + ", 0))");
+        }
         if (!f.isPrimitive() || !t.isPrimitive()) {
             throw new Unsupported(p, "widening " + f + " -> " + t);
         }

@@ -1,0 +1,103 @@
+{ Reals and complex numbers.  The results are exact or rounded enough to be the
+  same with every C library.  Prints what the JVM back end prints. }
+
+begin proc put_int = (long int n) void:
+         begin if n < LENG 0
+               then putchar ("-"); put_int (- n)
+               else if n >= LENG 10 then put_int (n % LENG 10) fi;
+                    putchar (REPR (SHORTEN (n %* LENG 10) + ABS "0"))
+               fi
+         end;
+      proc show = (string s, long real x) void:
+         (puts (s + " "); put_int (ROUND (x * LENG 1000000.0)); puts ("'n"));
+      proc shows = (string s, real x) void:
+         (puts (s + " "); put_int (LENG ROUND (x * 1000.0)); puts ("'n"));
+
+      { Functions, also as values. }
+      shows ("sqrt", sqrt (2.0)); shows ("exp", exp (1.0)); shows ("ln", ln (10.0));
+      shows ("log", log (1000.0)); shows ("sin", sin (1.0)); shows ("cos", cos (1.0));
+      shows ("tan", tan (1.0)); shows ("arcsin", arcsin (0.5));
+      shows ("arccos", arccos (0.5)); shows ("arctan", arctan (1.0));
+      show ("long sqrt", long_sqrt (LENG 2.0)); show ("long exp", long_exp (LENG 1.0));
+      show ("long ln", long_ln (LENG 10.0)); show ("long sin", long_sin (LENG 1.0));
+      show ("long arctan", long_arctan (LENG 1.0));
+      proc integral = (proc (real) real f, real a, b, int n) real:
+         begin real h = (b - a) / n;
+               real sum := 0;
+               for i to n do sum +:= f (a + (i - 0.5) * h) od;
+               sum * h
+         end;
+      shows ("integral", integral (sin, 0, pi, 100));
+      shows ("square", integral ((real x) real: x * x, 0, 3, 300));
+      proc (real) real g := cos;
+      g := exp;
+      shows ("variable", g (0));
+
+      { Rounding. }
+      for i from -5 to 5
+      do real x = i / 2;
+         put_int (LENG ROUND x); puts (","); put_int (LENG ENTIER x); puts (" ")
+      od;
+      puts ("'n");
+      put_int (LENG ROUND 1.0e20); puts (" "); put_int (LENG ENTIER -1.0e20); puts ("'n");
+      shows ("power", 1.5 ^ 3); shows ("power", 2.0 ^ -2); shows ("power", 2.0 ^ 0.5);
+
+      { Complex numbers. }
+      proc put_word = (word int n) void:
+         begin if n >= word 10 then put_word (n % word 10) fi;
+               word int r := n %* word 10;
+               int digit := 0;
+               while r > word 0 do r -:= word 1; digit +:= 1 od;
+               putchar (REPR (digit + ABS "0"))
+         end;
+      proc showw = (string s, word real x) void:
+         begin puts (s + " ");
+               word int n = ROUND (x * word 1000000.0);
+               if n < word 0 then putchar ("-") fi;
+               put_word (ABS n); puts ("'n")
+         end;
+      proc showc = (string s, word compl z) void: (showw (s + " re", RE z); showw (s + " im", IM z));
+      word compl z = word 3.0 I word 4.0;
+      word compl w := z * z;
+      showc ("times", w);
+      w := z / (word 1.0 I (- word 1.0));
+      showc ("over", w);
+      w := word 1.5;
+      showc ("widened", w - z);
+      w -:= z; w *:= w; w +:= z;
+      showc ("assigned", w);
+      showw ("abs", ABS z); showw ("arg", ARG z);
+      showw ("arg", ARG ((- word 1.0) I (- word 2.0)));
+      showw ("arg", ARG ((- word 3.0) I word 2.0));
+      showc ("minus", - z);
+      puts ((z = (word 3 I word 4) | "equal" | "different") + (z /= w | "different" | "equal") + "'n");
+      compl c := 1.5 I 2.5;
+      [1:3]compl row := (c, 1 I 2, 3.0);
+      re of row[2] := 7.0;
+      real sum := 0;
+      for i to 3 do sum +:= RE row[i] * IM row[i] + im of row[i] od;
+      shows ("sum", sum);
+      long compl lc = LENG 1.5 I LENG 2.5;
+      show ("long", RE lc + IM lc);
+
+      { Points of the Mandelbrot set, which makes much garbage. }
+      int inside := 0;
+      word real x := - word 2.0;
+      to 61
+      do word real y := - word 1.5;
+         to 61
+         do word compl c = x I y;
+            word compl v := word 0.0;
+            int n := 0;
+            while n < 100 AND ABS v < word 2.0 do v := v * v + c; n +:= 1 od;
+            if n = 100 then inside +:= 1 fi;
+            y +:= word 0.05
+         od;
+         x +:= word 0.05
+      od;
+      put_int (LENG inside); puts ("'n");
+
+      { Random numbers are those of ga68. }
+      to 5 do put_int (LENG ENTIER (random * 1000)); puts (" ") od;
+      put_int (ENTIER (long_random * LENG 1000000.0)); puts ("'n")
+end
