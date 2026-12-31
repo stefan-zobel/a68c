@@ -50,6 +50,7 @@ public final class CGen {
     final Rows rows = new Rows(this);
     final StackRows stackRows = new StackRows(this);
     final Modules modules = new Modules(this);
+    final NewValues newValues = new NewValues(this);
 
     /** The routine that is being generated. */
     Routine cur;
@@ -638,12 +639,12 @@ public final class CGen {
      * a row is copied, unless it is new or can never change.
      */
     String copy(String value, Node p, Moid m) {
-        return facts.needsNoCopy(p) ? value : copyValue(value, m, p);
+        return facts.needsNoCopy(p) || newValues.isNew(p) ? value : copyValue(value, m, p);
     }
 
     /** The value of the unit P for a new holder that can change it. */
     String own(String value, Node p, Moid m) {
-        return Facts.isFresh(p) ? value : copyValue(value, m, p);
+        return newValues.isNew(p) ? value : copyValue(value, m, p);
     }
 
     private String copyValue(String value, Moid m, Node at) {

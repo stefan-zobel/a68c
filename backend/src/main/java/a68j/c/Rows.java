@@ -355,11 +355,11 @@ final class Rows {
         switch (t) {
             case STRUCT -> g.line("a68_assign_struct(mut, " + elementPlace(r, i, t) + ", " + v + ");");
             case ROW -> {
-                v = g.own(v, source, Gen.mode(source));
                 if (isFlexible(e)) {
+                    v = g.own(v, source, Gen.mode(source));
                     g.line("a68_elem_store(mut, " + r + ", " + i + ", " + v + ");");
                 } else {
-                    assign(g.temp(t, elementPlace(r, i, t)), v, e, at);
+                    assign(g.temp(t, elementPlace(r, i, t)), v, source, e, at);
                 }
             }
             case BOOL, INT, LONG, FLOAT, DOUBLE -> g.line(elementPlace(r, i, t) + " = " + v + ";");
@@ -368,9 +368,9 @@ final class Rows {
         }
     }
 
-    /** Store the elements of the row FROM, which nothing else holds, in those of TO; both of mode M. */
-    void assign(String to, String from, Moid m, Node at) {
-        g.line("a68_assign_row(mut, " + to + ", " + from + ", &" + g.elements(m, at) + ", " + g.where(at) + ");");
+    /** Store the elements of the row FROM, the value of SOURCE, in those of TO; both of mode M. */
+    void assign(String to, String from, Node source, Moid m, Node at) {
+        g.line((g.newValues.isNew(source) ? "a68_assign_row" : "a68_assign_shared_row") + "(mut, " + to + ", " + from + ", &" + g.elements(m, at) + ", " + g.where(at) + ");");
     }
 
     String slice(Node p) {

@@ -174,6 +174,16 @@ final class Operators {
         C.put("opim_" + m, "$1->s[1]." + part);
     }
 
+    /** Whether the standard dyadic operator OP makes a new string or complex number. */
+    boolean makesValue(Node op) {
+        if (Facts.isModuleTag(op.tag)) {
+            return false;
+        }
+        Pack a = JType.base(op.tag.type).pack;
+        String c = C.get(Facts.mangle(Facts.name(op.tag)) + "_" + g.facts.code(a.type) + "_" + g.facts.code(a.next.type));
+        return c != null && (c.startsWith("a68_concat") || c.startsWith("a68_repeat") || c.startsWith("a68_new_cx"));
+    }
+
     private String fill(String template, String a, String b, Node at) {
         String s = template.replace("$1", a);
         s = b == null ? s : s.replace("$2", b);

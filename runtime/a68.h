@@ -198,6 +198,9 @@ a68_obj *a68_copy_row(a68_mut *mut, a68_obj *row, const a68_desc *elem);
    which must have the same bounds. */
 void a68_assign_row(a68_mut *mut, a68_obj *to, a68_obj *from,
                     const a68_desc *elem, const char *file, int line);
+/* The same for a row FROM that something else may hold. */
+void a68_assign_shared_row(a68_mut *mut, a68_obj *to, a68_obj *from,
+                           const a68_desc *elem, const char *file, int line);
 /* An error unless ROW has the BOUNDS, pairs of a lower and an upper bound. */
 void a68_check_bounds(const a68_obj *row, const int64_t *bounds,
                       const char *file, int line);

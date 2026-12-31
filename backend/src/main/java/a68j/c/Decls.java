@@ -170,7 +170,7 @@ final class Decls {
      */
     private boolean takesValue(Tag t, Moid m, Node source) {
         return JType.of(g.a68, m) == JType.ROW && JType.of(g.a68, Gen.mode(source)) == JType.ROW
-                && (Facts.isFresh(source) || g.rows.isFlexible(m)) && g.facts.frameSlot(t) < 0 && !uses(source, t);
+                && (g.newValues.isNew(source) || g.rows.isFlexible(m)) && g.facts.frameSlot(t) < 0 && !uses(source, t);
     }
 
     private static boolean uses(Node p, Tag t) {

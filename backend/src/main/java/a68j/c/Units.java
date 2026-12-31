@@ -179,11 +179,11 @@ final class Units {
         Moid sm = Gen.mode(source);
         String v = g.unit(source);
         if (g.type(sm, at) == JType.ROW || g.type(sm, at) == JType.UNION) {
-            v = g.own(v, source, sm);
             if (g.type(sm, at) == JType.ROW && !g.rows.isFlexible(m)) {
-                g.rows.assign(value(name, holder, m, at), v, m, at);
+                g.rows.assign(value(name, holder, m, at), v, source, m, at);
                 return;
             }
+            v = g.own(v, source, sm);
         }
         assign(name, holder, v, sm, at);
     }
@@ -237,12 +237,12 @@ final class Units {
                 JType t = g.type(m, p);
                 String v = g.unit(source);
                 if (t == JType.ROW || t == JType.UNION) {
-                    v = g.own(v, source, m);
                     Moid fm = fieldMode(s, i);
                     if (t == JType.ROW && !g.rows.isFlexible(fm)) {
-                        g.rows.assign(g.temp(t, field + ".p"), v, fm, p);
+                        g.rows.assign(g.temp(t, field + ".p"), v, source, fm, p);
                         return null;
                     }
+                    v = g.own(v, source, m);
                 }
                 if (t == JType.STRUCT) {
                     g.line("a68_assign_struct(mut, " + field + ".p, " + v + ");");

@@ -371,6 +371,18 @@ void a68_assign_row(a68_mut *mut, a68_obj *to_obj, a68_obj *from_obj,
   }
 }
 
+void a68_assign_shared_row(a68_mut *mut, a68_obj *to_obj, a68_obj *from_obj,
+                           const a68_desc *elem, const char *file, int line) {
+  // Rows in the same elements can overlap. Elements that are rows or united
+  // values are stored themselves and must be copies.
+  const a68_row *to = as_row(to_obj), *from = as_row(from_obj);
+  bool apart = to->elements != from->elements && !to->path && !from->path;
+  bool stored = elem->nparts && elem->parts[0].kind != A68_STRUCT;
+  if (!apart || stored)
+    from_obj = a68_copy_row(mut, from_obj, elem);
+  a68_assign_row(mut, to_obj, from_obj, elem, file, line);
+}
+
 a68_obj *a68_row_of_rows(a68_mut *mut, const a68_desc *elem, int n,
                          a68_obj **rows, const char *file, int line) {
   const a68_row *first = as_row(rows[0]);
