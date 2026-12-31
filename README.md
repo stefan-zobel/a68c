@@ -1,10 +1,16 @@
 # a68c - Algol 68 to native code
 
-**a68c** compiles Algol 68 to C, and a C compiler makes a native program of
-it. It is based on [a68j](https://github.com/stefan-zobel/a68j), the Algol 68
+[![license](https://img.shields.io/badge/License-GPL--3.0--or--later--WITH--GCC--exception--3.1-blue.svg)](COPYING)
+
+Algol 68 anticipated by decades much of what modern languages take for
+granted - orthogonal design, expression orientation, type-safe unions,
+user-defined operators and built-in concurrency - and its ideas live on
+in languages such as C++ and Python.
+
+**a68c** compiles [Algol 68](https://en.wikipedia.org/wiki/ALGOL_68) to C,
+and a C compiler makes a native program of it. It is based on [a68j](https://github.com/stefan-zobel/a68j), the Algol 68
 compiler for the JVM, and shares its front end and its analyses. The runtime
-is written in C++20 and uses
-[Whippet](https://github.com/stefan-zobel/whippet/tree/windows_macos), an
+is written in C++20 and uses [Whippet](https://github.com/stefan-zobel/whippet/tree/windows_macos), an
 embeddable garbage collector, with its collector `mmc`, optionally parallel
 and generational.
 
@@ -44,7 +50,7 @@ parallel generational collector. The environment variable `A68_GC` of a
 compiled program has the settings of the collector, for example
 `A68_GC=heap-size-policy=fixed,heap-size=80000000`.
 
-### Speed
+### Performance
 
 On 20 programs a68c takes about as long as ga68 `-O2` (geometric mean 1.02,
 median 1.06), with large differences between the programs. On the
@@ -91,13 +97,6 @@ The code generator is in `backend/src/main/java/a68j/c`, the runtime in
 this repository as the reference for the results.
 
 # a68j - Algol 68 on the JVM
-
-[![license](https://img.shields.io/badge/License-GPL--3.0--or--later--WITH--GCC--exception--3.1-blue.svg)](COPYING)
-
-Algol 68 anticipated by decades much of what modern languages take for
-granted - orthogonal design, expression orientation, type-safe unions,
-user-defined operators and built-in concurrency - and its ideas live on
-in languages such as C++ and Python.
 
 **a68j** compiles [Algol 68](https://en.wikipedia.org/wiki/ALGOL_68) to Java
 bytecode. Its front end is a faithful, file-by-file Java port of [ga68](https://gcc.gnu.org/wiki/Algol68FrontEnd),
@@ -205,69 +204,7 @@ scope; for more digits the `Bigdecimals` module offers the mode
 of `java.math.BigDecimal`, for a68j only
 ([docs/bigdecimals.md](docs/bigdecimals.md)).
 
-## Requirements
-
-- **JDK 25** or later to build and run. JDK 28 is optional: with it the jar
-  also contains a version of the PAR runtime based on [structured concurrency](https://openjdk.org/jeps/543).
-- A POSIX shell to build (Linux, macOS, WSL or Git Bash on Windows).
-- For the differential tests only: a build of GCC with Algol 68 (`ga68`)
-  and Python 3.
-
-## Build
-
-```sh
-cd backend
-JDK25=/path/to/jdk-25 JDK28=/path/to/jdk-28 sh build.sh
-```
-
-`JDK25` and `JDK28` name the JDK directories (not their `bin`
-directories); `JDK28` is optional, and `JDK25` may also be a newer JDK.
-This builds the front end (`a68j.jar`) and then `backend/a68j-backend.jar`,
-which contains everything: front end, code generator, runtime, the
-standard prelude and the bundled modules. Next to the jar it writes
-`a68j-backend.aot`, an AOT cache that shortens the start of the compiler
-(JEP 483). The cache is optional. It also writes `a68j-runtime.jar`,
-which holds only the runtime, the standard prelude and the bundled
-modules: what a compiled program needs to run, without the compiler.
-The version of a68j is in the file `VERSION`; `sh build.sh release` also
-writes copies of the two jars with the version in their names to
-`backend/dist`.
-
 ## Usage
-
-Compile and run in one step:
-
-```sh
-java -jar a68j-backend.jar -run program.a68 [arguments]
-```
-
-Compile to class files, then run them:
-
-```sh
-java -jar a68j-backend.jar program.a68 -d out
-java -cp a68j-backend.jar:out Program     # class named after the file
-```
-
-To ship a compiled program, `a68j-runtime.jar` is enough in place of
-`a68j-backend.jar`. Library jars of modules (`-d libX.jar`) and the Java
-classes that `nest Java` code uses go on the class path as well, in the
-same way:
-
-```sh
-java -cp a68j-runtime.jar:lib/libmymod.jar:out Program
-```
-
-The runtime jar must come from the same version of a68j as the compiler
-that compiled the program; a program checks this when it starts.
-
-A program compiled into a jar (`-d prog.jar`) becomes an executable jar.
-Its manifest names `a68j-runtime.jar` (or its release copy) and the jars
-of the modules and of `-fjava-classpath` it uses, to be found next to it:
-
-```sh
-java -jar a68j-backend.jar -I lib program.a68 -d dist/program.jar
-java -jar dist/program.jar      # a68j-runtime.jar and libmymod.jar in dist
-```
 
 Common options (as in ga68 where ga68 has them):
 
