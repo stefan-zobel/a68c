@@ -157,6 +157,36 @@ final class GenCoercions {
                         a68j.front.MoidsMisc.SAFE_DEFLEXING);
     }
 
+    /**
+     * Add to OUT the UNITINGs that make the parts of a straightened item
+     * ({@link #isSpread}) and can yield the value of the item U: U itself, or
+     * units of the clause that it is, as in {@code print ((b | point | 0))}.
+     */
+    static void spreads(Gen g, Node u, java.util.List<Node> out) {
+        if (isSpread(g, u)) {
+            out.add(u);
+            return;
+        }
+        switch (u.attribute) {
+            case CALL, FORMULA, MONADIC_FORMULA, ASSIGNATION, GENERATOR, CAST, SLICE, SELECTION, ROUTINE_TEXT,
+                 FORMAT_TEXT, COLLATERAL_CLAUSE, VOIDING, ROWING, DEREFERENCING, IDENTITY_DECLARATION,
+                 VARIABLE_DECLARATION, PROCEDURE_DECLARATION, PROCEDURE_VARIABLE_DECLARATION, OPERATOR_DECLARATION,
+                 BRIEF_OPERATOR_DECLARATION, MODE_DECLARATION, UNITING -> { }
+            default -> {
+                for (Node p = u.sub; p != null; p = p.next) {
+                    spreads(g, p, out);
+                }
+            }
+        }
+    }
+
+    /** Whether the item U can be a straightened one, see {@link #spreads}. */
+    static boolean canSpread(Gen g, Node u) {
+        java.util.List<Node> found = new java.util.ArrayList<>();
+        spreads(g, u, found);
+        return !found.isEmpty();
+    }
+
     /** The descriptor of Rt#straighten for a value of mode M straightened into members of the union U. */
     static String descriptor(Gen g, Moid m, Moid u) {
         Moid b = JType.base(m);
@@ -238,6 +268,9 @@ final class GenCoercions {
         }
         g.box(s.type);
         g.cb.invokestatic(Gen.CD_RT, "rowOf1", MethodTypeDesc.of(Gen.CD_ROW, CD_Object));
+        if (canSpread(g, s)) {
+            g.cb.invokestatic(Gen.CD_RT, "flattenItems", MethodTypeDesc.of(Gen.CD_ROW, Gen.CD_ROW));
+        }
     }
 
     /** WIDENING: INT -> REAL, REAL -> COMPL, BITS -> [] BOOL etc. (a68_lower_widening). */
