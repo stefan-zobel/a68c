@@ -1,0 +1,162 @@
+{ Variables whose names are only passed to procedures that do not keep them,
+  and others whose names are kept, with much garbage in between.  A location
+  on the stack must never be stored in the heap. }
+
+begin mode Node = struct (int key, ref Node left, right);
+      mode Holder = struct (ref int number, ref ref Node node);
+      ref Node none = nil;
+
+      proc put_int = (int n) void:
+         if n < 0 then puts ("-"); put_int (-n)
+         else if n >= 10 then put_int (n % 10) fi;
+              putchar (REPR (n %* 10 + ABS "0"))
+         fi;
+      proc show = (string s, int n) void:
+         begin puts (s); puts (" "); put_int (n); puts ("'n") end;
+
+      { Garbage, so that the collector runs and memory is used again. }
+      int dropped := 0;
+      proc waste = (int n) void:
+         to n do ref Node x = heap Node := (n, none, none); dropped +:= key of x od;
+
+      proc cons = (int key, ref Node next) ref Node:
+         heap Node := (key, none, next);
+      proc total = (ref Node list) int:
+         begin int sum := 0; ref Node p := list;
+               while p :/=: none do sum +:= key of p; p := right of p od;
+               sum
+         end;
+
+      { Names as results of a recursive procedure. }
+      proc insert = (ref Node t, int key) ref Node:
+         if t :=: none then heap Node := (key, none, none)
+         elif key < key of t then left of t := insert (left of t, key); t
+         else right of t := insert (right of t, key); t
+         fi;
+      proc split = (ref Node t, int key, ref ref Node low, high) void:
+         if t :=: none
+         then low := none; high := none
+         elif key of t < key
+         then ref Node l := none, h := none;
+              split (right of t, key, l, h);
+              waste (3);
+              right of t := l; low := t; high := h
+         else ref Node l := none, h := none;
+              split (left of t, key, l, h);
+              waste (3);
+              left of t := h; low := l; high := t
+         fi;
+      proc sum_of = (ref Node t) int:
+         if t :=: none then 0 else key of t + sum_of (left of t) + sum_of (right of t) fi;
+      begin ref Node tree := none;
+            int k := 7;
+            to 400 do k := (k * 211 + 13) %* 1009; tree := insert (tree, k) od;
+            ref Node a, b;
+            split (tree, 500, a, b);
+            show ("low", sum_of (a)); show ("high", sum_of (b));
+            { The names of fields and of elements for the same parameters. }
+            ref Node pair = heap Node := (0, none, none);
+            split (a, 200, left of pair, right of pair);
+            show ("fields", sum_of (left of pair) * 10 + sum_of (right of pair));
+            [1:2]ref Node row;
+            split (b, 700, row[1], row[2]);
+            waste (20000);
+            show ("elements", sum_of (row[1]) - sum_of (row[2]))
+      end;
+
+      { Two procedures that call each other. }
+      proc even = (int n, ref int count, ref ref Node list) void:
+         if n > 0 then count +:= 1; list := cons (n, list); odd (n - 1, count, list) fi;
+      proc odd = (int n, ref int count, ref ref Node list) void:
+         if n > 0 then count +:= 2; waste (10); even (n - 1, count, list) fi;
+      begin int count := 0; ref Node list := none;
+            even (101, count, list);
+            show ("count", count); show ("list", total (list))
+      end;
+
+      { Other modes, and an operator. }
+      proc twice = (int n) int: 2 * n;
+      proc thrice = (int n) int: 3 * n;
+      proc choose = (bool b, ref proc (int) int f) void:
+         if b then f := twice else f := thrice fi;
+      proc halve = (ref real x) void: x := x / 2;
+      proc next = (ref char c) void: c := REPR (ABS c + 1);
+      proc long_add = (ref long int x, int n) void: x +:= LENG n;
+      prio PUSH = 1;
+      op PUSH = (ref ref Node list, int n) void: list := cons (n, list);
+      op DOUBLED = (ref int n) int: begin n *:= 2; n end;
+      begin proc (int) int f := twice;
+            choose (false, f); waste (1000); show ("thrice", f (14));
+            choose (true, f); waste (1000); show ("twice", f (14));
+            real x := 5; halve (x); show ("real", ENTIER (x * 100));
+            char c := "a"; next (c); putchar (c); puts ("'n");
+            long int l := LENG 1; long_add (l, 41); show ("long", SHORTEN l);
+            int n := 21; show ("doubled", DOUBLED n + n);
+            ref Node list := none;
+            for i to 10 do list PUSH i; waste (100) od;
+            show ("pushed", total (list))
+      end;
+
+      { A variable of a loop starts again in each round. }
+      begin proc set = (ref ref Node r, int i) void: if ODD i then r := cons (i, r) fi;
+            int sum := 0;
+            for i to 20 do ref Node r := none; set (r, i); waste (50); sum +:= total (r) od;
+            show ("rounds", sum)
+      end;
+
+      { Names that are kept: these locations have to stay in the heap. }
+      ref ref Node kept := heap ref Node := none;
+      proc keep = (ref ref Node r) void: kept := r;
+      proc hand_on = (ref ref Node r) void: begin r := cons (5, r); keep (r) end;
+      proc chosen = (bool b, ref int x, y) ref int: if b then x else y fi;
+      proc same = (ref int x, y) bool: x :=: y;
+      proc kept_later = (ref int x) proc int: int: x;
+      begin ref Node a := cons (1, none);
+            hand_on (a); waste (20000);
+            a := cons (100, a);
+            show ("kept", total (kept));
+
+            int x := 1, y := 2;
+            chosen (false, x, y) := 20; waste (1000);
+            show ("chosen", x * 100 + y);
+            show ("same", ABS same (x, x) * 10 + ABS same (x, y));
+
+            int z := 3;
+            proc int later = kept_later (z);
+            z := 33; waste (1000); show ("later", later);
+
+            int number := 4; ref Node node := cons (6, none);
+            ref Holder h = heap Holder := (number, node);
+            waste (20000);
+            number of h := heap int := 5; node := cons (7, node);
+            show ("holder", total (node of h) * 10 + number);
+
+            [1:2]ref int names; int p := 8, q := 9;
+            names[1] := p; names[2] := q; p +:= 1; waste (1000);
+            show ("names", names[1] * 10 + names[2]);
+
+            proc (ref int) void unknown := (ref int i) void: i +:= 1;
+            int u := 10; unknown (u); show ("unknown", u);
+
+            int used := 11;
+            proc add = void: used +:= 1;
+            proc incr = (ref int i) void: i +:= 1;
+            add; incr (used); show ("used", used)
+      end;
+
+      { A jump out of a procedure. }
+      proc jump = void:
+      begin int tries := 0; ref Node list := none;
+            proc grow = (ref int n, ref ref Node l) void:
+               begin n +:= 1; l := cons (n, l) end;
+            proc leave = void: again;
+            proc go_on = (int n) void: if n < 5 then leave fi;
+            grow (tries, list);
+      again:
+            grow (tries, list); waste (1000);
+            go_on (tries);
+            show ("tries", tries * 100 + total (list))
+      end;
+      jump;
+      show ("dropped", ABS (dropped > 0))
+end

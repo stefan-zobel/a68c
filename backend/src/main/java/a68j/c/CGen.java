@@ -50,6 +50,7 @@ public final class CGen {
     final Rows rows = new Rows(this);
     final StackRows stackRows = new StackRows(this);
     final OwnStructs ownStructs = new OwnStructs(this);
+    final StackCells stackCells = new StackCells(this);
     final Modules modules = new Modules(this);
     final NewValues newValues = new NewValues(this);
 
@@ -69,6 +70,8 @@ public final class CGen {
     private final Map<Tag, String> variables = new IdentityHashMap<>();
     /** The variables (of a mode REF M) whose name is their own location, never NIL. */
     final Set<Tag> ownLocations = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+    /** The variables whose location is on the stack, see {@link StackCells}. */
+    final Set<Tag> ownCells = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
     private final Map<Moid, String> descriptors = new IdentityHashMap<>();
     private final Map<Moid, String> elementDescriptors = new IdentityHashMap<>();
     private final Map<Integer, String> unitedDescriptors = new java.util.HashMap<>();
@@ -92,6 +95,7 @@ public final class CGen {
         clauses.findJumps(top, program);
         stackRows.analyse(top);
         ownStructs.analyse(top);
+        stackCells.analyse(top);
         cur = program;
         indent = 1;
         line("a68_obj *env = 0;");
@@ -680,6 +684,13 @@ public final class CGen {
             line(v + "->s[0].i = 32;");
         }
         return v;
+    }
+
+    /** The same as {@link #skipLocation}, on the stack; in the block of the variable. */
+    String stackLocation(Moid m) {
+        String cell = name();
+        line("a68_cell " + cell + " = A68_STACK_CELL(" + (JType.base(m) == a68.modes.CHAR ? "32" : "0") + ");");
+        return "(a68_obj *)&" + cell;
     }
 
     /** The name of a variable of mode M without rows that holds SKIP. */

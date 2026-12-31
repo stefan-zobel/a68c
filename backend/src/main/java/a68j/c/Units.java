@@ -147,6 +147,10 @@ final class Units {
         NAME,
         /** The location of a variable, which needs no checks. */
         LOCATION,
+        /** The same on the stack, which needs no write barrier either. */
+        CELL,
+        /** A parameter, which must be checked and may be the name of a location on the stack. */
+        PLACE,
         /** The row itself, in the C variable of a row variable without a location; 0 before its declaration. */
         ROW
     }
@@ -158,6 +162,8 @@ final class Units {
 
     Holder holder(Tag t) {
         return g.ownLocations.contains(t) ? Holder.LOCATION
+                : g.ownCells.contains(t) ? Holder.CELL
+                : g.stackCells.isPlace(t) ? Holder.PLACE
                 : g.facts.isDirectRow(t) ? Holder.ROW : Holder.NAME;
     }
 
@@ -168,8 +174,8 @@ final class Units {
     /** The place that NAME, of a mode REF M with values of the type T, refers to, as a C lvalue. */
     private String slot(String name, Holder holder, JType t, Node at) {
         return switch (holder) {
-            case LOCATION -> name + "->s[0]." + CGen.member(t);
-            case NAME -> CGen.place(t, "a68_at(" + name + ", " + g.where(at) + ")");
+            case LOCATION, CELL -> name + "->s[0]." + CGen.member(t);
+            case NAME, PLACE -> CGen.place(t, "a68_at(" + name + ", " + g.where(at) + ")");
             case ROW -> checked(name, at);
         };
     }
@@ -202,6 +208,10 @@ final class Units {
             g.line("a68_assign_struct(mut, " + (own ? name : checked(name, at)) + ", " + value + ");");
         } else if (t.isPrimitive()) {
             g.line(slot(name, holder, t, at) + " = " + value + ";");
+        } else if (holder == Holder.CELL) {
+            g.line(slot(name, holder, t, at) + " = " + value + ";");
+        } else if (holder == Holder.PLACE) {
+            g.line("a68_store_place(mut, " + name + ", " + value + ", " + g.where(at) + ");");
         } else {
             String base = own ? name : g.temp(JType.REF, "a68_base(" + name + ", " + g.where(at) + ")");
             g.line("a68_store(mut, " + base + ", " + (own ? "&" + name + "->s[0]"

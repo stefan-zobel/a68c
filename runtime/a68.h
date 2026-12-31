@@ -68,6 +68,7 @@ A68_NORETURN void a68_no_procedure(void);
 
 extern const a68_desc a68_plain_cell; /* a location without a pointer */
 extern const a68_desc a68_pointer_cell;
+extern const a68_desc a68_stack_cell; /* a location on the stack */
 extern const a68_desc a68_field_name;
 extern const a68_desc a68_elem_name;
 extern const a68_desc a68_proc_desc;
@@ -97,8 +98,26 @@ A68_INLINE const a68_desc *a68_desc_of(const a68_obj *obj) {
   return a68_header_desc(obj->header);
 }
 
+/* The location of a variable whose name is never stored; the names of other
+   locations and these can be arguments of the same routine. */
+typedef struct a68_cell {
+  uintptr_t header;
+  a68_slot s[1];
+} a68_cell;
+
+#define A68_STACK_CELL(value)                                                \
+  {(uintptr_t)&a68_stack_cell | A68_LIVE, {{.l = (value)}}}
+
+A68_INLINE int a68_is_stack_cell(const a68_obj *name) {
+  return name->header == ((uintptr_t)&a68_stack_cell | A68_LIVE);
+}
+
 A68_INLINE void a68_store(a68_mut *mut, a68_obj *obj, a68_slot *slot,
                           void *value) {
+#if GC_DEBUG
+  if (value && a68_is_stack_cell((a68_obj *)value))
+    __builtin_trap(); /* nothing in the heap may refer to the stack */
+#endif
   if (value)
     gc_write_barrier(mut, gc_ref_from_heap_object(obj),
                      a68_object_size(obj, obj->header),
@@ -171,6 +190,18 @@ A68_INLINE void *a68_at(a68_obj *name, const char *file, int line) {
     return a68_element(elements, name->s[1].l, a68_desc_of(elements)->elem);
   }
   return &name->s[0];
+}
+
+/* Store VALUE in the location that NAME refers to, which may be on the stack:
+   the collector must not see its address, so it gets no write barrier. */
+A68_INLINE void a68_store_place(a68_mut *mut, a68_obj *name, void *value,
+                                const char *file, int line) {
+  a68_check(name, file, line);
+  if (a68_is_stack_cell(name))
+    name->s[0].p = value;
+  else
+    a68_store(mut, a68_base(name, file, line),
+              (a68_slot *)a68_at(name, file, line), value);
 }
 
 A68_INLINE int32_t a68_is_same(const a68_obj *a, const a68_obj *b) {

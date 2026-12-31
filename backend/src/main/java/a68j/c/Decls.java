@@ -61,6 +61,9 @@ final class Decls {
                     Tag t = q.tag;
                     if (g.facts.isDirect(t)) {
                         g.declare(t, g.skip(JType.base(t.type).sub, q), q);
+                    } else if (g.stackCells.contains(t) && !g.clauses.catchesHere()) {
+                        g.ownCells.add(t);
+                        g.declare(t, g.stackLocation(JType.base(t.type).sub), q);
                     } else if (Facts.cellAtEntry(t)) {
                         g.ownLocations.add(t);
                         if (!labels && takesFirst(q)) {
@@ -170,7 +173,8 @@ final class Decls {
             g.store(t, g.unit(source), q);
         } else {
             String name = g.load(t, q);
-            g.units.assignUnit(name, g.facts.isDirectRow(t) ? Units.Holder.ROW : Units.Holder.LOCATION, source, JType.base(t.type).sub, q);
+            g.units.assignUnit(name, g.facts.isDirectRow(t) ? Units.Holder.ROW
+                    : g.ownCells.contains(t) ? Units.Holder.CELL : Units.Holder.LOCATION, source, JType.base(t.type).sub, q);
         }
     }
 
