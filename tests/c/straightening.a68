@@ -1,0 +1,78 @@
+{ dg-options "-fformats" }
+{ Structures and rows of rows as items of the transput: their parts are items
+  of their own.  The same for names of them in input. }
+access Genie_Transput
+begin
+   mode Point = struct (int x, y);
+   mode Shape = struct (string name, [2] Point corners, bool closed);
+   mode Wide = struct (long int l, real r, long real d, char c, bits b, compl z);
+   Shape box = ("box", ((0, 0), (4, 3)), true);
+
+   { Structures and rows, alone and among other items. }
+   print (box); print (newline);
+   print (("<", box, ">", newline));
+   print ((box, Point (7, 8), box, newline));
+   Wide wide := (long 5, 1.5, long 2.5, "c", 2r101, 1.0 I 2.0);
+   print ((wide, newline));
+   [] Shape shapes = (box, ("line", ((1, 1), (2, 2)), false));
+   print ((shapes, newline));
+   printf (($g, ":", 4(" ", g(0)), b(" closed", " open")l$, box));
+   printf (($2(g, ":", 4(" ", g(0)), b(" closed", " open")l)$, shapes));
+
+   { Rows of several dimensions, with other bounds, slices, columns, empty rows. }
+   [-1:1, 0:1] int m; m[@ 1, @ 1] := ((1, 2), (3, 4), (5, 6));
+   print ((m, newline));
+   print ((m[, 1], "|", m[0:1, ], "|", m[@ 5, @ 5], newline));
+   [,,] int cube = (((1, 2), (3, 4)), ((5, 6), (7, 8)));
+   print ((cube, newline));
+   [][] real rr = ((0.5), (1.5, 2.5), ());
+   printf (($3(g(-4, 1))l$, rr));
+   [1:0] Point none;
+   [2, 1:0] int flat;
+   print (("(", none, flat, ")", newline));
+   printf (($"("g")"l$, none, 1));
+   [3] Point ps := ((1, 2), (3, 4), (5, 6));
+   print ((x of ps, y of ps, ps[2:3], newline));
+   [][] char words = ("ab", "", "cde");
+   print ((words, newline));
+
+   { The parts are taken when the item is evaluated. }
+   Point p := (1, 2), q0 := (0, -1);
+   print ((p, (x of p := 9; p), p, newline));
+   { Items that are clauses. }
+   for i to 3 do
+      print ((p, (i = 1 | p |: i = 2 | "none" | 7), (i | ps, 3.5 | q0), newline));
+      print ((i = 2 | box | i)); print (newline)
+   od;
+   Shape s := box;
+   print ((s, (name of s := "cat"; corners of s := ((9, 9), (8, 8)); " then "), s, newline));
+
+   { Many items, while the collector runs. }
+   [100] Shape many;
+   for i to UPB many do many[i] := (i * "x", ((i, i), (i + 1, i + 1)), ODD i) od;
+   int count := 0;
+   for i to 300 do
+      string t;
+      File f;
+      associate (f, t);
+      put (f, many);
+      count +:= UPB t
+   od;
+   print ((count, newline));
+
+   { Input. }
+   Point q; [2, 2] int n; [2] Point qs; Shape sh;
+   read ((q, n, qs, newline));
+   print ((q, n, qs, newline));
+   struct (real r, ref int target) mixed := (0, x of q);
+   read ((r of mixed, target of mixed, newline));
+   print ((r of mixed, q, newline));
+   read ((x of qs, n[, 2], newline));
+   print ((qs, n, newline));
+   readf (($2(g, x), l$, q));
+   print ((q, newline));
+   readf (($4(2d, x), l$, n));
+   print ((n, newline));
+   read (sh);
+   print ((sh, newline))
+end

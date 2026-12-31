@@ -5,7 +5,8 @@ Algol 68 Genie.
 
 Usage: formats_tests.py [--java JAVA] [--jar JAR] [--no-java]
                         [--a68g A68G] [--ga68 XGCC --libdir LIBGA68]
-                        [--record] [NAME ...]
+                        [--c-build BUILD [--classpath CLASSPATH]]
+                        [-j JOBS] [--record] [NAME ...]
 
 Three kinds of tests.  The systems are:
 
@@ -21,7 +22,11 @@ Three kinds of tests.  The systems are:
                 turns the format texts into such calls instead;
   a68g          --a68g A68G: Algol 68 Genie;
   ga68          --ga68 XGCC --libdir LIBGA68: ga68, with the modules
-                Genie_Transput and Genie_Formats compiled from backend/lib.
+                Genie_Transput and Genie_Formats compiled from backend/lib;
+  a68c          --c-build BUILD, the build directory of its runtime: the C
+                back end, for the program tests.  The tool prepares the
+                program with --ga68 --keep-formats, and the compiler parses
+                the format texts (-fformats).
 
 Rewrite tests, tests/formats/rewrite/NAME.in: the program is given to the
 tool on standard input, NAME.args (optional) holds the options of the tool
@@ -54,8 +59,8 @@ runs it:
   a68j -fgenie  the original program, compiled with -fgenie; the output
               is compared as on a68j, but if NAME.lowered.err exists, its
               text is the error expected there (an error that the
-              compiler finds in a format text); the same for a68j -fgenie
-              rewrite, which expects NAME.err;
+              compiler finds in a format text), as on a68c; the same for
+              a68j -fgenie rewrite, which expects NAME.err;
   a68g        the rewritten program together with an Algol 68 Genie
               version of Genie_Formats, made from its source (UPPER
               stropping, without the module frame) put in front of it;
@@ -86,6 +91,7 @@ Without NAME, all tests are run; NAME is the name of a rewrite test, a
 program test or a Genie test.  The exit status is 1 if a test fails.
 """
 import argparse, glob, os, re, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -234,6 +240,35 @@ class A68jRewrite(A68jGenie):
         self.env = dict(os.environ, A68J_FORMATS="rewrite")
 
 
+class A68c:
+    """The C back end."""
+    name = "a68c"
+
+    def __init__(self, java, jar, classpath, build, work):
+        import run_c
+        self.failure = run_c.Failure
+        self.compiler = run_c.Compiler(argparse.Namespace(java=java, classpath=classpath, build=build))
+        self.compiler.work = self.work = os.path.join(work, "a68c")
+        os.makedirs(self.work, exist_ok=True)
+        self.tool = A68j(java, jar, work)
+
+    def run_program(self, name, path, data, stdin):
+        r = self.tool.rewrite(["--ga68", "--keep-formats"], data)
+        if r.status != 0:
+            return r
+        base = os.path.join(self.work, name)
+        open(base + ".a68", "wb").write(r.out)
+        p = self.compiler.to_c(base + ".a68", base + ".c", ["-fstropping=upper", "-fformats"])
+        if p.returncode == 0:
+            try:
+                p = self.compiler.to_exe(base + ".c", base + ".exe", "-O2", {})
+            except self.failure as e:
+                return Result(1, b"", " ".join(e.args).encode("utf-8"))
+        if p.returncode != 0:
+            return Result(p.returncode, b"", p.stderr)
+        return run([base + ".exe"], stdin, cwd=fresh_dir(self.work))
+
+
 class A68g:
     name = "a68g"
 
@@ -372,7 +407,7 @@ def program_test(name, systems, record, tests=TESTS):
         lowered_file = os.path.join(tests, name + ".lowered.err")
         for s in runs:
             want = want_all
-            if s.name == "a68j -fgenie" and os.path.exists(lowered_file):
+            if s.name in ("a68j -fgenie", "a68c") and os.path.exists(lowered_file):
                 want = open(lowered_file, encoding="utf-8").read().strip()
             r = s.run_program(name, path, data, stdin)
             text = r.err.decode("utf-8", "replace") + r.text()
@@ -439,6 +474,9 @@ def main():
     ap.add_argument("--a68g")
     ap.add_argument("--ga68")
     ap.add_argument("--libdir")
+    ap.add_argument("--c-build", help="the build directory of the runtime of the C back end")
+    ap.add_argument("--classpath", help="the classes of the C back end (default: the jar)")
+    ap.add_argument("-j", type=int, default=os.cpu_count(), help="the number of tests at the same time")
     ap.add_argument("--record", action="store_true")
     ap.add_argument("names", nargs="*")
     a = ap.parse_args()
@@ -455,6 +493,9 @@ def main():
         systems.append(A68g(a.a68g, work))
     if a.ga68:
         systems.append(Ga68(a.ga68, os.path.abspath(a.libdir), work))
+    if a.c_build:
+        jar = os.path.abspath(a.jar)
+        systems.append(A68c(a.java, jar, a.classpath or jar, a.c_build, work))
     if not systems:
         ap.error("no system to run the tests on")
 
@@ -472,11 +513,17 @@ def main():
     failed = 0
     # The rewrite tests need the tool, which a68j -fgenie does not run alone.
     rewriters = [s for s in systems if hasattr(s, "rewrite")]
-    for kind, names, test, on in (("rewrite", rewrites, rewrite_test, rewriters),
-                                  ("program", programs, program_test, systems),
-                                  ("genie", genies, genie_test, systems)):
-        for name in names:
-            msgs = test(name, on, a.record)
+    if not rewriters:
+        rewrites = []
+    if not [s for s in systems if s.name != "a68c"]:
+        genies = []  # they need -fgenie
+    tests = [(kind, name, test, on)
+             for kind, names, test, on in (("rewrite", rewrites, rewrite_test, rewriters),
+                                           ("program", programs, program_test, systems),
+                                           ("genie", genies, genie_test, systems)) for name in names]
+    with ThreadPoolExecutor(a.j) as ex:
+        results = ex.map(lambda t: t[2](t[1], t[3], a.record), tests)
+        for (kind, name, _, _), msgs in zip(tests, results):
             print(("FAIL " if msgs else "pass ") + f"{kind} {name}")
             for m in msgs:
                 print("    " + "\n    ".join(m.splitlines()[:40]))

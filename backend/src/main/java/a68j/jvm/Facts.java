@@ -262,6 +262,53 @@ public final class Facts {
         GenClauses.specifiedUnits(p, out);
     }
 
+    /**
+     * The parts of a format text (see GenFormats): the text for the module
+     * Genie_Formats, and its dynamic parts, which yield INT and FORMAT.
+     */
+    public record FormatParts(String text, List<Node> ints, List<Node> formats) {
+        public boolean isDynamic() {
+            return !ints.isEmpty() || !formats.isEmpty();
+        }
+    }
+
+    public FormatParts formatParts(Node formatText) {
+        GenFormats.Parts p = GenFormats.parts(g, formatText);
+        return new FormatParts(p.text(), p.ints(), p.formats());
+    }
+
+    /** The procedure of Genie_Formats that makes a format of PARTS, or null without access to the module. */
+    public static Tag formatProcedure(Node formatText, FormatParts parts) {
+        return a68j.front.MoidsCheck.genieFormatsTag(formatText.symbolTable, parts.isDynamic() ? "gfmtd" : "gfmt");
+    }
+
+    /** Whether R is the function of a dynamic part of a format text, whose value has the mode R.want. */
+    public static boolean isFormatPart(Gen.Routine r) {
+        return r.valueUnit;
+    }
+
+    /** Whether the parts of the value of the UNITING P are items of their own (see GenCoercions#isSpread). */
+    public boolean isSpread(Node p) {
+        return GenCoercions.isSpread(g, p);
+    }
+
+    /** The UNITINGs for which {@link #isSpread} holds and that can yield the value of the item U. */
+    public List<Node> spreads(Node u) {
+        List<Node> found = new java.util.ArrayList<>();
+        GenCoercions.spreads(g, u, found);
+        return found;
+    }
+
+    /** Whether a value of mode M can be united to the union U of the items of the transput. */
+    public boolean isMember(Moid m, Moid u) {
+        return a68j.front.MoidsMisc.isUnitable(g.a68, m, u, a68j.front.MoidsMisc.SAFE_DEFLEXING);
+    }
+
+    /** The member REF M of the union U, or null. */
+    public Moid nameMember(Moid m, Moid u) {
+        return a68j.front.MoidsMisc.nameMember(g.a68, m, u);
+    }
+
     /** The index of the field that the SELECTION P selects from a structure or its name, or -1. */
     public static int fieldIndex(Node p) {
         Moid m = JType.base(Gen.mode(p.sub.next));

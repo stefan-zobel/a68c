@@ -65,6 +65,9 @@ jobs:
       - name: Test the programs of a68j
         if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
         run: python tools/run_c.py --build build/release --native tests/extra/expected tests/extra/*.a68 tests/partial/*.a68
+      - name: Test format texts
+        if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
+        run: python tools/formats_tests.py --no-java --c-build build/release
       - name: Check that the C code is always the same
         if: ${{ !cancelled() }}
         # The digest that it prints must be the same on all systems.

@@ -1,0 +1,102 @@
+{ dg-options "-fformats" }
+{ Format texts.  Their dynamic parts are functions of their own, which use the
+  variables of the routine that the format text is in, also after it has
+  returned and while the collector runs. }
+access Genie_Transput
+begin
+   { Allocate, so that the collector runs while formats are alive. }
+   mode Cell = struct (int value, ref Cell next);
+   proc work = int:
+      begin ref Cell list := nil;
+            for i to 2000 do list := heap Cell := (i, list) od;
+            int sum := 0;
+            ref Cell c := list;
+            while ref Cell (c) isnt nil do sum +:= value of c; c := next of c od;
+            sum
+      end;
+
+   { Without dynamic parts. }
+   printf (($"x = "g(8, 2)l$, 3.25));
+   printf (($-zzd.dd, " | " 3(b("yes", "no")" ") l$, -5.0, true, false, true));
+   printf (($"a ""quoted"" text"l$));
+   printf (($c("one", "two", "three")l$, 2));
+   printf (($5d.d, x, 3a, 2(l)$, 12.5, "abc"));
+
+   { The parts are elaborated each time the format uses them. }
+   int w := 2;
+   format fw = $n(w)d l$;
+   printf ((fw, 1));
+   w := 4;
+   printf ((fw, 1));
+   int calls := 0;
+   printf (($2(n((calls +:= 1; calls + 1))d x)l$, 1, 2));
+   print ((whole (calls, 0), newline));
+
+   { A format that is used after its procedure has returned. }
+   proc digits = (int k) format: $n(k)d l$;
+   [20] format fs;
+   for i to UPB fs do fs[i] := digits (i MOD 7 + 1) od;
+   if work /= 2001000 then print (("wrong sum", newline)) fi;
+   for i by 5 to UPB fs do printf ((fs[i], i MOD 7)); if work < 0 then print ("?") fi od;
+
+   { Formats in formats, and recursion. }
+   proc nested = (bool b) format: $"<" f(b | $f($"[" 2d "]"$)$ | $"-"$) ">" l$;
+   printf ((nested (true), 5, nested (false)));
+   proc stars = (int n) format: (n = 0 | $l$ | $"*" f((int s = work; stars (n - 1)))$);
+   printf (stars (5));
+
+   { Parts of several kinds in one format text, in a loop and in routines. }
+   [] int ws = (2, 4, 6);
+   for i to 3 do printf (($n(ws[i])d, g(i + 1)l$, i, i)) od;
+   proc table = (int columns, width, format separator) format:
+      $n(columns)(g(- width) f(separator)) l$;
+   printf ((table (3, 4, $"|"$), 1, 2, 3));
+   printf ((table (2, 6, $" "x$), 1, 2));
+
+   { A clause as a parameter: its row has one element. }
+   for i to 2 do printf (($g(i = 1 | 6 | 8), "|"l$, 42)) od;
+
+   { Clauses with declarations and labels as dynamic parts. }
+   proc search = ([] int a, int wanted) format:
+      $"at "g(0)", "n((int i := 0;
+                       next: i +:= 1;
+                       if i <= UPB a then if a[i] /= wanted then goto next fi fi;
+                       i))"*"l$;
+   printf ((search ((5, 7, 9), 9), 1));
+   printf ((search ((5, 7, 9), 5), 2));
+
+   { Local variables that could be on the stack if no format used them. }
+   proc locals = (int n) format:
+      begin ref Cell p := heap Cell := (n, nil);
+            [1:3] int small := (n, n + 1, n + 2);
+            Cell own := (n + 3, p);
+            string s := "ab";
+            int s1 = work;
+            p := heap Cell := (value of p + 1, p);
+            small[2] +:= 1;
+            value of own +:= 1;
+            s +:= "c";
+            $n(value of p)"p", n(small[2])"s", n(value of next of own)"o", n(UPB s)"u" l$
+      end;
+   [4] format ls;
+   for i to 4 do ls[i] := locals (i) od;
+   if work /= 2001000 then print (("wrong sum", newline)) fi;
+   for i to 4 do printf (ls[i]) od;
+   printf (ls[1]);
+
+   { A jump out of a dynamic part. }
+   for i to 3 do
+      begin printf (($"[" n((i = 2 | goto leave | i))"+" "]"l$)) exit
+      leave: print (("left", newline))
+      end
+   od;
+
+   { Formats in structures, unions and procedures. }
+   mode Column = struct (string title, format layout);
+   [] Column columns = (("a", $g(-6)$), ("b", $g(-8, 2)$), ("c", $5a$));
+   for i to UPB columns do printf (($g": "$, title of columns[i], layout of columns[i], (i | 1.5, 2.5 | "uvxyz"), $l$)) od;
+   union (int, format) u := $"united"l$;
+   case u in (format f): printf (f), (int i): print (i) esac;
+   proc chosen = format: (work > 0 | $"yes"l$ | $"no"l$);
+   printf (chosen)
+end

@@ -425,6 +425,9 @@ final class Units {
     }
 
     String uniting(Node p) {
+        if (g.facts.isSpread(p)) {
+            return g.straightening.item(p);
+        }
         Moid m = p.sub.type;
         String v = g.unit(p.sub);
         JType t = g.type(m, p);

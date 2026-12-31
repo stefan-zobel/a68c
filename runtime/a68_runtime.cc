@@ -198,6 +198,8 @@ const a68_desc a68_plain_cell = {A68_SIZE(1), 1, 0, 0, 0,
                                  nullptr, nullptr, nullptr, 0};
 const a68_desc a68_pointer_cell = {A68_SIZE(1), 1, 1, 0, 0,
                                    kFirstSlot, nullptr, nullptr};
+const a68_desc a68_parts = {A68_SIZE(1), 1, 1, 0, 0,
+                            kFirstSlot, nullptr, nullptr};
 const a68_desc a68_stack_cell = {A68_SIZE(1), 1, 0, 0, 0,
                                  nullptr, nullptr, nullptr};
 const a68_desc a68_field_name = {A68_SIZE(2), 2, 1, 0, 0,

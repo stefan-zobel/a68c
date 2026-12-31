@@ -511,6 +511,52 @@ int32_t a68_elems(const a68_obj *row) {
   return static_cast<int32_t>(count(as_row(row)));
 }
 
+int64_t a68_nth_index(const a68_obj *obj, int64_t n) {
+  const a68_row *row = as_row(obj);
+  int64_t index = 0;
+  for (int k = dims_of(row) - 1; k >= 0; k--) {
+    int64_t length = a68_length(&row->dim[k]);
+    index += n % length * row->dim[k].stride;
+    n /= length;
+  }
+  return index;
+}
+
+a68_obj *a68_own_item(a68_mut *mut, a68_obj *item) {
+  return a68_desc_of(item) == &a68_parts ? item : a68_copy_union(mut, item);
+}
+
+a68_obj *a68_join_items(a68_mut *mut, const a68_desc *elem, int n,
+                        a68_obj **items) {
+  auto parts = [](a68_obj *item) {
+    return a68_desc_of(item) == &a68_parts ? static_cast<a68_obj *>(item->s[0].p)
+                                           : nullptr;
+  };
+  int64_t bounds[] = {1, 0};
+  for (int i = 0; i < n; i++)
+    bounds[1] += parts(items[i]) ? a68_elems(parts(items[i])) : 1;
+  a68_obj *row = a68_make_row(mut, elem, 1, bounds);
+  int64_t to = 0;
+  for (int i = 0; i < n; i++) {
+    a68_obj *from = parts(items[i]);
+    if (!from) {
+      a68_elem_store(mut, row, to++, items[i]);
+      continue;
+    }
+    for (int64_t k = 0; k < a68_elems(from); k++)
+      a68_elem_store(mut, row, to++,
+                     *static_cast<void **>(a68_elem_at(from, k, 8)));
+  }
+  return row;
+}
+
+int32_t a68_single_int(a68_obj *row, const char *file, int line) {
+  if (dims_of(as_row(row)) != 1 || a68_elems(row) != 1)
+    a68_error(file, line, "a row of parameters of g must have one element; "
+                          "give them one by one");
+  return *static_cast<int32_t *>(a68_elem_at(row, 0, 4));
+}
+
 const a68_dim *a68_dimension(const a68_obj *obj, int32_t k, const char *file,
                              int line) {
   const a68_row *row = as_row(obj);

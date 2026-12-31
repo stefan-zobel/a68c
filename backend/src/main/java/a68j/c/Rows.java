@@ -231,10 +231,16 @@ final class Rows {
         }
         Moid e = elementMode(m);
         List<String> values = new ArrayList<>();
+        boolean straightened = false;
         for (Node u : units) {
-            values.add(g.own(g.adjust(g.unit(u), Gen.mode(u), e, u), u, e));
+            if (g.straightening.expect(u)) {
+                straightened = true;
+                values.add(g.straightening.own(g.unit(u)));
+            } else {
+                values.add(g.own(g.adjust(g.unit(u), Gen.mode(u), e, u), u, e));
+            }
         }
-        return vector(m, values, p);
+        return straightened ? g.straightening.join(values, m, p) : vector(m, values, p);
     }
 
     /** A new row [1 : n] of mode M with the n VALUES, which nothing else holds. */
@@ -331,7 +337,7 @@ final class Rows {
         return "*" + place;
     }
 
-    private static String elementPlace(String row, String index, JType t) {
+    static String elementPlace(String row, String index, JType t) {
         int size = t == JType.LONG || t == JType.DOUBLE || !t.isPrimitive() ? 8 : 4;
         return CGen.place(t, "a68_elem_at(" + row + ", " + index + ", " + size + ")");
     }
@@ -549,6 +555,9 @@ final class Rows {
         boolean name = JType.of(g.a68, p.type) == JType.REF;
         Moid target = name ? JType.base(p.type).sub : p.type;
         g.type(target, p);
+        if (!name && g.straightening.expect(s)) {
+            return g.straightening.join(List.of(g.straightening.own(g.unit(s))), target, p);
+        }
         String v = g.unit(s);
         if (dims(target) > 1) {
             return g.temp(name ? JType.REF : JType.ROW, "a68_add_dim" + (name ? "_name" : "") + "(mut, " + v + ")");

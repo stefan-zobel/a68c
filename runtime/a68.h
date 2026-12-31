@@ -77,6 +77,7 @@ extern const a68_desc a68_ints; /* elements of 4 bytes: INT, CHAR, REAL ... */
 extern const a68_desc a68_longs; /* elements of 8 bytes */
 extern const a68_desc a68_row_1; /* a row of one dimension */
 extern const a68_desc a68_pointers; /* names and procedures */
+extern const a68_desc a68_parts; /* the row of the parts of an item */
 
 /* --- Objects -------------------------------------------------------------
 
@@ -286,6 +287,16 @@ a68_obj *a68_row_name(a68_mut *mut, a68_obj *name, int is_struct);
 a68_obj *a68_add_dim_name(a68_mut *mut, a68_obj *name);
 a68_obj *a68_bits_row(a68_mut *mut, uint64_t bits, int width);
 int32_t a68_elems(const a68_obj *row);
+/* The index of element N, counted from 0, in the order of the subscripts. */
+int64_t a68_nth_index(const a68_obj *row, int64_t n);
+/* The row of the N items ITEMS.  The parts of an item that is straightened, an
+   object with the descriptor a68_parts, take its place. */
+a68_obj *a68_join_items(a68_mut *mut, const a68_desc *elem, int n,
+                        a68_obj **items);
+/* The item for a new row: a copy unless it is straightened. */
+a68_obj *a68_own_item(a68_mut *mut, a68_obj *item);
+/* The only element of ROW, a parameter of the frame g of a format text. */
+int32_t a68_single_int(a68_obj *row, const char *file, int line);
 /* An error unless a row with the bounds LWB and UPB can take a display of N
    elements. */
 void a68_bad_count(int64_t lwb, int64_t upb, int64_t n, const char *file,

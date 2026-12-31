@@ -49,6 +49,7 @@ public final class Compile {
                 case "-std=algol68" -> a68.options().strict = true;
                 case "-std=gnu68" -> a68.options().strict = false;
                 case "-fbrackets" -> a68.options().brackets = true;
+                case "-fformats" -> a68.options().formats = true;
                 case "-fassert" -> a68.options().assertions = true;
                 case "-fbuilding-libga68" -> a68.options().buildingLibga68 = true;
                 case "-fno-assert" -> a68.options().assertions = false;

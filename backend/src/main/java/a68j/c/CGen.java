@@ -54,6 +54,8 @@ public final class CGen {
     final Modules modules = new Modules(this);
     final NewValues newValues = new NewValues(this);
     final PartialCalls partialCalls = new PartialCalls(this);
+    final FormatTexts formatTexts = new FormatTexts(this);
+    final Straightening straightening = new Straightening(this);
 
     /** The routine that is being generated. */
     Routine cur;
@@ -457,7 +459,8 @@ public final class CGen {
 
     /** The mode of the value that R yields. */
     private Moid valueMode(Routine r) {
-        return r.node.attribute == Attribute.ROUTINE_TEXT ? r.node.type.sub : clauses.yields.get(r.node);
+        return Facts.isFormatPart(r) ? r.want
+                : r.node.attribute == Attribute.ROUTINE_TEXT ? r.node.type.sub : clauses.yields.get(r.node);
     }
 
     /** Declare the external function with the signature TEXT, if it is not yet declared. */
@@ -493,7 +496,9 @@ public final class CGen {
             }
         }
         String v;
-        if (r.node.attribute == Attribute.ROUTINE_TEXT) {
+        if (Facts.isFormatPart(r)) {
+            v = formatTexts.part(r);
+        } else if (r.node.attribute == Attribute.ROUTINE_TEXT) {
             Node unit = r.node.sub;
             while (unit.next != null) {
                 unit = unit.next;
@@ -770,6 +775,7 @@ public final class CGen {
                 Routine r = routineFor(p);
                 yield temp(JType.PROC, "a68_proc(mut, (void *)" + function(r) + ", fr)");
             }
+            case FORMAT_TEXT -> formatTexts.formatText(p);
             case DEREFERENCING -> units.dereferencing(p);
             case PROCEDURING -> clauses.proceduring(p);
             case DEPROCEDURING -> units.deproceduring(p);
