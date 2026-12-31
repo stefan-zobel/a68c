@@ -1,0 +1,73 @@
+{ dg-options "-fpar-threads" }
+{ Units of parallel clauses that allocate at the same time, while others wait
+  for a semaphore, compute without allocating, or recurse deeply. }
+begin
+   mode Tree = struct (int key, ref Tree left, right);
+   ref Tree none = nil;
+
+   proc build = (int lo, hi) ref Tree:
+      if lo > hi
+      then none
+      else int mid = (lo + hi) % 2;
+           heap Tree := (mid, build (lo, mid - 1), build (mid + 1, hi))
+      fi;
+   proc sum = (ref Tree t) int:
+      if t is none then 0 else key of t + sum (left of t) + sum (right of t) fi;
+   proc fib = (int n) int: if n < 2 then n else fib (n - 1) + fib (n - 2) fi;
+   proc depth = (int n) int: if n = 0 then 0 else 1 + depth (n - 1) fi;
+
+   { Every unit makes garbage and keeps one tree. }
+   [1 : 4] ref Tree kept;
+   [1 : 4] int sums;
+   proc work = (int k) void:
+      begin int total := 0;
+            for i to 60
+            do ref Tree t = build (1, 400 + k);
+               total := (total + sum (t)) MOD 1000003;
+               kept[k] := t
+            od;
+            sums[k] := total
+      end;
+   par (work (1), work (2), work (3), work (4));
+   for k to 4
+   do puts (whole (sums[k], 0) + " " + whole (sum (kept[k]), 0) + "'n") od;
+
+   { The first unit waits while the others collect garbage; what only it knows
+     must stay alive. }
+   sema ready = LEVEL 0;
+   int seen := 0, numbers := 0, deep := 0;
+   string text := "";
+   par (
+      begin ref Tree mine = build (1, 1000);
+            string s = "kept " + whole (sum (mine), 0);
+            [1 : 50] int row;
+            for i to 50 do row[i] := i * i od;
+            DOWN ready; DOWN ready; DOWN ready;
+            seen := sum (mine) + row[50];
+            text := s
+      end,
+      begin to 100 do sum (build (1, 500)) od; UP ready end,
+      begin numbers := fib (30); UP ready end,
+      begin deep := depth (100000); UP ready end
+   );
+   puts (whole (seen, 0) + " " + text + "'n");
+   puts (whole (numbers, 0) + " " + whole (deep, 0) + "'n");
+
+   { A loop without allocations until another unit has finished. }
+   sema start = LEVEL 0;
+   int rounds := 0;
+   par (
+      while LEVEL start = 0 do skip od,
+      begin to 100 do rounds +:= sum (build (1, 100)) % 5050 od; UP start end
+   );
+   puts (whole (rounds, 0) + "'n");
+
+   { Strings and rows that grow in several units. }
+   [1 : 3] string line;
+   for i to 3 do line[i] := "" od;
+   proc grow = (int k) void:
+      to 300 do line[k] +:= REPR (ABS "a" + k) od;
+   par (grow (1), grow (2), grow (3));
+   for i to 3
+   do puts (whole (UPB line[i], 0) + " " + line[i][298 :] + "'n") od
+end

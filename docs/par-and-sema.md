@@ -154,6 +154,27 @@ The Rosetta solutions with PAR/SEMA (`concurrent-computing`,
 things that ga68 cannot do (formats, `open`), so they are not in the
 tests.
 
+## The C back end
+
+The C back end of a68c has the same option (`a68j.c.Compile -fpar-threads`) and
+the same behavior; its tests are run by `tools/par_c_tests.py` and are in
+`tests/c/par-*.a68`. The implementation is in `runtime/a68_par.cc`:
+
+- Every unit is a C function that runs in a thread of the system with a stack
+  of 128 MB. The thread is a mutator of the garbage collector.
+- A thread that waits, in `DOWN`, at the end of a clause or for input, does not
+  hold up a collection. With the option every routine starts with a check
+  whether to stop for one, so that a deep recursion does not hold it up either.
+- `UP` hands over to the unit that has waited longest for the semaphore.
+- Modules are elaborated by one thread at a time.
+
+Differences:
+
+- A runtime error ends the program at once, without waiting for units that
+  compute, and only the first one is reported.
+- If units change the same united value or row at the same time without a
+  semaphore, the program can crash. On the JVM only the values are wrong.
+
 ## Open points
 
 - Cancelling units that compute (would need a check at the ends of loops,

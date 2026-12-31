@@ -459,7 +459,7 @@ public final class CGen {
 
     /** The mode of the value that R yields. */
     private Moid valueMode(Routine r) {
-        return Facts.isFormatPart(r) ? r.want
+        return Facts.isFormatPart(r) ? r.want : Facts.isParallelUnit(r) ? a68.modes.VOID
                 : r.node.attribute == Attribute.ROUTINE_TEXT ? r.node.type.sub : clauses.yields.get(r.node);
     }
 
@@ -495,8 +495,15 @@ public final class CGen {
                 line("fr->s[" + (slot + 1) + "]." + member(type(t.type, r.node)) + " = " + variable(t) + ";");
             }
         }
+        if (a68.options().parThreads && r.node.attribute == Attribute.ROUTINE_TEXT) {
+            // A deep recursion without loops must not hold up a collection.
+            line("a68_safepoint(mut);");
+        }
         String v;
-        if (Facts.isFormatPart(r)) {
+        if (Facts.isParallelUnit(r)) {
+            unit(r.node);
+            v = null;
+        } else if (Facts.isFormatPart(r)) {
             v = formatTexts.part(r);
         } else if (r.node.attribute == Attribute.ROUTINE_TEXT) {
             Node unit = r.node.sub;

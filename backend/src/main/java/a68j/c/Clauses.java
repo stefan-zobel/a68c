@@ -515,12 +515,27 @@ final class Clauses {
         return s;
     }
 
-    /** Without threads, the units are elaborated one after the other. */
+    /**
+     * A parallel clause. With -fpar-threads every unit is a function that the
+     * runtime calls in a thread of its own; otherwise the units are
+     * elaborated one after the other.
+     */
     String parallel(Node p) {
-        if (g.a68.options().parThreads) {
-            throw new Unsupported(p, "parallel clause with threads");
+        if (!g.a68.options().parThreads) {
+            g.unit(p.sub.next);
+            return null;
         }
-        g.unit(p.sub.next);
+        List<String> functions = new ArrayList<>();
+        Gen.Routine parent = g.cur;
+        for (Node u : Facts.parallelUnits(p)) {
+            Gen.Routine r = g.routineFor(u);
+            parent = r.parent;
+            functions.add(CGen.function(r));
+        }
+        g.open("{");
+        g.line("static a68_unit_code *const units[] = {" + String.join(", ", functions) + "};");
+        g.line("a68_parallel(mut, " + g.frame(parent) + ", units, " + functions.size() + ");");
+        g.close("}");
         return null;
     }
 

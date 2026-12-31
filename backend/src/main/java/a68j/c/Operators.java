@@ -214,6 +214,14 @@ final class Operators {
         }
         Moid proc = JType.base(op.tag.type);
         Moid m = proc.pack.type;
+        Moid sema = JType.base(g.a68.modes.SEMA);
+        if (JType.base(m) == sema) {
+            return semaphore(Facts.name(op.tag), g.unit(arg), p);
+        }
+        if (JType.base(proc.sub) == sema) {
+            return g.temp(g.type(proc.sub, p), "a68_new_sema(mut, &" + g.descriptor(proc.sub, p) + ", "
+                    + operand(arg, m) + ")");
+        }
         String method = g.facts.method("op", Facts.name(op.tag), proc);
         if (!C.containsKey(method)) {
             throw new Unsupported(p, "operator " + method);
@@ -223,6 +231,20 @@ final class Operators {
             return bound;
         }
         return standard(method, operand(arg, m), null, proc.sub, p);
+    }
+
+    /** LEVEL, UP or DOWN of the semaphore S. */
+    private String semaphore(String operator, String s, Node p) {
+        String arguments = s + ", " + g.where(p) + ")";
+        switch (operator) {
+            case "LEVEL" -> {
+                return g.temp(JType.INT, "a68_level(" + arguments);
+            }
+            case "UP" -> g.line("a68_up(" + arguments + ";");
+            case "DOWN" -> g.line("a68_down(mut, " + arguments + ";");
+            default -> throw new Unsupported(p, "operator " + operator + " on a semaphore");
+        }
+        return null;
     }
 
     /** The value of the operand ARG of mode M; for ROWS the row that is united. */

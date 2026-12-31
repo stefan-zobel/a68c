@@ -18,12 +18,12 @@ This is an experiment and not complete:
 
 - **Supported:** the primitive modes, structures, names, rows and strings,
   united modes, procedures, partial parametrization, loops, choices, labels
-  and jumps, format texts (with the option `-fformats`), modules, and the
+  and jumps, format texts (with the option `-fformats`), parallel clauses with
+  threads and semaphores (with the option `-fpar-threads`), modules, and the
   bundled modules that do not use Java: `Genie_Transput`, `Genie_Formats` and
   `Texts`.
-- **Missing:** parallel clauses with threads, the option `-fgenie`, and the
-  bundled modules that use Java, such as `Lists` and `Hashmaps`. The compiler
-  reports what it does not support.
+- **Missing:** the option `-fgenie` and the bundled modules that use Java, such
+  as `Lists` and `Hashmaps`. The compiler reports what it does not support.
 - **Tests:** all 450 programs of the ga68 test suite in `tests/ga68/execute`
   and the 25 with modules have the same result as with ga68. The programs in
   `tests/c`, which test the garbage collector among other things, and 647

@@ -26,8 +26,8 @@ whippet_add_library(a68gc COLLECTOR ${A68_COLLECTOR}
   EMBEDDER "${CMAKE_CURRENT_SOURCE_DIR}/a68_embedder.h")
 target_include_directories(a68gc PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 
-add_library(a68rt STATIC a68_runtime.cc a68_posix.cc a68_rows.cc
-  a68_stats.c)
+add_library(a68rt STATIC a68_runtime.cc a68_par.cc a68_posix.cc
+  a68_rows.cc a68_stats.c a68_threads.cc)
 set_target_properties(a68rt PROPERTIES C_STANDARD 17 C_EXTENSIONS ON)
 target_compile_features(a68rt PUBLIC cxx_std_20)
 target_include_directories(a68rt PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")

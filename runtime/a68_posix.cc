@@ -26,6 +26,7 @@
 
 #include "a68.h"
 #include "a68_io.h"
+#include "a68_threads.h"
 
 #include <cerrno>
 #include <cstdio>
@@ -249,6 +250,49 @@ struct File {
   int kept;    // a byte that was read but belongs to the next read, or -1
 };
 
+// Guards the files and the input.  The holder can wait for input, so that the
+// others must be inactive for the collector while they wait for the lock.
+Lock files_lock;
+
+class FilesGuard {
+ public:
+  explicit FilesGuard(a68_mut *mut) : held_(a68_threads_run) {
+    if (held_ && !files_lock.try_lock())
+      gc_deactivate_for_call(mut, wait, nullptr);
+  }
+  ~FilesGuard() {
+    if (held_)
+      files_lock.unlock();
+  }
+  FilesGuard(const FilesGuard &) = delete;
+  FilesGuard &operator=(const FilesGuard &) = delete;
+
+ private:
+  static void *wait(a68_mut *, void *) {
+    files_lock.lock();
+    return nullptr;
+  }
+  bool held_;
+};
+
+// Call F, which can wait for input and does not use the heap, with the files
+// locked.
+template <typename F>
+void with_input(a68_mut *mut, F f) {
+  if (!a68_threads_run) {
+    f();
+    return;
+  }
+  gc_deactivate_for_call(
+      mut,
+      [](a68_mut *, void *data) -> void * {
+        Guard guard(files_lock);
+        (*static_cast<F *>(data))();
+        return nullptr;
+      },
+      &f);
+}
+
 File standard[3] = {{0, -1}, {1, -1}, {2, -1}};
 File *files = nullptr;
 size_t file_count = 0;
@@ -466,6 +510,11 @@ int64_t seek(int fd, int64_t offset, int whence) {
   return result;
 }
 
+int32_t read_character(int fd) {
+  return decode([&] { return read_byte(fd); },
+                [&](int byte) { file_of(fd)->kept = byte; });
+}
+
 int argument_count = 0;
 char **arguments = nullptr;
 
@@ -519,22 +568,39 @@ void a68_posix_posixexit(a68_mut *, int32_t status) { a68_exit(status); }
 
 void a68_posix_puts(a68_mut *, a68_obj *string) { put_string(1, string); }
 
-int32_t a68_posix_fputs(a68_mut *, int32_t fd, a68_obj *string) {
+int32_t a68_posix_fputs(a68_mut *mut, int32_t fd, a68_obj *string) {
+  if (fd == 1)
+    return put_string(fd, string);
+  FilesGuard guard(mut);
   return put_string(fd, string);
 }
 
-int32_t a68_posix_fputc(a68_mut *, int32_t fd, int32_t c) {
+int32_t a68_posix_fputc(a68_mut *mut, int32_t fd, int32_t c) {
   char bytes[4];
-  return is_character(c) && write_file(fd, bytes, encode(c, bytes)) ? c : -1;
+  if (!is_character(c))
+    return -1;
+  size_t length = encode(c, bytes);
+  if (fd == 1) {
+    a68_write_output(bytes, length);
+    return c;
+  }
+  FilesGuard guard(mut);
+  return write_file(fd, bytes, length) ? c : -1;
 }
 
 int32_t a68_posix_putchar(a68_mut *mut, int32_t c) {
   return a68_posix_fputc(mut, 1, c);
 }
 
-int32_t a68_posix_fgetc(a68_mut *, int32_t fd) {
-  return decode([&] { return read_byte(fd); },
-                [&](int byte) { file_of(fd)->kept = byte; });
+int32_t a68_posix_fgetc(a68_mut *mut, int32_t fd) {
+  if (fd == 0) {
+    FilesGuard guard(mut);
+    if (input_size - input_used >= 4)
+      return read_character(fd);  // without waiting
+  }
+  int32_t c = -1;
+  with_input(mut, [&] { c = read_character(fd); });
+  return c;
 }
 
 int32_t a68_posix_getchar(a68_mut *mut) { return a68_posix_fgetc(mut, 0); }
@@ -543,16 +609,18 @@ int32_t a68_posix_getchar(a68_mut *mut) { return a68_posix_fgetc(mut, 0); }
 a68_obj *a68_posix_fgets(a68_mut *mut, int32_t fd, int32_t count) {
   int32_t *text = nullptr;
   size_t n = 0, room = 0;
-  while (count <= 0 || n < static_cast<size_t>(count)) {
-    int32_t c = a68_posix_fgetc(mut, fd);
-    if (c == -1)
-      break;
-    if (n == room)
-      text = grow(text, room = room ? 2 * room : 128);
-    text[n++] = c;
-    if (count <= 0 && c == '\n')
-      break;
-  }
+  with_input(mut, [&] {
+    while (count <= 0 || n < static_cast<size_t>(count)) {
+      int32_t c = read_character(fd);
+      if (c == -1)
+        break;
+      if (n == room)
+        text = grow(text, room = room ? 2 * room : 128);
+      text[n++] = c;
+      if (count <= 0 && c == '\n')
+        break;
+    }
+  });
   a68_obj *string = a68_string(mut, text, static_cast<int64_t>(n));
   std::free(text);
   return a68_location(mut, string);
@@ -562,7 +630,8 @@ a68_obj *a68_posix_gets(a68_mut *mut, int32_t count) {
   return a68_posix_fgets(mut, 0, count);
 }
 
-int32_t a68_posix_fopen(a68_mut *, a68_obj *path, int32_t flags) {
+int32_t a68_posix_fopen(a68_mut *mut, a68_obj *path, int32_t flags) {
+  FilesGuard guard(mut);
   Utf8 p(path);
   if (!p.text) {
     program_errno = last_error = kEFAULT;
@@ -594,7 +663,8 @@ int32_t a68_posix_fopen(a68_mut *, a68_obj *path, int32_t flags) {
   return open_file(p.text, (access == 1 ? WRITE : READ | WRITE) | truncate);
 }
 
-int32_t a68_posix_fcreate(a68_mut *, a68_obj *path, int32_t mode) {
+int32_t a68_posix_fcreate(a68_mut *mut, a68_obj *path, int32_t mode) {
+  FilesGuard guard(mut);
   Utf8 p(path);
   if (!p.text) {
     program_errno = last_error = kEFAULT;
@@ -608,7 +678,8 @@ int32_t a68_posix_fconnect(a68_mut *, a68_obj *, int32_t) {
   return -1;
 }
 
-int32_t a68_posix_fclose(a68_mut *, int32_t fd) {
+int32_t a68_posix_fclose(a68_mut *mut, int32_t fd) {
+  FilesGuard guard(mut);
   File *file = file_of(fd);
   int32_t result = 0;
   if (!file) {
@@ -625,7 +696,8 @@ int32_t a68_posix_fclose(a68_mut *, int32_t fd) {
   return result;
 }
 
-int64_t a68_posix_fsize(a68_mut *, int32_t fd) {
+int64_t a68_posix_fsize(a68_mut *mut, int32_t fd) {
+  FilesGuard guard(mut);
   int system = descriptor(fd);
   int64_t n = system < 0 ? -1 : system_size(system);
   if (n < 0)
@@ -633,8 +705,9 @@ int64_t a68_posix_fsize(a68_mut *, int32_t fd) {
   return n;
 }
 
-int64_t a68_posix_lseek(a68_mut *, int32_t fd, int64_t offset,
+int64_t a68_posix_lseek(a68_mut *mut, int32_t fd, int64_t offset,
                         int32_t whence) {
+  FilesGuard guard(mut);
   int64_t n = seek(fd, offset, whence);
   program_errno = last_error;
   return n;
@@ -652,7 +725,8 @@ a68_obj *a68_posix_strerror(a68_mut *mut, int32_t number) {
   return string_of(mut, text);
 }
 
-void a68_posix_perror(a68_mut *, a68_obj *prefix) {
+void a68_posix_perror(a68_mut *mut, a68_obj *prefix) {
+  FilesGuard guard(mut);
   Utf8 p(prefix);
   if (p.text)
     write_file(2, p.text, p.length);

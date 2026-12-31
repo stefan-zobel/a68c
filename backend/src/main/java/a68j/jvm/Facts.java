@@ -27,6 +27,7 @@ public final class Facts {
         Node top = a68.job.topNode;
         program = new Gen.Routine(0, top, null, "program");
         g.routines.add(program);
+        g.checkLowering(top);
         g.routineOf.put(top, program);
         g.moduleDef = Gen.findModuleDef(top);
         g.moduleText = Gen.findModuleText(top);
@@ -280,6 +281,18 @@ public final class Facts {
     /** The procedure of Genie_Formats that makes a format of PARTS, or null without access to the module. */
     public static Tag formatProcedure(Node formatText, FormatParts parts) {
         return a68j.front.MoidsCheck.genieFormatsTag(formatText.symbolTable, parts.isDynamic() ? "gfmtd" : "gfmt");
+    }
+
+    /** Whether R is the function of a unit of a parallel clause that runs in a thread. */
+    public static boolean isParallelUnit(Gen.Routine r) {
+        return r.parUnit;
+    }
+
+    /** The units of the parallel clause P. */
+    public static List<Node> parallelUnits(Node p) {
+        List<Node> units = new java.util.ArrayList<>();
+        GenUnits.collectArguments(p.sub.next.sub, units);
+        return units;
     }
 
     /** Whether R is the function of a dynamic part of a format text, whose value has the mode R.want. */

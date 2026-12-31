@@ -68,6 +68,13 @@ jobs:
       - name: Test format texts
         if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
         run: python tools/formats_tests.py --no-java --c-build build/release
+      - name: Test parallel clauses
+        if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
+        run: |
+          python tools/par_c_tests.py --build build/release
+          python tools/par_c_tests.py --build build/debug --repeat 5 \
+            --gc heap-size-policy=growable,heap-size=1000000 \
+            --gc heap-size-policy=adaptive,heap-size=4000000
       - name: Check that the C code is always the same
         if: ${{ !cancelled() }}
         # The digest that it prints must be the same on all systems.

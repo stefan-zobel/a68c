@@ -1,0 +1,61 @@
+{ dg-options "-fpar-threads" }
+{ Jumps out of the units of parallel clauses, also of nested ones, and units
+  that are cancelled. }
+begin
+   int count := 0;
+   sema never = LEVEL 0;
+
+   { Out of one unit; the others wait, for the clause or in one of their own. }
+   proc simple = (int n) int:
+      begin int r := 0;
+            par (DOWN never,
+                 (par (DOWN never, DOWN never); r := -1),
+                 (r := n; goto left));
+            r := -2;
+      left: r
+      end;
+   to 50 do count +:= simple (3) od;
+   puts ("simple " + whole (count, 0) + "'n");
+
+   { Out of two clauses at once, and only out of the inner one. }
+   proc nested = (bool far) string:
+      begin string s := "";
+            par (begin par (DOWN never,
+                            if far then goto outer else goto inner fi);
+                       s +:= "not reached ";
+                inner: s +:= "inner "
+                 end,
+                 if far then DOWN never fi);
+            s +:= "end";
+            goto last;
+      outer: s +:= "outer";
+      last: s
+      end;
+   puts (nested (true) + "'n" + nested (false) + "'n");
+
+   { A label inside a unit, and jumps between procedures of one unit. }
+   [1 : 3] int found;
+   proc search = (int k) void:
+      begin int i := 0;
+            proc check = (int n) void: if n * n > 1000 * k then goto done fi;
+            do i +:= 1; check (i) od;
+      done: found[k] := i
+      end;
+   par (search (1), search (2), search (3));
+   for k to 3 do puts (whole (found[k], 0) + " ") od;
+   puts ("'n");
+
+   { A jump through activations of a recursive procedure. }
+   proc level = (int n, proc void leave) void:
+      begin if n = 0 then leave fi;
+            par (level (n - 1, if n = 3 then void: goto here else leave fi),
+                 if n <= 3 then DOWN never fi);
+            puts ("after " + whole (n, 0) + "'n");
+            goto last;
+      here: puts ("here " + whole (n, 0) + "'n");
+      last: count +:= n
+      end;
+   count := 0;
+   level (5, void: puts ("not called'n"));
+   puts (whole (count, 0) + "'n")
+end

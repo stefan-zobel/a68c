@@ -109,7 +109,7 @@ public final class Gen {
      * generated, a declaration before the units inside it, so that the
      * first error is the one ga68 reports.
      */
-    private void checkLowering(Node p) {
+    void checkLowering(Node p) {
         for (; p != null; p = p.next) {
             // A dyadic formula: ga68 calls the lowerer of the operator with
             // the formula (a68_lower_formula), before its operands, so the

@@ -106,14 +106,18 @@ final class Modules {
                 static int64_t accesses;
 
                 %s {
+                  a68_enter_module(mut);
                   if (++accesses == 1) {
                 %s    module_frame = elaborate(mut);
                   }
+                  a68_leave_module();
                 }
 
                 %s {
+                  a68_enter_module(mut);
                   if (--accesses == 0) {
                 %s  }
+                  a68_leave_module();
                 }
 
                 static a68_obj *module(a68_mut *mut) {

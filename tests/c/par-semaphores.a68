@@ -1,0 +1,58 @@
+{ dg-options "-fpar-threads" }
+{ Semaphores in structures, rows and as parameters; units that take turns;
+  output, input and random numbers in several units. }
+begin
+   { Turns: the output has a fixed order. }
+   [0 : 3] sema turn;
+   for i from 0 to 3 do turn[i] := LEVEL (i = 0 | 1 | 0) od;
+   proc speak = (int me) void:
+      for round to 5
+      do DOWN turn[me];
+         puts (whole (round, 0) + REPR (ABS "a" + me) + (me = 3 | "'n" | " "));
+         UP turn[(me + 1) MOD 4]
+      od;
+   par (speak (0), speak (1), speak (2), speak (3));
+
+   { A copy of a semaphore is the same semaphore. }
+   mode Box = struct (sema lock, int value);
+   Box box := (LEVEL 1, 0);
+   sema same = lock of box;
+   proc add = (sema s, int n) void:
+      to n do DOWN s; value of box := value of box + 1; UP s od;
+   par (add (same, 3000), add (lock of box, 3000), add (same, 3000));
+   puts (whole (value of box, 0) + " " + whole (LEVEL same, 0) + "'n");
+
+   { More units than one semaphore lets in. }
+   sema places = LEVEL 2, guard = LEVEL 1;
+   int inside := 0, most := 0;
+   proc visit = void:
+      to 100
+      do DOWN places;
+         DOWN guard; inside +:= 1; if inside > most then most := inside fi; UP guard;
+         DOWN guard; inside -:= 1; UP guard;
+         UP places
+      od;
+   par (visit, visit, visit, visit, visit, visit);
+   puts ((most <= 2 AND most >= 1 | "at most two" | "too many") + "'n");
+
+   { Lines of several units stay whole; their number is right. }
+   sema printed = LEVEL 0;
+   proc shout = void: to 200 do puts ("line'n"); random; UP printed od;
+   par (shout, shout, shout);
+   puts (whole (LEVEL printed, 0) + "'n");
+
+   { One unit reads while another one allocates. }
+   int characters := 0;
+   int total := 0;
+   par (
+      while ref string l = gets (0); UPB l > 0
+      do characters +:= UPB l od,
+      for i to 2000 do [1 : 50] int row; row[50] := i; total +:= row[50] od
+   );
+   puts (whole (characters, 0) + " " + whole (total, 0) + "'n");
+
+   { Nothing is lost when the clause has only one unit left. }
+   sema one = LEVEL 0;
+   UP one; UP one; DOWN one;
+   puts (whole (LEVEL one, 0) + "'n")
+end

@@ -513,7 +513,7 @@ typedef struct a68_catch {
   int clause;     /* the number of the clause */
   struct a68_catch *up;
 } a68_catch;
-extern a68_catch *a68_catches;
+extern __thread a68_catch *a68_catches; /* of this thread */
 
 /* Without the signal mask, which costs a system call to save. */
 #ifdef _WIN32
@@ -541,6 +541,26 @@ A68_INLINE void a68_safepoint(a68_mut *mut) {
   if (A68_UNLIKELY(gc_atomic_load_relaxed(a68_stop_flag)))
     gc_safepoint_slow(mut);
 }
+
+/* --- Parallel clauses -----------------------------------------------------
+
+   With the option -fpar-threads every unit of a parallel clause is a function
+   that runs in a thread of its own. */
+
+typedef void a68_unit_code(a68_mut *mut, a68_obj *env);
+/* Elaborate the units, functions for the frame ENV, and wait for their end. */
+void a68_parallel(a68_mut *mut, a68_obj *env, a68_unit_code *const *codes,
+                  int count);
+
+/* A semaphore is a structure with the name of an integer. */
+a68_obj *a68_new_sema(a68_mut *mut, const a68_desc *desc, int32_t value);
+int32_t a68_level(a68_obj *sema, const char *file, int line);
+void a68_up(a68_obj *sema, const char *file, int line);
+void a68_down(a68_mut *mut, a68_obj *sema, const char *file, int line);
+
+/* Only one thread at a time elaborates modules. */
+void a68_enter_module(a68_mut *mut);
+void a68_leave_module(void);
 
 /* --- Integers ------------------------------------------------------------- */
 

@@ -19,7 +19,9 @@
 #include "a68.h"
 
 #include "a68_io.h"
+#include "a68_par.h"
 #include "a68_stats.h"
+#include "a68_threads.h"
 
 #include <cerrno>
 #include <cstdio>
@@ -27,13 +29,9 @@
 #include <cstring>
 
 #ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
 #include <fcntl.h>
 #include <io.h>
 #else
-#include <csignal>
-#include <pthread.h>
 #include <unistd.h>
 #endif
 
@@ -45,23 +43,48 @@ constexpr int kAborted = 128 + 6;        // SIGABRT
 constexpr int kDivisionError = 128 + 8;  // SIGFPE
 constexpr int kSegmentFault = 128 + 11;  // SIGSEGV
 
-// Deep recursion is common in Algol 68 programs.
-constexpr size_t kStackSize = size_t{128} << 20;
-
 // Standard output is written through this buffer rather than stdio, so that
 // it can also be flushed after a stack overflow.
 char out_buffer[1 << 16];
 size_t out_used = 0;
+Lock out_lock;
+
+Lock random_lock;
 
 bool print_stats = false;
 
+void write_buffer() {
+  a68_write_all(1, out_buffer, out_used);
+  out_used = 0;
+}
+
+// Only one thread ends the program: another one that gets here waits for the
+// end of the process.
+void claim_end() {
+  static void *owner = nullptr;
+  static thread_local char self;
+  void *other = nullptr;
+  // std::atomic would need the C++ library in builds with assertions.
+  if (!__atomic_compare_exchange_n(&owner, &other, static_cast<void *>(&self),
+                                   false, __ATOMIC_ACQ_REL,
+                                   __ATOMIC_ACQUIRE) &&
+      other != &self)
+    for (;;)
+      a68_sleep(1000);
+}
+
 [[noreturn]] void end(int status) {
-  a68_flush_output();
+  claim_end();
+  // After a stack overflow this thread itself may hold the lock.
+  for (int i = 0; a68_threads_run && !out_lock.try_lock() && i < 1000; i++)
+    a68_sleep(1);
+  write_buffer();
   std::fflush(stderr);
   std::_Exit(status);
 }
 
 void *out_of_memory(gc_heap *, size_t) {
+  claim_end();
   a68_flush_output();
   std::fputs("Virtual memory exhausted\n", stderr);
   end(kAborted);
@@ -93,64 +116,7 @@ void *run(struct gc_stack_addr base, void *) {
   a68_exit(0);
 }
 
-void run_program() { gc_call_with_stack_addr(run, nullptr); }
-
-#ifdef _WIN32
-
-LONG CALLBACK on_exception(EXCEPTION_POINTERS *info) {
-  if (info->ExceptionRecord->ExceptionCode == EXCEPTION_STACK_OVERFLOW)
-    end(kSegmentFault);
-  return EXCEPTION_CONTINUE_SEARCH;
-}
-
-DWORD WINAPI program_thread(void *) {
-  // Room for the handler above after an overflow.
-  ULONG reserve = 64 << 10;
-  SetThreadStackGuarantee(&reserve);
-  AddVectoredExceptionHandler(1, on_exception);
-  run_program();
-  return 0;
-}
-
-void start() {
-  _setmode(1, _O_BINARY);
-  _setmode(2, _O_BINARY);
-  HANDLE thread = CreateThread(nullptr, kStackSize, program_thread, nullptr,
-                               STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
-  if (thread)
-    WaitForSingleObject(thread, INFINITE);
-}
-
-#else
-
-void on_signal(int) { end(kSegmentFault); }
-
-void *program_thread(void *) {
-  // A stack of its own for the handler: the other one may be full.
-  static char signal_stack[1 << 16];
-  stack_t stack = {};
-  stack.ss_sp = signal_stack;
-  stack.ss_size = sizeof signal_stack;
-  sigaltstack(&stack, nullptr);
-  struct sigaction action = {};
-  action.sa_handler = on_signal;
-  action.sa_flags = SA_ONSTACK;
-  sigaction(SIGSEGV, &action, nullptr);
-  sigaction(SIGBUS, &action, nullptr);  // on macOS
-  run_program();
-  return nullptr;
-}
-
-void start() {
-  pthread_attr_t attr;
-  pthread_t thread;
-  pthread_attr_init(&attr);
-  pthread_attr_setstacksize(&attr, kStackSize);
-  if (pthread_create(&thread, &attr, program_thread, nullptr) == 0)
-    pthread_join(thread, nullptr);
-}
-
-#endif
+void run_program(void *) { gc_call_with_stack_addr(run, nullptr); }
 
 constexpr uint16_t kFirstSlot[] = {0};
 constexpr uint16_t kSecondSlot[] = {1};
@@ -176,13 +142,14 @@ bool a68_write_all(int fd, const char *data, size_t length) {
 }
 
 void a68_flush_output() {
-  a68_write_all(1, out_buffer, out_used);
-  out_used = 0;
+  Guard guard(out_lock);
+  write_buffer();
 }
 
 void a68_write_output(const char *data, size_t length) {
+  Guard guard(out_lock);
   if (length > sizeof out_buffer - out_used) {
-    a68_flush_output();
+    write_buffer();
     if (length > sizeof out_buffer) {
       a68_write_all(1, data, length);
       return;
@@ -190,6 +157,15 @@ void a68_write_output(const char *data, size_t length) {
   }
   memcpy(out_buffer + out_used, data, length);
   out_used += length;
+}
+
+void a68_stack_overflow() { end(kSegmentFault); }
+
+void a68_no_threads() {
+  claim_end();
+  a68_flush_output();
+  std::fputs("cannot start the threads of a parallel clause\n", stderr);
+  end(kAborted);
 }
 
 extern "C" {
@@ -216,7 +192,7 @@ const a68_desc a68_proc_desc = {A68_SIZE(2), 2, 1, 0, 0,
                                 kSecondSlot, nullptr, nullptr};
 
 int *a68_stop_flag;
-a68_catch *a68_catches;
+__thread a68_catch *a68_catches;
 
 // ---------------------------------------------------------------------------
 // Errors and the end of the program.
@@ -226,7 +202,10 @@ void a68_jump(a68_obj *frame, int clause, int label) {
   a68_catch *c = a68_catches;
   while (c && (c->frame != frame || c->clause != clause))
     c = c->up;
+  if (!c && a68_in_unit())
+    a68_jump_out_of_unit(frame, clause, label);
   if (!c) {
+    claim_end();
     a68_flush_output();
     std::fputs("jump to a label of a clause that has been left\n", stderr);
     end(kAborted);
@@ -239,7 +218,7 @@ void a68_jump(a68_obj *frame, int clause, int label) {
 #endif
 }
 
-int32_t a68_rand(void) {
+static int32_t next_random() {
   // The generator of degree 31 and separation 3, with the seed 1.
   static uint32_t state[31];
   static int next = -1;
@@ -251,11 +230,16 @@ int32_t a68_rand(void) {
     // The first values depend too much on the seed.
     next = 3;
     for (int i = 0; i < 310; i++)
-      a68_rand();
+      next_random();
   }
   uint32_t value = state[next] += state[(next + 28) % 31];
   next = (next + 1) % 31;
   return static_cast<int32_t>(value >> 1);
+}
+
+int32_t a68_rand(void) {
+  Guard guard(random_lock);
+  return next_random();
 }
 
 double a68_cx_abs(a68_cx z) { return sqrt(z.re * z.re + z.im * z.im); }
@@ -274,6 +258,7 @@ double a68_cx_arg(a68_cx z) {
 void a68_stop(a68_mut *, a68_obj *) { a68_exit(0); }
 
 void a68_exit(int status) {
+  claim_end();
   a68_flush_output();
   if (print_stats)
     a68_print_stats();
@@ -281,6 +266,7 @@ void a68_exit(int status) {
 }
 
 void a68_error(const char *file, int line, const char *text) {
+  claim_end();
   a68_flush_output();
   std::fprintf(stderr, "%s:%d: runtime error: %s\n", file, line, text);
   end(kAborted);
@@ -394,8 +380,14 @@ void a68_assign_struct(a68_mut *mut, a68_obj *to, const a68_obj *from) {
 
 int main(int argc, char **argv) {
   a68_set_arguments(argc, argv);
-  start();
+#ifdef _WIN32
+  _setmode(1, _O_BINARY);
+  _setmode(2, _O_BINARY);
+#endif
+  Thread thread;
   // The program ends the process itself.
+  if (thread.start(run_program, nullptr))
+    thread.join();
   std::fputs("cannot start the program\n", stderr);
   return 2;
 }

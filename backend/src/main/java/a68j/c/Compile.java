@@ -50,6 +50,8 @@ public final class Compile {
                 case "-std=gnu68" -> a68.options().strict = false;
                 case "-fbrackets" -> a68.options().brackets = true;
                 case "-fformats" -> a68.options().formats = true;
+                case "-fpar-threads" -> a68.options().parThreads = true;
+                case "-fno-par-threads" -> a68.options().parThreads = false;
                 case "-fassert" -> a68.options().assertions = true;
                 case "-fbuilding-libga68" -> a68.options().buildingLibga68 = true;
                 case "-fno-assert" -> a68.options().assertions = false;
@@ -100,6 +102,10 @@ public final class Compile {
             return 0;
         } catch (Diagnostics.ScanError e) {
             diagnostics(a68);
+            return 1;
+        } catch (Gen.Fatal e) {
+            System.err.println(e.getMessage());
+            System.err.println("compilation terminated.");
             return 1;
         } catch (Gen.Unsupported | UnsupportedOperationException e) {
             System.err.println(e.getMessage());
