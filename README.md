@@ -44,6 +44,49 @@ parallel generational collector. The environment variable `A68_GC` of a
 compiled program has the settings of the collector, for example
 `A68_GC=heap-size-policy=fixed,heap-size=80000000`.
 
+### Speed
+
+On 20 programs a68c takes about 1.1 times as long as ga68 `-O2` (geometric
+mean 1.08, median 1.09), with large differences between the programs. On the
+13 of them that run for about a second or longer it takes 0.73 times as long
+as a68j (geometric mean; median 0.79). For the shorter ones there is no
+comparison with a68j, because the start of the JVM would distort it.
+
+Seconds, the median of 3 to 7 runs:
+
+| Program | ga68 `-O2` | a68j | a68c | a68c / ga68 | a68c / a68j |
+|---|---|---|---|---|---|
+| `gc-matrices` | 1.87 | 1.37 | 0.42 | 0.22 | 0.30 |
+| `prime-decomposition` | 16.72 | 21.94 | 9.81 | 0.59 | 0.45 |
+| `binary-trees` | 0.31 | | 0.22 | 0.72 | |
+| `self-describing-numbers` | 3.16 | 3.61 | 2.39 | 0.76 | 0.66 |
+| `gc-long-list` | 0.30 | | 0.23 | 0.77 | |
+| `chowla-numbers` | 0.89 | 1.34 | 0.87 | 0.98 | 0.65 |
+| `rhonda-numbers` | 4.14 | 4.27 | 4.15 | 1.00 | 0.97 |
+| `increasing-gaps-between-consecutive-niven-numbers` | 1.98 | 3.16 | 2.02 | 1.02 | 0.64 |
+| `proper-divisors-2` | 8.12 | 9.28 | 8.45 | 1.04 | 0.91 |
+| `sailors-coconuts-and-a-monkey-problem` | 0.23 | | 0.24 | 1.06 | |
+| `long-primes` | 0.90 | 1.02 | 1.00 | 1.11 | 0.99 |
+| `big-program-1-long` | 23.23 | 23.66 | 27.00 | 1.16 | 1.14 |
+| `gc-objects` | 0.13 | | 0.15 | 1.21 | |
+| `iterated-digits-squaring` | 0.91 | 1.67 | 1.12 | 1.23 | 0.67 |
+| `ruth-aaron-numbers` | 2.97 | 4.20 | 3.77 | 1.27 | 0.90 |
+| `composite-numbers-k-…` | 6.99 | 8.76 | 9.05 | 1.30 | 1.03 |
+| `gc-small-rows` | 0.24 | | 0.42 | 1.78 | |
+| `gc-graph` | 0.34 | | 0.70 | 2.04 | |
+| `gc-search-tree` | 0.24 | | 0.60 | 2.50 | |
+| `colorful-numbers` | 1.32 | 4.63 | 3.64 | 2.76 | 0.79 |
+
+Measured on Linux (WSL 2) on an AMD Ryzen 5 5600H with ga68 17.0.0 (of
+16 November 2026, with the Boehm collector), JDK 25 and GCC 15.2 `-O2` for the
+C code; a68c with the collector `mmc` without threads. All programs were
+compiled beforehand, and the times include the start of the process. The
+variants of a program ran in turns in rotating order, so that a machine that
+warms up and slows down does not favor one of them. All variants of a program
+print the same. The programs, in `examples`, `tests/c`, `tests/perf` and
+`tests/rosetta`, are no representative selection: some of them were written to
+test the garbage collector.
+
 The code generator is in `backend/src/main/java/a68j/c`, the runtime in
 `runtime`. Everything below describes a68j, whose JVM back end is part of
 this repository as the reference for the results.
