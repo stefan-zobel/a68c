@@ -107,8 +107,6 @@ import run_jvm
 import supper_to_upper
 
 TIMEOUT = 120
-# Genie tests that need a bundled module that the C back end does not have (Math).
-NOT_IN_C = ("math",)
 
 
 def default_java():
@@ -479,10 +477,6 @@ def genie_test(name, systems, record):
     else:
         systems = [Original(s) if s.name == "a68g" else s
                    for s in systems if s.name.startswith(("a68j -fgenie", "a68c -fgenie", "a68g"))]
-    if name in NOT_IN_C:
-        systems = [s for s in systems if s.name != "a68c -fgenie"]
-    if not systems:
-        return []
     return program_test(name, systems, record, GENIE_TESTS)
 
 

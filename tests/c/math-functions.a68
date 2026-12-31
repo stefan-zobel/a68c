@@ -1,0 +1,184 @@
+{ The module Math: values with a tolerance, because the mathematical functions
+  of the C libraries and of Java differ in the last digits, and exact results
+  at the poles and outside the domain.  The arguments have an exact value of
+  mode real; the values were computed with 40 digits. }
+access Math
+begin
+   int checks := 0, errors := 0;
+   real tolerance = 1.0e-6;
+
+   { Relative, and absolute for a value near 0. }
+   proc near = (real x, value) bool:
+      ABS (x - value) <= tolerance * (ABS value > 1 | ABS value |: ABS value > 1.0e-3 | ABS value | 1.0e-3);
+   proc check = (string name, real x, value) void:
+      begin
+         checks +:= 1;
+         if NOT near (x, value)
+         then errors +:= 1;
+              puts (name + ": " + float (x, 16, 8, 3) + ", expected " + float (value, 16, 8, 3) + "'n")
+         fi
+      end;
+   { The parts of a complex value are as exact as its absolute value. }
+   proc check_compl = (string name, compl z, value) void:
+      begin
+         checks +:= 1;
+         if ABS (z - value) > 2 * tolerance * ABS value
+         then errors +:= 1;
+              puts (name + ": " + float (RE z, 16, 8, 3) + float (IM z, 16, 8, 3) + ", expected "
+                    + float (RE value, 16, 8, 3) + float (IM value, 16, 8, 3) + "'n")
+         fi
+      end;
+   proc done = (string name) void:
+      begin
+         puts (name + ": " + (errors = 0 | "ok" | "errors") + ", " + whole (checks, 0) + " values'n");
+         checks := errors := 0
+      end;
+   proc kind = (real x) string:
+      if x /= x then "nan"
+      elif x > max_real then "inf"
+      elif x < -max_real then "-inf"
+      else fixed (x, 0, 1)
+      fi;
+
+   check ("arctan2 (1, 2)", arctan2 (1, 2), 0.463647609001);
+   check ("arctan2 (3, -4)", arctan2 (3, -4), 2.4980915448);
+   check ("arctan2 (-0.5, -0.25)", arctan2 (-0.5, -0.25), -2.0344439358);
+   check ("arctan2 (-2, 0.125)", arctan2 (-2, 0.125), -1.5083775168);
+   done ("arctan2");
+   check ("sinh (0.0009765625)", sinh (0.0009765625), 9.7656265522e-4);
+   check ("sinh (0.5)", sinh (0.5), 0.521095305494);
+   check ("sinh (-1.25)", sinh (-1.25), -1.6019190803);
+   check ("sinh (10)", sinh (10), 11013.2328747);
+   check ("sinh (-80)", sinh (-80), -2.7703111922e+34);
+   done ("sinh");
+   check ("cosh (0.0009765625)", cosh (0.0009765625), 1.00000047684);
+   check ("cosh (0.5)", cosh (0.5), 1.12762596521);
+   check ("cosh (-1.25)", cosh (-1.25), 1.88842387716);
+   check ("cosh (10)", cosh (10), 11013.2329201);
+   check ("cosh (-80)", cosh (-80), 2.7703111922e+34);
+   done ("cosh");
+   check ("tanh (0.0009765625)", tanh (0.0009765625), 9.76562189559e-4);
+   check ("tanh (0.5)", tanh (0.5), 0.46211715726);
+   check ("tanh (-1.25)", tanh (-1.25), -0.848283639958);
+   check ("tanh (8)", tanh (8), 0.99999977493);
+   done ("tanh");
+   check ("arcsinh (0.0009765625)", arcsinh (0.0009765625), 9.7656234478e-4);
+   check ("arcsinh (0.5)", arcsinh (0.5), 0.48121182506);
+   check ("arcsinh (-1.75)", arcsinh (-1.75), -1.3258977669);
+   check ("arcsinh (3)", arcsinh (3), 1.81844645923);
+   check ("arcsinh (-1000)", arcsinh (-1000), -7.60090270954);
+   check ("arcsinh (1048576)", arcsinh (1048576), 14.5560907918);
+   done ("arcsinh");
+   check ("arccosh (1.0009765625)", arccosh (1.0009765625), 0.0441905780831);
+   check ("arccosh (1.5)", arccosh (1.5), 0.962423650119);
+   check ("arccosh (2)", arccosh (2), 1.31695789692);
+   check ("arccosh (3)", arccosh (3), 1.76274717404);
+   check ("arccosh (1000)", arccosh (1000), 7.60090220954);
+   check ("arccosh (1048576)", arccosh (1048576), 14.5560907918);
+   done ("arccosh");
+   check ("arctanh (0.0009765625)", arctanh (0.0009765625), 9.76562810441e-4);
+   check ("arctanh (0.25)", arctanh (0.25), 0.255412811883);
+   check ("arctanh (-0.5)", arctanh (-0.5), -0.549306144334);
+   check ("arctanh (0.75)", arctanh (0.75), 0.972955074528);
+   check ("arctanh (0.9990234375)", arctanh (0.9990234375), 3.81206529283);
+   done ("arctanh");
+   check ("cbrt (0.125)", cbrt (0.125), 0.5);
+   check ("cbrt (2)", cbrt (2), 1.25992104989);
+   check ("cbrt (-3)", cbrt (-3), -1.44224957031);
+   check ("cbrt (1000000)", cbrt (1000000), 100.0);
+   done ("cbrt");
+   check ("gamma (0.0009765625)", gamma (0.0009765625), 1023.42374935);
+   check ("gamma (0.25)", gamma (0.25), 3.62560990822);
+   check ("gamma (0.5)", gamma (0.5), 1.77245385091);
+   check ("gamma (1.5)", gamma (1.5), 0.886226925453);
+   check ("gamma (3.75)", gamma (3.75), 4.42298841046);
+   check ("gamma (10.5)", gamma (10.5), 1133278.38895);
+   check ("gamma (34.5)", gamma (34.5), 5.04462086835e+37);
+   check ("gamma (-0.5)", gamma (-0.5), -3.54490770181);
+   check ("gamma (-1.25)", gamma (-1.25), 3.92133344789);
+   check ("gamma (-5.5)", gamma (-5.5), 0.0109126547819);
+   done ("gamma");
+   check ("lgamma (0.0009765625)", lgamma (0.0009765625), 6.93090890242);
+   check ("lgamma (0.25)", lgamma (0.25), 1.2880225247);
+   check ("lgamma (1.25)", lgamma (1.25), -0.0982718364218);
+   check ("lgamma (1.75)", lgamma (1.75), -0.0844011210205);
+   check ("lgamma (2.5)", lgamma (2.5), 0.284682870473);
+   check ("lgamma (20)", lgamma (20), 39.3398841872);
+   check ("lgamma (1000)", lgamma (1000), 5905.22042321);
+   check ("lgamma (-0.5)", lgamma (-0.5), 1.26551212348);
+   check ("lgamma (-3.75)", lgamma (-3.75), -1.31726794245);
+   done ("lgamma");
+   check ("ln_gamma (0.25)", ln_gamma (0.25), 1.2880225247);
+   check ("ln_gamma (3.5)", ln_gamma (3.5), 1.20097360235);
+   check ("ln_gamma (30)", ln_gamma (30), 71.2570389672);
+   done ("ln_gamma");
+   check_compl ("complex_exp (0.5 I -1.25)", complex_exp (0.5 I -1.25), 0.519878686008 I -1.5646111275);
+   check_compl ("complex_exp (-2 I 0.75)", complex_exp (-2 I 0.75), 0.0990233203101 I 0.0922497746528);
+   check_compl ("complex_exp (3 I 4)", complex_exp (3 I 4), -13.1287830815 I -15.2007844631);
+   check_compl ("complex_exp (-0.125 I -0.0625)", complex_exp (-0.125 I -0.0625), 0.880773836825 I -0.0551201545334);
+   done ("complex_exp");
+   check_compl ("complex_ln (0.5 I -1.25)", complex_ln (0.5 I -1.25), 0.297353553873 I -1.19028994968);
+   check_compl ("complex_ln (-2 I 0.75)", complex_ln (-2 I 0.75), 0.758935359454 I 2.78282198332);
+   check_compl ("complex_ln (3 I 4)", complex_ln (3 I 4), 1.60943791243 I 0.927295218002);
+   check_compl ("complex_ln (-0.125 I -0.0625)", complex_ln (-0.125 I -0.0625), -1.96786976602 I -2.67794504459);
+   done ("complex_ln");
+   check_compl ("complex_sqrt (0.5 I -1.25)", complex_sqrt (0.5 I -1.25), 0.960804663234 I -0.650496426502);
+   check_compl ("complex_sqrt (-2 I 0.75)", complex_sqrt (-2 I 0.75), 0.260768993871 I 1.43805440376);
+   check_compl ("complex_sqrt (3 I 4)", complex_sqrt (3 I 4), 2.0 I 1.0);
+   check_compl ("complex_sqrt (-0.125 I -0.0625)", complex_sqrt (-0.125 I -0.0625), 0.0858901874306 I -0.363836672556);
+   done ("complex_sqrt");
+   check_compl ("complex_sin (0.5 I -1.25)", complex_sin (0.5 I -1.25), 0.905358634421 I -1.40581625043);
+   check_compl ("complex_sin (-2 I 0.75)", complex_sin (-2 I 0.75), -1.17725217931 I -0.342204506635);
+   check_compl ("complex_sin (3 I 4)", complex_sin (3 I 4), 3.85373803792 I -27.016813258);
+   check_compl ("complex_sin (-0.125 I -0.0625)", complex_sin (-0.125 I -0.0625), -0.124918318 I -0.0620527347143);
+   done ("complex_sin");
+   check_compl ("complex_cos (0.5 I -1.25)", complex_cos (0.5 I -1.25), 1.65724786405 I 0.768000917874);
+   check_compl ("complex_cos (-2 I 0.75)", complex_cos (-2 I 0.75), -0.538778353249 I 0.747730488385);
+   check_compl ("complex_cos (3 I 4)", complex_cos (3 I 4), -27.0349456031 I -3.85115333481);
+   check_compl ("complex_cos (-0.125 I -0.0625)", complex_cos (-0.125 I -0.0625), 0.994136184203 I -0.00779724485538);
+   done ("complex_cos");
+   check_compl ("complex_tan (0.5 I -1.25)", complex_tan (0.5 I -1.25), 0.126108566484 I -0.906724804319);
+   check_compl ("complex_tan (-2 I 0.75)", complex_tan (-2 I 0.75), 0.445501321437 I 1.25342717133);
+   check_compl ("complex_tan (3 I 4)", complex_tan (3 I 4), -1.87346204629e-4 I 0.999355987381);
+   check_compl ("complex_tan (-0.125 I -0.0625)", complex_tan (-0.125 I -0.0625), -0.125157872348 I -0.063400389496);
+   done ("complex_tan");
+   check_compl ("complex_sinh (0.5 I -1.25)", complex_sinh (0.5 I -1.25), 0.164313002761 I -1.07009969737);
+   check_compl ("complex_sinh (-2 I 0.75)", complex_sinh (-2 I 0.75), -2.65373338938 I 2.56445840584);
+   check_compl ("complex_sinh (3 I 4)", complex_sinh (3 I 4), -6.54812004091 I -7.61923172032);
+   check_compl ("complex_sinh (-0.125 I -0.0625)", complex_sinh (-0.125 I -0.0625), -0.125081078006 I -0.0629479169631);
+   done ("complex_sinh");
+   check_compl ("complex_cosh (0.5 I -1.25)", complex_cosh (0.5 I -1.25), 0.355565683247 I -0.494511430132);
+   check_compl ("complex_cosh (-2 I 0.75)", complex_cosh (-2 I 0.75), 2.75275670969 I -2.47220863118);
+   check_compl ("complex_cosh (3 I 4)", complex_cosh (3 I 4), -6.58066304055 I -7.58155274275);
+   check_compl ("complex_cosh (-0.125 I -0.0625)", complex_cosh (-0.125 I -0.0625), 1.00585491483 I 0.00782776242963);
+   done ("complex_cosh");
+   check_compl ("complex_tanh (0.5 I -1.25)", complex_tanh (0.5 I -1.25), 1.58396354828 I -0.806634698851);
+   check_compl ("complex_tanh (-2 I 0.75)", complex_tanh (-2 I 0.75), -0.996747399905 I 0.0364328893757);
+   check_compl ("complex_tanh (3 I 4)", complex_tanh (3 I 4), 1.00070953607 I 0.0049082580675);
+   check_compl ("complex_tanh (-0.125 I -0.0625)", complex_tanh (-0.125 I -0.0625), -0.124832463295 I -0.06161003658);
+   done ("complex_tanh");
+
+   { As values. }
+   proc (real) real f := sinh;
+   proc (real) real g = gamma;
+   check ("sinh as a value", f (0.5), 0.521095305494);
+   f := g;
+   check ("gamma as a value", f (3.75), 4.42298841046);
+   [ ]proc (real) real row = (cosh, tanh, cbrt);
+   check ("tanh in a row", row[2] (0.5), 0.462117157260);
+   done ("values");
+
+   puts ("gamma:");
+   for i to 8 do puts (" " + kind (gamma (i))) od;
+   puts (" " + kind (gamma (0)) + " " + kind (gamma (-1)) + " " + kind (gamma (36)) + " " + kind (gamma (1000)) + "'n");
+   puts ("lgamma: " + kind (lgamma (1)) + " " + kind (lgamma (2)) + " " + kind (lgamma (0)) + " " + kind (lgamma (-7)) + "'n");
+   puts ("ln_gamma: " + kind (ln_gamma (-0.5)) + " " + kind (ln_gamma (0)) + "'n");
+   puts ("arccosh: " + kind (arccosh (1)) + " " + kind (arccosh (0.5)) + "'n");
+   puts ("arctanh: " + kind (arctanh (1)) + " " + kind (arctanh (-1)) + " " + kind (arctanh (1.5)) + "'n");
+   puts ("sinh: " + kind (sinh (100)) + " " + kind (sinh (-100)) + " " + kind (cosh (-100)) + "'n");
+   real inf = sinh (100), nan = arccosh (0);
+   puts ("infinity: " + kind (tanh (inf)) + " " + kind (arcsinh (-inf)) + " " + kind (arccosh (inf)) + " "
+         + kind (gamma (inf)) + " " + kind (gamma (-inf)) + " " + kind (lgamma (inf)) + " " + kind (cbrt (-inf)) + "'n");
+   puts ("nan: " + kind (sinh (nan)) + " " + kind (arcsinh (nan)) + " " + kind (arctanh (nan)) + " " + kind (gamma (nan)) + " "
+         + kind (lgamma (nan)) + " " + kind (ln_gamma (nan)) + " " + kind (arctan2 (nan, 1)) + "'n")
+end

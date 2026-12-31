@@ -6,8 +6,8 @@ hyperbolic functions and their inverses, `arctan2`, the cube root, the
 gamma function, the functions of a complex number, and other names for
 some of them (`acos`, `atan2`, `cexp`). The module `Math` provides these
 under the names and modes of Algol 68 Genie, on top of `java.lang.Math`.
-It comes with `a68j-backend.jar` and needs no option; as it needs Java,
-it runs with a68j only.
+It comes with `a68j-backend.jar` and needs no option. It runs with a68j
+and, with functions of C instead of Java, with a68c, but not with ga68.
 
 ```
 access Math (
@@ -95,12 +95,31 @@ usual formulas in `long real`:
   hyperbolic tangent its counterpart. For a large imaginary part (real
   part of `ctanh`) their limit is used, where cosh would overflow.
 
+## In the C back end
+
+a68c compiles the same `backend/lib/math.a68`. There the formal holes stand
+for functions that compute in double precision as well:
+
+- those of `java.lang.Math` for the functions of the C library with the same
+  names;
+- those of `a68j.jlib.MathFunctions` for functions of the runtime with the same
+  formulas (`runtime/a68_math.cc`), so that NaN and the infinities do not
+  depend on the C library.
+
+The C libraries and Java round the last bit of a `double` differently. As the
+results are rounded to `real`, this is seldom visible, but the last digit of a
+result can differ between systems. Programs should not compare such values for
+equality.
+
 ## Tests
 
 - `tests/java/math-basic.a68`: the module without `-fgenie`. It checks
   the values and the other names, the inverse functions against the
   functions, the identities of the functions of a `compl`, and NaN and
   the infinities.
+- `tests/c/math-functions.a68`: every function against values computed
+  with 40 digits, with a relative tolerance of 10^-6, and exact results
+  at the poles and outside the domain; for both back ends.
 - `tests/formats/genie/math.a68`: `-fgenie` with every name of Algol 68
   Genie, `null char`, `COMPLEX` and `LONG COMPLEX`, and a declaration that
   hides `sinh`. It is compared with the output of Algol 68 Genie, to four

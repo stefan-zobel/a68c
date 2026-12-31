@@ -161,7 +161,7 @@ class Compiler:
                 try:
                     c = os.path.join(self.work, "module-" + name.lower() + ".c")
                     opts = {"STANDARD": ["-fbuilding-libga68"], "LISTS": ["-fnest-java"],
-                            "HASHMAPS": ["-fnest-java"]}.get(name, [])
+                            "HASHMAPS": ["-fnest-java"], "MATH": ["-fnest-java"]}.get(name, [])
                     p = self.to_c("lib/" + name.lower() + ".a68", c, opts, os.path.join(ROOT, "backend"))
                     if p.returncode:
                         raise frontend_failure("", p)

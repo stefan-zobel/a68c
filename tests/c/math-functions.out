@@ -1,0 +1,29 @@
+arctan2: ok, 4 values
+sinh: ok, 5 values
+cosh: ok, 5 values
+tanh: ok, 4 values
+arcsinh: ok, 6 values
+arccosh: ok, 6 values
+arctanh: ok, 5 values
+cbrt: ok, 4 values
+gamma: ok, 10 values
+lgamma: ok, 9 values
+ln_gamma: ok, 3 values
+complex_exp: ok, 4 values
+complex_ln: ok, 4 values
+complex_sqrt: ok, 4 values
+complex_sin: ok, 4 values
+complex_cos: ok, 4 values
+complex_tan: ok, 4 values
+complex_sinh: ok, 4 values
+complex_cosh: ok, 4 values
+complex_tanh: ok, 4 values
+values: ok, 3 values
+gamma: 1.0 1.0 2.0 6.0 24.0 120.0 720.0 5040.0 inf nan inf inf
+lgamma: .0 .0 inf inf
+ln_gamma: nan inf
+arccosh: .0 nan
+arctanh: inf -inf nan
+sinh: inf -inf inf
+infinity: 1.0 -inf inf inf nan inf -inf
+nan: nan nan nan nan nan nan nan

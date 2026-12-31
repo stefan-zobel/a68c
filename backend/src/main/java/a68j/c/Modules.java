@@ -184,7 +184,11 @@ final class Modules {
         Routine r = text == null ? null : g.routineFor(text);
         StringBuilder sb = new StringBuilder("\n").append(valueSignature(t, module, at)).append(" {\n  ");
         boolean position = r != null && takesPosition(r);
-        if (r != null) {
+        Node hole = g.facts.javaProc(t);
+        String math = hole == null ? null : g.runtimeCalls.mathCaller(hole);
+        if (math != null) {
+            sb.append("return a68_proc(mut, (void *)").append(math).append(", 0);\n}\n");
+        } else if (r != null) {
             sb.append("return a68_proc(mut, (void *)").append(CGen.function(r)).append(position ? "_v" : "")
                     .append(", module(mut));\n}\n");
         } else {
@@ -213,7 +217,9 @@ final class Modules {
         }
         sb.append('\n').append(signature(t, module, at)).append(" {\n");
         String call;
-        if (r != null) {
+        if (math != null) {
+            call = math + "(mut, 0" + values + ")";
+        } else if (r != null) {
             call = CGen.function(r) + "(mut, module(mut)" + values + ")";
         } else {
             sb.append("  a68_obj *proc = a68_callee(").append(name(t, module)).append("_v(mut));\n");

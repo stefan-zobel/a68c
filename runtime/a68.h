@@ -746,6 +746,15 @@ A68_INLINE int32_t a68_cx_eq(a68_cx a, a68_cx b) {
 double a68_cx_abs(a68_cx z);
 double a68_cx_arg(a68_cx z);
 
+/* --- The module Math ------------------------------------------------------ */
+
+double a68_math_acosh(double x);
+double a68_math_asinh(double x);
+double a68_math_atanh(double x);
+double a68_math_gamma(double x);
+double a68_math_lgamma(double x);
+double a68_math_ln_gamma(double x);
+
 /* --- The module POSIX ----------------------------------------------------- */
 
 /* puts for a constant in UTF-8, and for one character. */

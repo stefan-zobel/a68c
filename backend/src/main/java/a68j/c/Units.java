@@ -98,6 +98,10 @@ final class Units {
         hole = g.facts.javaProc(id.tag);
         if (hole != null) {
             Moid mode = JType.base(id.tag.type);
+            String math = g.runtimeCalls.mathCaller(hole);
+            if (math != null) {
+                return invoke(math + "(mut, 0" + arguments(args, mode) + ")", mode.sub, at);
+            }
             return invoke(g.runtimeCalls.function(hole) + "(mut" + arguments(args, mode) + ", " + g.runtimeCalls.position(at) + ")",
                     mode.sub, at);
         }

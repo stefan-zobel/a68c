@@ -65,11 +65,11 @@ jobs:
       - name: Test the programs of a68j
         if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
         run: python tools/run_c.py --build build/release --native tests/extra/expected tests/extra/*.a68 tests/partial/*.a68
-      - name: Test lists and maps
+      - name: Test lists, maps and mathematical procedures
         if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
         run: |
           tests=$(ls tests/java/hashmaps-*.a68 tests/java/lists-*.a68 | grep -v -e hashmaps-both -e lists-nil)
-          python tools/run_c.py --build build/release $tests tests/java/texts-hashmaps.a68
+          python tools/run_c.py --build build/release $tests tests/java/texts-hashmaps.a68 tests/java/math-basic.a68
           python tools/run_c.py --build build/debug --timeout 300 \
             --gc heap-size-policy=growable,heap-size=1000000 $tests
       - name: Test format texts
