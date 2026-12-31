@@ -1,0 +1,110 @@
+{ Small rows with constant bounds, whose bounds and elements the compiler
+  knows: all primitive modes, bounds that do not start at 1, sizes around
+  those of the blocks that are set to zero, whole rows as destinations and
+  first values, loops, recursion and jumps.  Prints what the JVM back end
+  prints. }
+
+begin proc put_int = (int n) void:
+         begin if n < 0
+               then putchar ("-"); put_int (- n)
+               else if n >= 10 then put_int (n % 10) fi;
+                    putchar (REPR (n %* 10 + ABS "0"))
+               fi
+         end;
+      proc put = (int n) void: (put_int (n); puts (" "));
+      { Leaves values other than zero on the stack. }
+      proc clobber = (int n) int:
+         begin [250]int t; for i to 250 do t[i] := -7 - i od;
+               if n > 0 then clobber (n - 1) + t[n] - t[n] else 0 fi
+         end;
+
+      { Elements are zero at first, also in each round of a loop. }
+      proc zeros = int:
+         begin int s := 0;
+               to 3 do
+                  [1]int a; [3]int b; [4]int c; [5]int d; [8]int e; [15]int f; [16]int g; [17]int h;
+                  [31]int k; [46]int l; [64]int m; [255]int n; [256]int o; [1]long int p; [9]long int q; [128]long int r;
+                  for i to UPB a do s +:= ABS a[i]; a[i] := i od;
+                  for i to UPB b do s +:= ABS b[i]; b[i] := i od;
+                  for i to UPB c do s +:= ABS c[i]; c[i] := i od;
+                  for i to UPB d do s +:= ABS d[i]; d[i] := i od;
+                  for i to UPB e do s +:= ABS e[i]; e[i] := i od;
+                  for i to UPB f do s +:= ABS f[i]; f[i] := i od;
+                  for i to UPB g do s +:= ABS g[i]; g[i] := i od;
+                  for i to UPB h do s +:= ABS h[i]; h[i] := i od;
+                  for i to UPB k do s +:= ABS k[i]; k[i] := i od;
+                  for i to UPB l do s +:= ABS l[i]; l[i] := i od;
+                  for i to UPB m do s +:= ABS m[i]; m[i] := i od;
+                  for i to UPB n do s +:= ABS n[i]; n[i] := i od;
+                  for i to UPB o do s +:= ABS o[i]; o[i] := i od;
+                  for i to UPB p do s +:= ABS SHORTEN p[i]; p[i] := LENG i od;
+                  for i to UPB q do s +:= ABS SHORTEN q[i]; q[i] := LENG i od;
+                  for i to UPB r do s +:= ABS SHORTEN r[i]; r[i] := LENG i od;
+                  s +:= a[1] + b[3] + c[4] + d[5] + e[8] + f[15] + g[16] + h[17]
+                        + k[31] + l[46] + m[64] + n[255] + o[256] + SHORTEN (p[1] + q[9] + r[128])
+               od;
+               s
+         end;
+      put (clobber (6)); put (zeros); put (zeros); puts ("'n");
+
+      { Neighbors on the stack are not touched. }
+      proc neighbors = int:
+         begin [3]int a := (1, 2, 3); [5]int b; [3]int c := (4, 5, 6); [0:0]int d; [2]int e := (7, 8);
+               b[1] := 100; b[5] := 200; d[0] := 300;
+               a[1] + a[3] + b[1] + b[2] + b[5] + c[1] + c[3] + d[0] + e[1] + e[2]
+         end;
+      put (neighbors); puts ("'n");
+
+      { Bounds. }
+      begin [0:9]int a; [3:7]int b; [5:4]int none;
+            for i from LWB a to UPB a do a[i] := i * i od;
+            for i from LWB b to UPB b do b[i] := a[i] + 1 od;
+            put (LWB a); put (UPB a); put (ELEMS a); put (LWB b); put (UPB b); put (ELEMS b);
+            put (LWB none); put (UPB none); put (ELEMS none);
+            put (b[3]); put (b[7]); put (a[b[3] - 2]); puts ("'n")
+      end;
+
+      { All primitive modes. }
+      begin [0:2]bool f; [2]char c := ("x", "y"); [3]real x; [2]long real y; [2]bits s; [2]long int l := (LENG 1, LENG 2);
+            f[1] := NOT f[0]; x[2] := 1.5; x[3] := x[1] + 2 * x[2]; y[2] := LENG x[3] + y[1];
+            s[2] := 16rff; s[1] := s[2] AND 16r3c; l[2] *:= l[2] + l[1];
+            puts ((f[0] | "T" | "F") + (f[1] | "T" | "F") + (f[2] | "T" | "F"));
+            c[1] := c[2]; putchar (c[1]); putchar (c[2]); puts (" ");
+            put (ROUND (10 * x[3])); put (ROUND SHORTEN (LENG 10.0 * y[2])); put (ABS s[1]); put (SHORTEN l[2]); puts ("'n")
+      end;
+
+      { Whole rows, assigning operators and their values. }
+      begin [3]int a := (1, 2, 3), b; b := a; b[2] := 9; a := (b[3], b[2], b[1]);
+            int v = (a[1] +:= 5); a[2] -:= (a[3] *:= 4);
+            put (v); put (a[1]); put (a[2]); put (a[3]); put (b[1]); puts ("'n");
+            b := a; put (b[1] + b[2] + b[3]); puts ("'n")
+      end;
+
+      { Recursion: each call has its own. }
+      proc depth = (int n) int:
+         begin [4]int a; a[1 + n MOD 4] := n;
+               int below = if n > 0 then depth (n - 1) else 0 fi;
+               below + a[1] + a[2] + a[3] + a[4]
+         end;
+      put (depth (100)); puts ("'n");
+
+      { Ranges with labels, whose declarations are elaborated again. }
+      begin int round := 0, all := 0;
+            again: begin [2]int r; r[1] +:= round; r[2] +:= 5; round +:= 1; all := 100 * all + r[1] + r[2];
+                         for i to 2 do if r[i] = 5 AND round < 3 then goto again fi od
+                   end;
+            begin [2]int r; int n := 0;
+                  next: n +:= 1; r[1 + n MOD 2] +:= n;
+                  if n < 7 then goto next fi;
+                  put (r[1]); put (r[2])
+            end;
+            put (all); puts ("'n")
+      end;
+
+      { Subscripts with effects, and collections. }
+      begin [5]int a; int n := 0;
+            while n < 5 do a[n +:= 1] := n * 10 od;
+            to 300 do string s := "x"; to 8 do s +:= s od; a[1 + UPB s MOD 5] +:= 1 od;
+            for i to UPB a do put (a[i]) od; puts ("'n")
+      end
+end

@@ -28,6 +28,11 @@ final class Rows {
     private final CGen g;
     /** The C variables with the place and the bounds of the rows that the current loops keep. */
     private final Map<Tag, String> kept = new IdentityHashMap<>();
+    /** The rows on the stack whose bounds the compiler knows. */
+    private final Map<Tag, Fixed> fixed = new IdentityHashMap<>();
+
+    /** The C variable with the place of the first element, and the bounds. */
+    private record Fixed(String first, String lwb, String upb) { }
 
     Rows(CGen g) {
         this.g = g;
@@ -164,6 +169,10 @@ final class Rows {
         g.line("_Alignas(16) char " + place + "[A68_ROW_PLACE(" + room + ", " + size + ")];");
         g.store(t, "a68_row_at(mut, " + place + ", " + room + ", &" + g.elements(m, at) + ", " + size + ", "
                 + b[0] + ", " + b[1] + ")", at);
+        if (g.stackRows.isFixed(t, b)) {
+            fixed.put(t, new Fixed(g.name(), b[0], b[1]));
+            g.line("char *const " + fixed.get(t).first + " = A68_ROW_FIRST(" + place + ");");
+        }
         if (values == null) {
             return source == null && (at.next == null || at.next.attribute != Attribute.ASSIGN_SYMBOL);
         }
@@ -253,7 +262,7 @@ final class Rows {
     List<Tag> keep(Node loop) {
         List<Tag> rows = new ArrayList<>();
         for (Tag t : g.facts.unchangedRows(loop)) {
-            if (kept.containsKey(t) || !g.isLocal(t)) {
+            if (kept.containsKey(t) || fixed.containsKey(t) || !g.isLocal(t)) {
                 continue;
             }
             String v = g.name();
@@ -272,14 +281,40 @@ final class Rows {
     }
 
     /**
+     * The bound LWB or UPB, or the number of elements for ELEMS, of the row
+     * that is the operand ARG, or null if the compiler does not know it.
+     */
+    String knownBound(String operator, Node arg) {
+        Node s = arg;
+        while (s.attribute != Attribute.UNITING && s.sub != null && s.sub.next == null) {
+            s = s.sub;
+        }
+        if (s.attribute != Attribute.UNITING || Facts.strip(s.sub).attribute != Attribute.DEREFERENCING) {
+            return null;
+        }
+        Fixed f = fixed.get(Facts.strip(Facts.strip(s.sub).sub).tag);
+        if (f == null) {
+            return null;
+        }
+        return switch (operator) {
+            case "LWB" -> f.lwb;
+            case "UPB" -> f.upb;
+            case "ELEMS" -> String.valueOf(Math.max(0, Long.parseLong(f.upb) - Long.parseLong(f.lwb) + 1));
+            default -> null;
+        };
+    }
+
+    /**
      * The place of the element, of type T, that the SLICE P selects from a
-     * row that a loop keeps, or null for any other row. The subscript is
-     * evaluated and checked here.
+     * row that is fixed or that a loop keeps, or null for any other row. The
+     * subscript is evaluated and checked here.
      */
     private String keptPlace(Node p, JType t) {
         Node primary = Facts.strip(p.sub);
-        String row = primary.attribute == Attribute.IDENTIFIER ? kept.get(primary.tag) : null;
-        if (row == null) {
+        boolean identifier = primary.attribute == Attribute.IDENTIFIER;
+        Fixed f = identifier ? fixed.get(primary.tag) : null;
+        String row = identifier ? kept.get(primary.tag) : null;
+        if (f == null && row == null) {
             return null;
         }
         List<Node> subs = new ArrayList<>();
@@ -287,6 +322,11 @@ final class Rows {
         String sub = g.unit(subs.get(0));
         String place = g.name();
         String c = CGen.ctype(t);
+        if (f != null) {
+            g.line(c + " *" + place + " = (" + c + " *)a68_fixed_elem(" + f.first + ", " + f.lwb + ", " + f.upb + ", "
+                    + sub + ", sizeof(" + c + "), " + g.where(p) + ");");
+            return "*" + place;
+        }
         g.line(c + " *" + place + " = (" + c + " *)a68_kept_elem(" + row + ", " + g.load(primary.tag, p) + ", " + sub + ", sizeof(" + c + "), " + g.where(p) + ");");
         return "*" + place;
     }

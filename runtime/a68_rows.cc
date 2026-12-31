@@ -291,14 +291,19 @@ extern "C" {
 // Rows.
 // ---------------------------------------------------------------------------
 
+void a68_bad_subscript(int64_t lwb, int64_t upb, int64_t sub,
+                       const char *file, int line) {
+  char text[128];
+  std::snprintf(text, sizeof text, "bound %lld out of range [%lld:%lld]",
+                static_cast<long long>(sub), static_cast<long long>(lwb),
+                static_cast<long long>(upb));
+  a68_error(file, line, text);
+}
+
 void a68_bad_bound(const a68_obj *row, int k, int64_t sub, const char *file,
                    int line) {
   const a68_dim &d = as_row(row)->dim[k];
-  char text[128];
-  std::snprintf(text, sizeof text, "bound %lld out of range [%lld:%lld]",
-                static_cast<long long>(sub), static_cast<long long>(d.lwb),
-                static_cast<long long>(d.upb));
-  a68_error(file, line, text);
+  a68_bad_subscript(d.lwb, d.upb, sub, file, line);
 }
 
 a68_obj *a68_make_row(a68_mut *mut, const a68_desc *elem, int dims,

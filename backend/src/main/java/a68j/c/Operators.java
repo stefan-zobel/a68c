@@ -218,6 +218,10 @@ final class Operators {
         if (!C.containsKey(method)) {
             throw new Unsupported(p, "operator " + method);
         }
+        String bound = m == g.a68.modes.ROWS ? g.rows.knownBound(Facts.name(op.tag), arg) : null;
+        if (bound != null) {
+            return bound;
+        }
         return standard(method, operand(arg, m), null, proc.sub, p);
     }
 

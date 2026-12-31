@@ -41,6 +41,8 @@ final class StackRows {
     private final Set<Tag> held = Collections.newSetFromMap(new IdentityHashMap<>());
     /** The depth of the block with the C variable. */
     private final Map<Tag, Integer> depths = new IdentityHashMap<>();
+    /** The variables of ranges with labels: a jump can skip their declarations. */
+    private final Set<Tag> skippable = Collections.newSetFromMap(new IdentityHashMap<>());
 
     StackRows(CGen g) {
         this.g = g;
@@ -146,9 +148,25 @@ final class StackRows {
         return s.attribute == Attribute.DEREFERENCING && Facts.strip(s.sub).attribute == Attribute.IDENTIFIER;
     }
 
-    /** The C variable of T is declared in the current block. */
-    void declared(Tag t) {
+    /** The C variable of T is declared in the current block; LABELS: its range has labels. */
+    void declared(Tag t, boolean labels) {
         depths.put(t, g.depth());
+        if (labels) {
+            skippable.add(t);
+        }
+    }
+
+    /**
+     * Whether the row on the stack of the variable T with the bounds B is
+     * the same wherever T is used after its declaration, so that the C code
+     * need not read its bounds and the place of its elements.
+     */
+    boolean isFixed(Tag t, String[] b) {
+        return isConstant(b) && !skippable.contains(t);
+    }
+
+    private static boolean isConstant(String[] b) {
+        return b[0].matches("-?[0-9]{1,9}") && b[1].matches("-?[0-9]{1,9}");
     }
 
     /**
@@ -164,7 +182,7 @@ final class StackRows {
             return -1;
         }
         int size = size(m);
-        if (!b[0].matches("-?[0-9]{1,9}") || !b[1].matches("-?[0-9]{1,9}")) {
+        if (!isConstant(b)) {
             return VARIABLE / size;
         }
         long n = Math.max(0, Long.parseLong(b[1]) - Long.parseLong(b[0]) + 1);

@@ -74,7 +74,7 @@ final class Decls {
                         }
                     } else {
                         g.declare(t, "0", q);
-                        g.stackRows.declared(t);
+                        g.stackRows.declared(t, labels);
                     }
                 }
             }

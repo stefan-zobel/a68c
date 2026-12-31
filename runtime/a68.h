@@ -219,6 +219,8 @@ A68_INLINE int32_t a68_is_same(const a68_obj *a, const a68_obj *b) {
 
 A68_NORETURN void a68_bad_bound(const a68_obj *row, int k, int64_t sub,
                                 const char *file, int line);
+A68_NORETURN void a68_bad_subscript(int64_t lwb, int64_t upb, int64_t sub,
+                                    const char *file, int line);
 
 /* A new row; the elements are zero.  BOUNDS has DIMS pairs. */
 a68_obj *a68_make_row(a68_mut *mut, const a68_desc *elem, int dims,
@@ -262,6 +264,30 @@ A68_INLINE void a68_check_count(int64_t lwb, int64_t upb, int64_t n,
 #define A68_ROW_PLACE(n, size)                                               \
   (A68_SIZE(A68_ROW_SLOTS(1)) + 16 + ((size_t)(n) * (size) + 15 & ~(size_t)15))
 
+/* The first element of the row in PLACE. */
+#define A68_ROW_FIRST(place) ((place) + A68_SIZE(A68_ROW_SLOTS(1)) + 16)
+
+/* Set N bytes at FIRST, the elements of a row on the stack, to zero.  Small
+   rows of a known size are set in blocks: for the whole row GCC would use an
+   instruction that takes long to start.  memset itself could be a checked
+   library call for each block.  The room is a multiple of 16. */
+A68_INLINE void a68_zero_elements(void *first, size_t n) {
+  if (__builtin_constant_p(n) && n <= 1024) {
+    char *p = (char *)first;
+    size_t rest = (n + 15) & ~(size_t)15;
+    for (; rest >= 64; rest -= 64, p += 64)
+      __builtin_memset(p, 0, 64);
+    if (rest & 32) {
+      __builtin_memset(p, 0, 32);
+      p += 32;
+    }
+    if (rest & 16)
+      __builtin_memset(p, 0, 16);
+  } else {
+    memset(first, 0, n);
+  }
+}
+
 /* A row [LWB : UPB] of elements without pointers, of SIZE bytes, that are
    zero.  It is in PLACE, on the stack, if that has ROOM for the elements,
    and must not be used after the block with PLACE. */
@@ -288,8 +314,18 @@ A68_INLINE a68_obj *a68_row_at(a68_mut *mut, void *place, int64_t room,
   row->dim[0].stride = 1;
   elements->header = (uintptr_t)elem | A68_LIVE;
   elements->s[0].l = n;
-  memset(&elements->s[1], 0, (size_t)n * size);
+  a68_zero_elements(&elements->s[1], (size_t)n * size);
   return (a68_obj *)row;
+}
+
+/* The place of the element with subscript SUB in a row [LWB : UPB] whose
+   first element is at FIRST. */
+A68_INLINE void *a68_fixed_elem(char *first, int64_t lwb, int64_t upb,
+                                int32_t sub, uint32_t size, const char *file,
+                                int line) {
+  if (A68_UNLIKELY(sub < lwb || sub > upb))
+    a68_bad_subscript(lwb, upb, sub, file, line);
+  return first + (sub - lwb) * size;
 }
 
 A68_INLINE const a68_dim *a68_first_dimension(const a68_obj *row) {
