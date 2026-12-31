@@ -1,0 +1,94 @@
+{ Structures that are taken over instead of copied: the first values of
+  variables, and variables that a routine or a clause yields; and uses that
+  look alike but need a copy. }
+begin
+   mode Point = struct (int x, y);
+   mode Item = struct (int n, string s, [1:2] int r, Point p);
+   mode Plain = struct (int n, Point p);
+   mode Value = union (int, Point);
+   proc num = (int n) void:
+      (if n < 0 then puts ("-") fi; if ABS n > 9 then num (ABS n % 10) fi;
+       puts (REPR (ABS "0" + ABS n MOD 10)));
+   proc show = (string s, [] int r) void:
+      (puts (s); for i from LWB r to UPB r do puts (" "); num (r[i]) od; puts ("'n"));
+   proc item = (string s, Item i) void: show (s, (n of i, (r of i)[1], (r of i)[2], x of p of i, y of p of i));
+
+   { A routine that yields its variable. }
+   proc make = (int k) Item:
+      begin Item i := (k, "m", (k + 1, k + 2), (k, -k));
+            n of i +:= 1; (r of i)[2] := 9; x of p of i := 7; s of i +:= "!";
+            i
+      end;
+   Item a := make (1), b := make (1);
+   n of a := 50; (r of a)[1] := 60; x of p of a := 70;
+   item ("made", a); item ("made", b);
+   Item kept = make (3);
+   ref Item h = heap Item := make (4);
+   n of h := 0;
+   item ("kept", kept); item ("heap", h);
+
+   { The name of the variable, or of a part of it, is kept. }
+   ref Plain whole := nil; ref Point part := nil; ref int field := nil;
+   proc named = (int k) Plain:
+      begin heap Plain v := (k, (k, k));
+            case k in whole := v, part := p of v, field := n of v esac;
+            v
+      end;
+   Plain c := named (1), d := named (2), e := named (3);
+   n of whole := 11; x of part := 12; ref int (field) := 13;
+   n of c +:= 100; x of p of d +:= 100;
+   show ("named", (n of c, x of p of c, n of d, x of p of d, n of e, x of p of e));
+   show ("names", (n of whole, x of part, field));
+
+   { An inner routine uses the variable. }
+   proc void later := void: skip;
+   proc shared = Plain:
+      begin heap Plain v := (1, (2, 3)); later := void: n of v +:= 1; v end;
+   Plain f := shared;
+   later;
+   show ("inner", (n of f, x of p of f));
+
+   { A variable of an outer range, a parameter, and choices. }
+   Plain outer := (1, (2, 3));
+   proc hidden = Plain: outer;
+   proc same = (Plain q) Plain: q;
+   proc either = (bool new) Plain: if new then Plain t := outer; n of t := 5; t else outer fi;
+   Plain g1 := hidden, g2 := same (outer), g3 := either (true), g4 := either (false);
+   n of g1 := 6; n of g2 := 7; n of g4 := 8;
+   show ("outer", (n of outer, n of g1, n of g2, n of g3, n of g4));
+
+   { A clause, and the same variable twice. }
+   Plain j := begin Plain t := (1, (1, 1)); x of p of t := 2; t end;
+   [1:2] Plain two := begin Plain t := (3, (3, 3)); (t, t) end;
+   n of two[1] := 4;
+   show ("clause", (n of j, x of p of j, n of two[1], n of two[2]));
+
+   { Copies of variables; each round of a loop has a variable of its own. }
+   [1:3] ref Plain rows;
+   for k to 3 do
+      Plain t := j; n of t := k;
+      Plain u := t; n of u +:= 10;
+      heap Plain w := u; rows[k] := w; n of w +:= n of t
+   od;
+   show ("loop", (n of rows[1], n of rows[2], n of rows[3], n of j));
+
+   { United values. }
+   Value v1 := 5, v2 := x of p of j, v3 := Point (8, 9), v4 := v3;
+   v3 := 6;
+   proc kind = (Value v) int: case v in (int n): n, (Point p): 10 * x of p + y of p esac;
+   show ("united", (kind (v1), kind (v2), kind (v3), kind (v4)));
+
+   { A variable that is used before its declaration, and one in a range with a label. }
+   proc early = int: n of late;
+   int before = early * 0;
+   Plain late := (21, (0, 0));
+   show ("early", (before, early));
+   int count := 0;
+   begin Plain t := (count, (1, 1));
+   again:
+      n of t +:= 1;
+      count := n of t;
+      if count < 4 then again fi;
+      show ("jump", (count, n of t))
+   end
+end

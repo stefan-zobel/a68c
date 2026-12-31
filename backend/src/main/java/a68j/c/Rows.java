@@ -307,7 +307,7 @@ final class Rows {
     }
 
     /** P without wrappers and parentheses around a unit of the same mode, as in (x OF p)[i]. */
-    private static Node inner(Node p) {
+    static Node inner(Node p) {
         Node s = Facts.strip(p);
         while (s.attribute == Attribute.ENCLOSED_CLAUSE || s.attribute == Attribute.CLOSED_CLAUSE) {
             Node unit = s.sub;

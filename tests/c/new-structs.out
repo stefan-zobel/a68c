@@ -1,0 +1,13 @@
+made 50 60 9 70 -1
+made 2 2 9 7 -1
+kept 4 4 9 7 -3
+heap 0 5 9 7 -4
+named 101 1 2 102 3 3
+names 11 12 13
+inner 1 2
+outer 1 6 7 5 8
+clause 1 2 4 3
+loop 12 14 16 1
+united 5 2 6 89
+early 0 21
+jump 4 4

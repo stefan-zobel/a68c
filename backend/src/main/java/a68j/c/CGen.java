@@ -49,6 +49,7 @@ public final class CGen {
     final Operators operators = new Operators(this);
     final Rows rows = new Rows(this);
     final StackRows stackRows = new StackRows(this);
+    final OwnStructs ownStructs = new OwnStructs(this);
     final Modules modules = new Modules(this);
     final NewValues newValues = new NewValues(this);
 
@@ -90,6 +91,7 @@ public final class CGen {
         Node module = facts.moduleClause();
         clauses.findJumps(top, program);
         stackRows.analyse(top);
+        ownStructs.analyse(top);
         cur = program;
         indent = 1;
         line("a68_obj *env = 0;");

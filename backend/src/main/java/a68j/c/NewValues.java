@@ -27,6 +27,7 @@ import a68j.jvm.JType;
  * <li>the row of a direct row variable ({@link Facts#isDirectRow}) that a
  *     clause or a routine yields, if the variable is declared in it: its
  *     name is never a value, so the row has no other holder afterwards;
+ * <li>likewise the structure of a variable of {@link OwnStructs};
  * <li>clauses all of whose parts yield such values;
  * <li>calls of routines that are known and yield such values.
  * </ul>
@@ -81,8 +82,8 @@ final class NewValues {
             }
             case DEREFERENCING -> {
                 Node s = Facts.strip(p.sub);
-                return s.attribute == Attribute.IDENTIFIER && s.tag != null && g.facts.isDirectRow(s.tag)
-                        && declares(whole, s.tag);
+                return s.attribute == Attribute.IDENTIFIER && s.tag != null
+                        && (g.facts.isDirectRow(s.tag) || g.ownStructs.contains(s.tag)) && declares(whole, s.tag);
             }
             case FORMULA -> {
                 Node op = p.sub.next;

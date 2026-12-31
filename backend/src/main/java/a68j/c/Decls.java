@@ -4,7 +4,10 @@
 package a68j.c;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 
 import a68j.front.Attribute;
 import a68j.front.Moid;
@@ -18,6 +21,8 @@ import a68j.jvm.JType;
 /** Declarations. */
 final class Decls {
     private final CGen g;
+    /** The variables that get their location from their declaration, see {@link #takesFirst}. */
+    private final Set<Tag> taking = Collections.newSetFromMap(new IdentityHashMap<>());
 
     Decls(CGen g) {
         this.g = g;
@@ -58,7 +63,12 @@ final class Decls {
                         g.declare(t, g.skip(JType.base(t.type).sub, q), q);
                     } else if (Facts.cellAtEntry(t)) {
                         g.ownLocations.add(t);
-                        g.declare(t, g.skipLocation(JType.base(t.type).sub, q), q);
+                        if (!labels && takesFirst(q)) {
+                            taking.add(t);
+                            g.declare(t, "0", q);
+                        } else {
+                            g.declare(t, g.skipLocation(JType.base(t.type).sub, q), q);
+                        }
                     } else {
                         g.declare(t, "0", q);
                         g.stackRows.declared(t);
@@ -125,6 +135,12 @@ final class Decls {
         Tag t = q.tag;
         boolean direct = g.facts.isDirect(t);
         Node source = q.next == null || q.next.attribute != Attribute.ASSIGN_SYMBOL ? null : q.next.next;
+        if (taking.contains(t)) {
+            String v = g.own(g.unit(source), source, Gen.mode(source));
+            g.store(t, JType.of(g.a68, JType.base(t.type).sub) == JType.STRUCT ? v
+                    : g.temp(JType.REF, "a68_location(mut, " + v + ")"), q);
+            return;
+        }
         if (!direct && !Facts.cellAtEntry(t)) {
             Moid m = JType.base(t.type).sub;
             int room = JType.of(g.a68, m) == JType.ROW ? g.stackRows.room(t, m, bounds.get(0)) : -1;
@@ -138,6 +154,9 @@ final class Decls {
                     g.rows.checkBounds(v, bounds, q);
                 }
                 g.store(t, location(t, v), q);
+                return;
+            } else if (source != null && takesStruct(t, m, source)) {
+                g.store(t, g.own(g.unit(source), source, Gen.mode(source)), q);
                 return;
             } else {
                 g.store(t, g.facts.isDirectRow(t) ? g.rows.initial(m, bounds.iterator(), q)
@@ -169,6 +188,26 @@ final class Decls {
     private boolean takesValue(Tag t, Moid m, Node source) {
         return JType.of(g.a68, m) == JType.ROW && JType.of(g.a68, Gen.mode(source)) == JType.ROW
                 && (g.newValues.isNew(source) || g.rows.isFlexible(m)) && g.facts.frameSlot(t) < 0 && !uses(source, t);
+    }
+
+    /** Whether the variable T of mode REF M can take the structure of SOURCE, or a copy of it, as its location. */
+    private boolean takesStruct(Tag t, Moid m, Node source) {
+        return JType.of(g.a68, m) == JType.STRUCT && JType.of(g.a68, Gen.mode(source)) == JType.STRUCT
+                && g.facts.frameSlot(t) < 0 && !uses(source, t);
+    }
+
+    /**
+     * Whether the variable defined at Q, which exists in its whole range,
+     * can do without a first value, because nothing sees it before its
+     * declaration gives it the structure or united value of the source.
+     */
+    private boolean takesFirst(Node q) {
+        if (q.next == null || q.next.attribute != Attribute.ASSIGN_SYMBOL || g.visibleBefore(q)) {
+            return false;
+        }
+        Node source = q.next.next;
+        JType t = JType.of(g.a68, JType.base(q.tag.type).sub);
+        return (t == JType.STRUCT || t == JType.UNION) && t == JType.of(g.a68, Gen.mode(source)) && !uses(source, q.tag);
     }
 
     private static boolean uses(Node p, Tag t) {
