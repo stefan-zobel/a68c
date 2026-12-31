@@ -270,7 +270,7 @@ final class Units {
                 return null;
             }
         }
-        if (!wanted && s.attribute == Attribute.SLICE && g.facts.isElement(s)) {
+        if (!wanted && g.rows.isElementOfName(s)) {
             g.rows.assignElement(s, source, p);
             return null;
         }
@@ -392,7 +392,7 @@ final class Units {
         if (g.operators.isFieldAssigning(s)) {
             return g.operators.assignField(s);
         }
-        if (s.attribute == Attribute.SLICE && g.facts.isElement(s)) {
+        if (g.rows.isElementOfName(s)) {
             return g.rows.element(s, p.type);
         }
         return value(g.unit(p.sub), holder(p.sub), p.type, p);

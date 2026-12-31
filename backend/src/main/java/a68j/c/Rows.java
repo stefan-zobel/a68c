@@ -340,6 +340,15 @@ final class Rows {
         return JType.of(g.a68, Gen.mode(p)) == JType.REF;
     }
 
+    /**
+     * Whether P selects an element through the name of a row, so that it yields
+     * the name of the element. An element of a row that is a value can be a
+     * name as well, but that one is stored in the row.
+     */
+    boolean isElementOfName(Node p) {
+        return p.attribute == Attribute.SLICE && isName(p.sub) && g.facts.isElement(p);
+    }
+
     /** The mode of the row that PRIMARY yields or refers to. */
     private Moid rowMode(Node primary) {
         Moid m = JType.base(Gen.mode(primary));
@@ -375,7 +384,7 @@ final class Rows {
             if (g.units.isFieldOfName(s)) {
                 return g.units.field(s, rowMode(primary));
             }
-            if (s.attribute == Attribute.SLICE && g.facts.isElement(s)) {
+            if (isElementOfName(s)) {
                 return element(s, rowMode(primary));
             }
         }
