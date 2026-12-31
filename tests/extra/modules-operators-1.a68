@@ -1,0 +1,11 @@
+{ dg-modules "modoperators" }
+{ A module with a public procedure and a public operator whose names differ
+  only in case and whose modes are the same: each use gets its own one. }
+access Mod_Operators
+begin proc p = (string t, int i) void: puts (t + " " + whole (i, 0) + "'n");
+      p ("inc", inc (1)); p ("INC", INC 1);
+      p ("dec", dec (1)); p ("DEC", DEC 1);
+      puts ("join " + join ("ab", "cd") + "'nJOIN " + ("ab" JOIN "cd") + "'n");
+      proc (int) int f = inc, g = dec;
+      p ("f", f (1)); p ("g", g (1))
+end

@@ -91,9 +91,12 @@ final class Intrinsics {
      * mode. At every level of the mode a description longer than KEY_LIMIT
      * is replaced by its digest, so the key stays short for a large
      * recursive mode, whose description grows exponentially with the depth.
+     * The mangled name does not tell the operator INC from the procedure
+     * inc: the key of an operator with such a name begins with "op$".
      */
     static String moduleKey(Gen g, Tag t) {
-        return mangle(name(t)) + " " + modeKey(g, t.type, 0);
+        String n = name(t);
+        return (Character.isUpperCase(n.charAt(0)) ? "op$" : "") + mangle(n) + " " + modeKey(g, t.type, 0);
     }
 
     private static String modeKey(Gen g, Moid m, int depth) {

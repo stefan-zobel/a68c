@@ -300,7 +300,9 @@ itself at build time (`-fbuilding-libga68 -fclass=a68j.lib.Standard`). A
 module (`module X = def ... fed`) compiles to a class whose `program`
 method elaborates the DEF part; every identifier declared there lives in the
 module's frame, which is kept in a static field. `pubKeys()` gives the keys
-of the public tags (mangled name plus a structural description of the mode,
+of the public tags (mangled name, after `op$` for an operator such as `INC`,
+whose name differs from that of a procedure `inc` only in case, plus a
+structural description of the mode,
 `Intrinsics.moduleKey`, independent of the order of union members; at every
 level a description of more than 256 characters is replaced by its SHA-256,
 so that a key stays short for a large recursive mode), `pub()`

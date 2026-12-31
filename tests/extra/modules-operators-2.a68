@@ -1,0 +1,9 @@
+{ dg-options "-fstropping=upper" }
+{ dg-modules "modoperators" }
+{ The same as modules-operators-1.a68 for a program in UPPER stropping,
+  while the module is written in SUPPER stropping. }
+ACCESS MODOPERATORS (
+   puts (whole (inc (1), 0) + " " + whole (INC 1, 0) + "'n");
+   puts (whole (dec (1), 0) + " " + whole (DEC 1, 0) + "'n");
+   puts (join ("ab", "cd") + " " + ("ab" JOIN "cd") + "'n")
+)

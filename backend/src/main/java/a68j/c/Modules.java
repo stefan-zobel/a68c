@@ -84,11 +84,9 @@ final class Modules {
 
     private String name(Tag t, String module) {
         String key = g.facts.moduleKey(t);
-        // The key does not tell the operator INC from the procedure inc.
-        String operator = Character.isUpperCase(Facts.name(t).charAt(0)) ? "op_" : "";
         try {
             byte[] sha = MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8));
-            return "a68m_" + module + "_" + operator + Facts.mangle(Facts.name(t)).replaceAll("[^A-Za-z0-9]", "_") + "_"
+            return "a68m_" + module + "_" + Facts.mangle(Facts.name(t)).replaceAll("[^A-Za-z0-9]", "_") + "_"
                     + HexFormat.of().formatHex(sha, 0, 8);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);

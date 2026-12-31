@@ -1,0 +1,10 @@
+module Mod_Operators =
+def pub proc inc = (int i) int: i + 1;
+    pub op INC = (int i) int: i + 100;
+    pub op DEC = (int i) int: i - 100;
+    pub proc dec = (int i) int: i - 1;
+    pub prio JOIN = 5;
+    pub proc join = (string a, b) string: a + b;
+    pub op JOIN = (string a, b) string: a + "-" + b;
+    skip
+fed
