@@ -1,4 +1,4 @@
-# a68c - Algol 68 to native code
+# a68c - Algol 68 to C Transpiler
 
 [![license](https://img.shields.io/badge/License-GPL--3.0--or--later--WITH--GCC--exception--3.1-blue.svg)](COPYING)
 
@@ -18,15 +18,17 @@ This is an experiment and not complete:
 
 - **Supported:** the primitive modes, structures, names, rows and strings,
   united modes, procedures, partial parametrization, loops, choices, labels
-  and jumps, modules, and the bundled modules that do not use Java:
-  `Genie_Transput`, `Genie_Formats` and `Texts`.
-- **Missing:** format texts, parallel clauses with threads, and the bundled
-  modules that use Java, such as `Lists` and `Hashmaps`. The compiler reports
-  what it does not support.
+  and jumps, format texts (with the option `-fformats`), modules, and the
+  bundled modules that do not use Java: `Genie_Transput`, `Genie_Formats` and
+  `Texts`.
+- **Missing:** parallel clauses with threads, the option `-fgenie`, and the
+  bundled modules that use Java, such as `Lists` and `Hashmaps`. The compiler
+  reports what it does not support.
 - **Tests:** all 450 programs of the ga68 test suite in `tests/ga68/execute`
   and the 25 with modules have the same result as with ga68. The programs in
   `tests/c`, which test the garbage collector among other things, and 647
-  Rosetta Code programs print the same as with the JVM back end.
+  Rosetta Code programs print the same as with the JVM back end. The 48
+  programs with format texts in `tests/formats` pass as well.
 - **Reproducible:** the same program always gives the same C code, on every
   system; `tools/check_c_output.py` checks this.
 - **Systems:** tested on Linux (x64), macOS (Apple silicon) and Windows (x64).
