@@ -32,8 +32,8 @@ This is an experiment and not complete:
   threads and semaphores (with the option `-fpar-threads`), C functions and
   variables ([`nest C`](docs/nest-c.md)), modules, and the bundled modules
   `Genie_Transput`, `Genie_Formats`, `Texts`, `Lists`, `Hashmaps` and `Math`.
-- **Missing:** `nest Java`, and the other bundled modules that use Java, such
-  as `Files` and `Bigints`. With `-fgenie` the procedures of `Regex`, `Files`
+- **Missing:** [`nest Java`](https://github.com/stefan-zobel/a68j/blob/master/docs/java-modules.md), and the other bundled modules that use Java, such
+  as [`Files`](https://github.com/stefan-zobel/a68j/blob/master/docs/files.md) and [`Bigints`](https://github.com/stefan-zobel/a68j/blob/master/docs/bigints.md). With `-fgenie` the procedures of `Regex`, `Files`
   and `Times` are therefore not declared. The compiler reports what it does
   not support.
 - **Tests:** see [below](#testing). The results are the same as with ga68 or, for
@@ -131,7 +131,7 @@ that the program names in a comment, such as `{ dg-modules "stack queue" }` for
 | `Genie_Transput` | `print`, `newline`, `put`, `read`, `get`, `open` … in the style of Algol 68 Genie ([docs/genie-transput.md](docs/genie-transput.md)) |
 | `Genie_Formats` | formats ([docs/genie-formats.md](docs/genie-formats.md)) |
 | `Texts` | functions for strings ([docs/texts.md](docs/texts.md)) |
-| `Lists`, `Hashmaps` | growable lists and hash maps ([docs/java-modules.md](docs/java-modules.md)) |
+| `Lists`, `Hashmaps` | growable lists and hash maps ([Lists](docs/java-modules.md#3-the-module-lists), [Hashmaps](docs/java-modules.md#4-the-module-hashmaps)) |
 | `Math` | mathematical procedures that the prelude lacks: `arctan2`, `sinh`, `gamma`, `complex_exp` … ([docs/math.md](docs/math.md)) |
 
 [![hashmaps.a68](images/hashmaps.svg)](examples/hashmaps.a68)
@@ -241,8 +241,13 @@ systems; the Rosetta Code programs are not part of it.
 This repository also has the back end of [a68j](https://github.com/stefan-zobel/a68j),
 which compiles to Java bytecode. It is the reference for the results of the C
 back end, and both use the same front end and the same bundled modules. What it
-has in addition, such as `nest Java` and the modules `Regex`, `Files`, `Times`,
-`Bigints` and `Bigdecimals`, is described in the README of a68j.
+has in addition is described in the repository of a68j:
+
+- [`nest Java`](https://github.com/stefan-zobel/a68j/blob/master/docs/java-modules.md): Java methods, objects and functional interfaces
+- the modules [`Regex`](https://github.com/stefan-zobel/a68j/blob/master/docs/regex.md), [`Files`](https://github.com/stefan-zobel/a68j/blob/master/docs/files.md), [`Times`](https://github.com/stefan-zobel/a68j/blob/master/docs/times.md),
+  [`Bigints`](https://github.com/stefan-zobel/a68j/blob/master/docs/bigints.md) and [`Bigdecimals`](https://github.com/stefan-zobel/a68j/blob/master/docs/bigdecimals.md)
+- [modules as jars](https://github.com/stefan-zobel/a68j/blob/master/docs/libraries-and-startup.md)
+- [the design rules](https://github.com/stefan-zobel/a68j/blob/master/docs/BACKEND.md) and [the optimizations](https://github.com/stefan-zobel/a68j/blob/master/docs/optimizations.md) of the JVM back end
 
 ## Editor support
 
@@ -275,17 +280,14 @@ Of both back ends:
 - `docs/genie-transput.md`, `docs/genie-formats.md`, `docs/texts.md`,
   `docs/math.md`: the bundled modules.
 - `docs/java-modules.md`: `Lists` and `Hashmaps`, with a section about the C
-  back end; the rest is about `nest Java`.
+  back end.
 - `docs/par-and-sema.md`: parallel clauses.
 - `docs/ga68-bug-reports.md`: defects found in ga68 and libga68.
 - `docs/editor.md`: grammar and HTML renderer.
 - [`docs/algol68-modern-terms.pdf`](docs/algol68-modern-terms.pdf): the book ***Algol 68 in Modern Terms*** (PDF).
 
-Of the JVM back end only:
-- `docs/BACKEND.md`: its design rules, `docs/optimizations.md`: its
-  optimizations, `docs/libraries-and-startup.md`: modules as jars.
-- `docs/regex.md`, `docs/files.md`, `docs/times.md`, `docs/bigints.md`,
-  `docs/bigdecimals.md`: the bundled modules that a68c does not have yet.
+The other files in `docs/` come from a68j and are about the port of the front end
+and [the JVM back end](#the-jvm-back-end).
 
 ## License
 

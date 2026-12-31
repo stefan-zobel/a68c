@@ -2,7 +2,7 @@
 
 The C back end (a68c) compiles the formal holes for C of ga68. The JVM back
 end does not support them; it has `nest Java` instead
-([java-modules.md](java-modules.md)).
+([java-modules.md](https://github.com/stefan-zobel/a68j/blob/master/docs/java-modules.md)).
 
 ```
 begin
