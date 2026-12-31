@@ -47,9 +47,23 @@ cmake --build build
 python3 tools/run_c.py --build build --java /path/to/jdk-25/bin/java --run examples/binary-trees.a68
 ```
 
-`-DA68_COLLECTOR=stack-conservative-parallel-generational-mmc` selects the
-parallel generational collector. The environment variable `A68_GC` of a
-compiled program has the settings of the collector, for example
+`-DA68_COLLECTOR=...` selects the variant of the collector:
+
+| Collector | |
+|---|---|
+| `stack-conservative-mmc` | the default |
+| `stack-conservative-parallel-mmc` | several threads collect |
+| `stack-conservative-generational-mmc` | most collections look only at new objects |
+| `stack-conservative-parallel-generational-mmc` | both |
+
+The other collectors of Whippet are not supported: the precise variants of
+`mmc` (compiled programs do not record which variables on the stack are
+references), the `heap-conservative` ones (not needed, because the runtime
+knows the layout of all objects), and `semi`, `pcc` and `bdw`. More about the
+variants and their settings: [docs/collectors.md](docs/collectors.md).
+
+The environment variable `A68_GC` of a compiled program has the settings of the
+collector, for example
 `A68_GC=heap-size-policy=fixed,heap-size=80000000`.
 
 ### Performance
