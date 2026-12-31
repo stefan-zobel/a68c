@@ -96,28 +96,32 @@ struct a68_desc {
   int32_t tag; /* of united values: a number for the mode of the value */
 };
 
-/* A row. */
+/* A row.  Its bounds are values of the mode INT, and no row has more elements
+   than A68_MAX_ELEMENTS, so 32 bits are enough; the number of the elements of
+   a dimension and an index must be computed with 64 bits. */
 typedef struct a68_dim {
-  int64_t lwb, upb, stride;
+  int32_t lwb, upb, stride;
 } a68_dim;
+
+#define A68_MAX_ELEMENTS INT32_MAX
 
 typedef struct a68_row {
   uintptr_t header;
   a68_obj *elements;
-  int64_t offset; /* the index of the first element */
   /* How to get from an element of ELEMENTS to one of this row, 16 bits for
      each step, the lowest first: 0 ends the path, A68_THROUGH_NAME follows a
      name, and I + 1 selects field I of a structure. */
   uint64_t path;
+  int32_t offset; /* the index of the first element */
+  uint32_t count; /* of a joined row: the number of its elements */
   uint16_t spare; /* whether a68_append may use the room after the elements */
   uint16_t dims;
-  uint32_t count; /* of a joined row: the number of its elements */
   a68_dim dim[];
 } a68_row;
 
 #define A68_THROUGH_NAME 0xffff
 #define A68_MAX_DIMS 8
-#define A68_ROW_SLOTS(dims) (4 + 3 * (dims))
+#define A68_ROW_SLOTS(dims) ((28 + 12 * (dims) + 7) / 8)
 
 static inline void *a68_element(a68_obj *elements, int64_t i, uint32_t size) {
   return (char *)&elements->s[1] + i * (int64_t)size;
@@ -140,7 +144,7 @@ static inline size_t a68_elements_size(int64_t n, uint32_t elem) {
 
 /* The index of the first element of a joined row. */
 static inline int64_t a68_joined_offset(int dims, uint32_t elem) {
-  return (int64_t)((A68_SIZE(A68_ROW_SLOTS(dims)) - 16) / elem);
+  return (int64_t)((A68_SIZE(A68_ROW_SLOTS(dims)) - 16) >> (elem == 8 ? 3 : 2));
 }
 
 /* The size of OBJ, which may be forwarded, with the header HEADER. */

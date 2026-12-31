@@ -54,7 +54,7 @@ a68_obj *as_object(a68_row *row) { return reinterpret_cast<a68_obj *>(row); }
 int dims_of(const a68_row *row) { return row->dims; }
 
 int64_t length(const a68_dim &d) {
-  return d.upb < d.lwb ? 0 : d.upb - d.lwb + 1;
+  return d.upb < d.lwb ? 0 : int64_t{d.upb} - d.lwb + 1;
 }
 
 int64_t count(const a68_row *row) {
@@ -64,8 +64,14 @@ int64_t count(const a68_row *row) {
   return n;
 }
 
-// The elements are zero.
+// More elements than any heap has room for.
+constexpr int64_t kTooMany = int64_t{1} << 44;
+
+// The elements are zero.  More than a row can have are an error, as if the
+// heap had no room for them.
 a68_obj *new_elements(a68_mut *mut, const a68_desc *elem, int64_t n) {
+  if (n > A68_MAX_ELEMENTS)
+    n = kTooMany;
   auto obj = static_cast<a68_obj *>(gc_allocate(
       mut, a68_elements_size(n, elem->elem),
       elem->npointers ? GC_ALLOCATION_TAGGED
@@ -79,45 +85,30 @@ a68_row *new_row(a68_mut *mut, a68_obj *elements, int64_t offset,
                  uint64_t path, int dims) {
   a68_row *row = as_row(a68_new(mut, &row_descs[dims]));
   row->elements = elements;
-  row->offset = offset;
+  row->offset = static_cast<int32_t>(offset);
   row->path = path;
   row->dims = static_cast<uint16_t>(dims);
   return row;
 }
 
-// Larger rows have elements of their own: then the collector does not look
-// into them if they have no pointers.
-constexpr int64_t kMaxJoinedBytes = 1024;
-
 // A row of N elements, which are zero.  The dimensions are not set.
 a68_row *new_whole_row(a68_mut *mut, const a68_desc *elem, int64_t n,
                        int dims) {
-  if (n > kMaxJoinedBytes / elem->elem)
+  if (n > A68_MAX_JOINED_BYTES / elem->elem)
     return new_row(mut, new_elements(mut, elem, n), 0, 0, dims);
-  int64_t offset = a68_joined_offset(dims, elem->elem);
-  auto obj = static_cast<a68_obj *>(
-      gc_allocate(mut, a68_elements_size(offset + n, elem->elem),
-                  GC_ALLOCATION_TAGGED));
-  obj->header = reinterpret_cast<uintptr_t>(elem) | A68_LIVE | A68_JOINED;
-  a68_row *row = as_row(obj);
-  row->elements = obj;
-  row->offset = offset;
-  row->dims = static_cast<uint16_t>(dims);
-  row->count = static_cast<uint32_t>(n);
-  return row;
+  return a68_joined_row(mut, elem, n, dims);
 }
 
 // The bounds are set; the elements lie one after the other.  Returns the
 // number of the elements, or a number too large for any heap.
 int64_t set_strides(a68_dim *dim, int dims) {
-  constexpr int64_t kTooMany = int64_t{1} << 44;
   int64_t n = 1;
   bool empty = false, huge = false;
   for (int k = dims - 1; k >= 0; k--) {
-    dim[k].stride = n;
+    dim[k].stride = static_cast<int32_t>(n);
     int64_t m = length(dim[k]);
     empty |= m == 0;
-    huge |= m && n > kTooMany / m;
+    huge |= m && n > A68_MAX_ELEMENTS / m;
     n = huge ? 1 : n * m;
   }
   return empty ? 0 : huge ? kTooMany : n;
@@ -215,7 +206,7 @@ void copy_elements(a68_mut *mut, a68_obj *to, int64_t at, a68_row *from,
 
 a68_obj *new_string(a68_mut *mut, a68_obj *elements, int64_t n) {
   a68_row *row = new_row(mut, elements, 0, 0, 1);
-  row->dim[0] = {1, n, 1};
+  row->dim[0] = {1, static_cast<int32_t>(n), 1};
   return as_object(row);
 }
 
@@ -226,7 +217,7 @@ int32_t *text_of(a68_obj *elements) {
 // A string of N characters, which TEXT is set to.
 a68_obj *new_text(a68_mut *mut, int64_t n, int32_t **text) {
   a68_row *row = new_whole_row(mut, &a68_ints, n, 1);
-  row->dim[0] = {1, n, 1};
+  row->dim[0] = {1, static_cast<int32_t>(n), 1};
   *text = static_cast<int32_t *>(a68_element(row->elements, row->offset, 4));
   return as_object(row);
 }
@@ -306,11 +297,12 @@ void a68_bad_bound(const a68_obj *row, int k, int64_t sub, const char *file,
   a68_bad_subscript(d.lwb, d.upb, sub, file, line);
 }
 
-a68_obj *a68_make_row(a68_mut *mut, const a68_desc *elem, int dims,
-                      const int64_t *bounds) {
+a68_obj *a68_new_row(a68_mut *mut, const a68_desc *elem, int dims,
+                     const int64_t *bounds) {
   a68_dim dim[A68_MAX_DIMS];
   for (int k = 0; k < dims; k++)
-    dim[k] = {bounds[2 * k], bounds[2 * k + 1], 0};
+    dim[k] = {static_cast<int32_t>(bounds[2 * k]),
+              static_cast<int32_t>(bounds[2 * k + 1]), 0};
   return as_object(new_compact_row(mut, elem, dims, dim));
 }
 
@@ -335,7 +327,8 @@ const a68_desc a68_row_1 = ROW_DESC(1);
 
 void a68_bad_count(int64_t lwb, int64_t upb, int64_t n, const char *file,
                    int line) {
-  check_bounds(0, lwb, upb, a68_dim{1, n, 1}, file, line);
+  check_bounds(0, lwb, upb, a68_dim{1, static_cast<int32_t>(n), 1}, file,
+               line);
 }
 
 void a68_check_bounds(const a68_obj *obj, const int64_t *bounds,
@@ -563,13 +556,15 @@ void a68_trim_bounds(a68_trim *t, int flags, int64_t lower, int64_t upper,
                   static_cast<long long>(upper), static_cast<long long>(d.upb));
     a68_error(file, line, text);
   }
+  // This can be any number if the slice is empty.
   t->offset += (lower - d.lwb) * d.stride;
   if (flags & A68_REVISED) {
     int64_t shift = lower - (flags & A68_AT ? at : 1);
     lower -= shift;
     upper -= shift;
   }
-  t->dim[t->to++] = {lower, upper, d.stride};
+  t->dim[t->to++] = {static_cast<int32_t>(lower), static_cast<int32_t>(upper),
+                     d.stride};
 }
 
 a68_obj *a68_trim_end(a68_mut *mut, a68_trim *t) {

@@ -1,0 +1,110 @@
+{ Rows at the limits of what their headers can hold: the largest and smallest
+  bounds, many dimensions, empty rows and slices, steps in all directions, and
+  sizes around the one from which on the elements are an object of their own. }
+
+begin proc put_int = (int n) void:
+         if n < 0
+         then putchar ("-"); put_digits (-(n % 10)); putchar (REPR (ABS "0" - (n - n % 10 * 10)))
+         else put_digits (n % 10); putchar (REPR (n - n % 10 * 10 + ABS "0"))
+         fi;
+      proc put_digits = (int n) void:
+         if n > 0 then put_digits (n % 10); putchar (REPR (n %* 10 + ABS "0")) fi;
+      proc show = (int n) void: begin put_int (n); putchar (" ") end;
+      proc line = void: puts ("'n");
+
+      int top = max_int, bottom = -max_int - 1;
+
+      proc sum = ([]int a) int:
+         begin int s := 0;
+               if LWB a <= UPB a
+               then for i from LWB a to UPB a do s := (s * 3 + a[i]) %* 1000003 od
+               fi;
+               s
+         end;
+      proc bounds = ([]int a) void:
+         begin show (LWB a); show (UPB a); show (ELEMS a); show (sum (a)) end;
+
+      { The largest and the smallest bounds. }
+      proc high = (int n) []int:
+         begin [top - n + 1 : top]int a;
+               for i to n do a[top - n + i] := i od;
+               a
+         end;
+      proc low = (int n) []int:
+         begin [bottom : bottom + n - 1]int a;
+               for i to n do a[bottom + (i - 1)] := i od;
+               a
+         end;
+      bounds (high (3)); bounds (high (300)); line;
+      bounds (low (3)); bounds (low (300)); line;
+      []int h = high (5), l = low (5);
+      show (h[top]); show (h[top - 4]); show (l[bottom]); show (l[bottom + 4]); line;
+      bounds (h[top - 3 : top - 1]); bounds (h[top - 3 : top - 1 @ top - 2]); line;
+      bounds (l[bottom + 1 : ]); bounds (l[@ top - 4]); line;
+
+      { Empty rows and slices, also with bounds that are far apart. }
+      proc none = (int lower, upper) []int: begin [lower : upper]int a; a end;
+      bounds (none (1, 0)); bounds (none (top, bottom)); bounds (none (5, 2)); line;
+      bounds (h[top : top - 1]); bounds (h[ : top - 4]); line;
+      [1:10, 1:10]int square;
+      for i to 10 do for j to 10 do square[i, j] := i * 100 + j od od;
+      show (2 UPB square[ , 1000000 : 3]); show (1 ELEMS square[2000000000 : 5, ]); line;
+
+      { Sizes around the limit of 1024 bytes, for elements of 4 and 8 bytes. }
+      proc ints = (int n) []int:
+         begin [1:n]int a; for i to n do a[i] := i od; a end;
+      proc longs = (int n) []long long int:
+         begin [0:n]long long int a; for i from 0 to n do a[i] := LENG LENG i od; a end;
+      proc names = (int n) []ref int:
+         begin [1:n]ref int a; for i to n do a[i] := heap int := i od; a end;
+      for n from 254 to 258 do show (sum (ints (n))) od; line;
+      for n from 125 to 129
+      do []long long int a = longs (n);
+         []ref int b = names (n);
+         int s := 0;
+         for i to n do s +:= SHORTEN SHORTEN a[i] - b[i] od;
+         show (s); show (UPB a); show (ELEMS b)
+      od;
+      line;
+
+      { Many dimensions, and slices of them in each direction. }
+      proc cube = (int k) [, , , , ]int:
+         begin [1:2, 0:2, -1:2, 1:2, 3:4]int c;
+               int n := k;
+               for a to 2 do for b from 0 to 2 do for d from -1 to 2 do for e to 2 do for f from 3 to 4
+               do c[a, b, d, e, f] := (n +:= 1) od od od od od;
+               c
+         end;
+      [, , , , ]int c = cube (1000);
+      show (ELEMS c); show (3 LWB c); show (5 UPB c); line;
+      bounds (c[ , 1, 0, 2, 3]); bounds (c[2, , 0, 2, 3]); bounds (c[2, 1, , 2, 3]);
+      bounds (c[2, 1, 0, , 3]); bounds (c[2, 1, 0, 2, ]); line;
+      [, ]int part = c[2, , 0 : 1, 1, 4];
+      show (1 UPB part); show (2 UPB part); show (part[0, 1]); show (part[2, 2]);
+      bounds (part[ , 2]); bounds (part[2, ]); line;
+      bounds (square[ , 3]); bounds (square[7, ]); bounds (square[2:4, 9]); line;
+
+      { Rows in rows and structures, strings, and names of parts of rows. }
+      mode Item = struct (string text, [1:3]int three, ref []int part);
+      [1:20]Item items;
+      for i to 20
+      do heap [1:6]int six;
+         for k to 6 do six[k] := i * k od;
+         items[i] := ("ab" * (i %* 4) + REPR (ABS "a" + i), (i, i + 1, i + 2), six[2:4])
+      od;
+      { Enough for some collections. }
+      int check := 0;
+      for i to 30000 do check := (check + sum (high (i %* 9 + 1)) + sum (ints (i %* 300))) %* 1000003 od;
+      show (check);
+      for i by 6 to 20
+      do puts (text of items[i]); putchar (" ");
+         show (sum (three of items[i])); show (sum (part of items[i]))
+      od;
+      line;
+      ref []int middle = (part of items[20])[2:3];
+      middle[1] := 7;
+      bounds (part of items[20]); show (ELEMS middle); line;
+      string letters := "";
+      for i to 600 do letters +:= REPR (ABS "a" + i %* 26) od;
+      show (UPB letters); puts (letters[298:303]); puts (letters[600:600 @ top] + "!"); line
+end

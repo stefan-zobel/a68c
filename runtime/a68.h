@@ -222,9 +222,45 @@ A68_NORETURN void a68_bad_bound(const a68_obj *row, int k, int64_t sub,
 A68_NORETURN void a68_bad_subscript(int64_t lwb, int64_t upb, int64_t sub,
                                     const char *file, int line);
 
+/* Larger rows have elements of their own: then the collector does not look
+   into them if they have no pointers. */
+#define A68_MAX_JOINED_BYTES 1024
+
+/* A joined row of N elements, which are zero.  The dimensions are not set. */
+A68_INLINE a68_row *a68_joined_row(a68_mut *mut, const a68_desc *elem,
+                                   int64_t n, int dims) {
+  int64_t offset = a68_joined_offset(dims, elem->elem);
+  a68_obj *obj = (a68_obj *)gc_allocate(
+      mut, a68_elements_size(offset + n, elem->elem), GC_ALLOCATION_TAGGED);
+  a68_row *row = (a68_row *)obj;
+  row->header = (uintptr_t)elem | A68_LIVE | A68_JOINED;
+  row->elements = obj;
+  row->offset = (int32_t)offset;
+  row->count = (uint32_t)n;
+  row->dims = (uint16_t)dims;
+  return row;
+}
+
 /* A new row; the elements are zero.  BOUNDS has DIMS pairs. */
-a68_obj *a68_make_row(a68_mut *mut, const a68_desc *elem, int dims,
-                      const int64_t *bounds);
+a68_obj *a68_new_row(a68_mut *mut, const a68_desc *elem, int dims,
+                     const int64_t *bounds);
+
+/* The same; small rows of one dimension are allocated in line. */
+A68_INLINE a68_obj *a68_make_row(a68_mut *mut, const a68_desc *elem, int dims,
+                                 const int64_t *bounds) {
+  if (dims == 1) {
+    int64_t lwb = bounds[0], upb = bounds[1];
+    int64_t n = upb < lwb ? 0 : upb - lwb + 1;
+    if (n * elem->elem <= A68_MAX_JOINED_BYTES) {
+      a68_row *row = a68_joined_row(mut, elem, n, 1);
+      row->dim[0].lwb = (int32_t)lwb;
+      row->dim[0].upb = (int32_t)upb;
+      row->dim[0].stride = 1;
+      return (a68_obj *)row;
+    }
+  }
+  return a68_new_row(mut, elem, dims, bounds);
+}
 a68_obj *a68_empty_row(a68_mut *mut, const a68_desc *elem, int dims);
 a68_obj *a68_copy_row(a68_mut *mut, a68_obj *row, const a68_desc *elem);
 /* Store the elements of FROM, a row that nothing else uses, in those of TO,
@@ -309,8 +345,8 @@ A68_INLINE a68_obj *a68_row_at(a68_mut *mut, void *place, int64_t room,
   row->spare = 0;
   row->dims = 1;
   row->count = 0;
-  row->dim[0].lwb = lwb;
-  row->dim[0].upb = upb;
+  row->dim[0].lwb = (int32_t)lwb;
+  row->dim[0].upb = (int32_t)upb;
   row->dim[0].stride = 1;
   elements->header = (uintptr_t)elem | A68_LIVE;
   elements->s[0].l = n;
@@ -336,7 +372,7 @@ const a68_dim *a68_dimension(const a68_obj *row, int32_t k, const char *file,
                              int line);
 
 A68_INLINE int32_t a68_length(const a68_dim *d) {
-  return d->upb < d->lwb ? 0 : (int32_t)(d->upb - d->lwb + 1);
+  return d->upb < d->lwb ? 0 : (int32_t)((int64_t)d->upb - d->lwb + 1);
 }
 
 A68_INLINE a68_obj *a68_location(a68_mut *mut, a68_obj *value) {
@@ -351,7 +387,7 @@ A68_INLINE int64_t a68_index(const a68_obj *row, int k, int32_t sub,
   const a68_dim *d = &((const a68_row *)row)->dim[k];
   if (A68_UNLIKELY(sub < d->lwb || sub > d->upb))
     a68_bad_bound(row, k, sub, file, line);
-  return (sub - d->lwb) * d->stride;
+  return ((int64_t)sub - d->lwb) * d->stride;
 }
 
 /* The object and the place of the element with an index that is not relative
@@ -386,7 +422,7 @@ A68_INLINE a68_kept_row a68_keep(a68_obj *obj) {
     kept.first = (char *)a68_element(row->elements, row->offset,
                                      a68_desc_of(row->elements)->elem);
     kept.lwb = row->dim[0].lwb;
-    kept.n = (uint64_t)(row->dim[0].upb - row->dim[0].lwb + 1);
+    kept.n = (uint64_t)((int64_t)row->dim[0].upb - row->dim[0].lwb + 1);
   }
   return kept;
 }
