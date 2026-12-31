@@ -14,6 +14,7 @@ import java.util.Set;
 import a68j.front.A68;
 import a68j.front.Attribute;
 import a68j.front.Moid;
+import a68j.front.MoidsCheck;
 import a68j.front.Node;
 import a68j.front.Pack;
 import a68j.front.Tag;
@@ -56,6 +57,7 @@ public final class CGen {
     final PartialCalls partialCalls = new PartialCalls(this);
     final FormatTexts formatTexts = new FormatTexts(this);
     final Straightening straightening = new Straightening(this);
+    final ForeignC foreignC = new ForeignC(this);
 
     /** The routine that is being generated. */
     Routine cur;
@@ -783,6 +785,12 @@ public final class CGen {
                 yield temp(JType.PROC, "a68_proc(mut, (void *)" + function(r) + ", fr)");
             }
             case FORMAT_TEXT -> formatTexts.formatText(p);
+            case FORMAL_HOLE -> {
+                if (MoidsCheck.isJavaHole(p)) {
+                    throw new Unsupported(p, "nest Java");
+                }
+                yield foreignC.hole(p);
+            }
             case DEREFERENCING -> units.dereferencing(p);
             case PROCEDURING -> clauses.proceduring(p);
             case DEPROCEDURING -> units.deproceduring(p);

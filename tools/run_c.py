@@ -3,9 +3,9 @@
 compare the results with those of native ga68, as run_jvm.py does for the JVM
 back end.  Programs without a native result are compared with the file
 NAME.out next to them, the output of the JVM back end (tests/c).  A file
-NAME.in next to a program is its standard input.  The modules that a program
-needs are compiled too: those in backend/lib and those named in its
-{ dg-modules } mark.
+NAME.in next to a program is its standard input, and a file NAME.c has the C
+functions that it uses (nest C).  The modules that a program needs are compiled
+too: those in backend/lib and those named in its { dg-modules } mark.
 
 First build the compiler (backend/build.sh) and the runtime (see
 runtime/CMakeLists.txt).  Then, for example:
@@ -160,12 +160,8 @@ class Compiler:
         for m in names:
             src = modtest.module_source(f, m)
             opts = ["-I" + path] + run_jvm.opts_for(src)
-            # The JVM back end writes the export data.
-            p = subprocess.run([self.java, "-XX:TieredStopAtLevel=1", "-cp", self.classes, "a68j.jvm.Compile"]
-                               + opts + [src, "-d", path], capture_output=True)
             c = os.path.join(path, m + ".c")
-            if p.returncode == 0:
-                p = self.to_c(src, c, opts)
+            p = self.to_c(src, c, opts + ["-d", path])
             if p.returncode:
                 raise frontend_failure(m + ": ", p)
             with open(c, encoding="latin-1") as x:
@@ -173,8 +169,10 @@ class Compiler:
             own[name] = [self.object(c, opt, name)] + self.objects(c, opt, own)
         return path, own
 
-    def to_exe(self, src, out, opt, own):
-        cmd = self.options(opt) + [src] + self.objects(src, opt, own) + self.libs + ["-o", out]
+    def to_exe(self, src, out, opt, own, foreign=()):
+        """Compile and link the C file SRC with the C files and the options of the linker in FOREIGN."""
+        foreign = list(foreign)
+        cmd = self.options(opt) + [src] + foreign + self.objects(src, opt, own) + self.libs + ["-o", out]
         if self.msvc:
             # The linker does not look for the main function in a library
             # unless it knows the subsystem.
@@ -197,6 +195,8 @@ def main():
     ap.add_argument("--repeat", type=int, default=1, help="run every program that often with each setting")
     ap.add_argument("-O", dest="opt", default="2", help="the optimization level of the C compiler")
     ap.add_argument("--keep", help="keep the C files and the programs in this directory")
+    ap.add_argument("--link", action="append", default=[],
+                    help="a C file, a library or an option for the C compiler; can be repeated")
     ap.add_argument("--timeout", type=float, default=60)
     ap.add_argument("-j", type=int, default=os.cpu_count())
     ap.add_argument("-v", action="store_true", help="print the unsupported programs too")
@@ -218,7 +218,8 @@ def main():
             p = compiler.to_c(f, c, (["-I" + path] if path else []) + modtest.module_map_opts(f) + run_jvm.opts_for(f))
             if p.returncode:
                 raise frontend_failure("", p)
-            p = compiler.to_exe(c, exe, "-O" + a.opt, own)
+            source = os.path.splitext(f)[0] + ".c"
+            p = compiler.to_exe(c, exe, "-O" + a.opt, own, ([source] if os.path.exists(source) else []) + a.link)
         except Failure as e:
             return None, *e.args
         if p.returncode:

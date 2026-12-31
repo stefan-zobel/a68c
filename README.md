@@ -19,9 +19,9 @@ This is an experiment and not complete:
 - **Supported:** the primitive modes, structures, names, rows and strings,
   united modes, procedures, partial parametrization, loops, choices, labels
   and jumps, format texts (with the option `-fformats`), parallel clauses with
-  threads and semaphores (with the option `-fpar-threads`), modules, and the
-  bundled modules that do not use Java: `Genie_Transput`, `Genie_Formats` and
-  `Texts`.
+  threads and semaphores (with the option `-fpar-threads`), C functions and
+  variables ([`nest C`](docs/nest-c.md)), modules, and the bundled modules
+  that do not use Java: `Genie_Transput`, `Genie_Formats` and `Texts`.
 - **Missing:** the option `-fgenie` and the bundled modules that use Java, such
   as `Lists` and `Hashmaps`. The compiler reports what it does not support.
 - **Tests:** all 450 programs of the ga68 test suite in `tests/ga68/execute`
@@ -353,6 +353,7 @@ The detailed documentation is in `docs/`:
 - `docs/libraries-and-startup.md`: module libraries as jars.
 - `docs/optimizations.md`: optimizations.
 - `docs/java-modules.md`: Java interop and the bundled modules.
+- `docs/nest-c.md`: C functions and variables (a68c only).
 - `docs/genie-transput.md`: the bundled module `Genie_Transput` (`print`, `newline`, ...).
 - `docs/texts.md`: the bundled module `Texts` (string functions).
 - `docs/regex.md`: the bundled module `Regex` (regular expressions, a68j only).

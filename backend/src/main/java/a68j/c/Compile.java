@@ -19,7 +19,8 @@ import a68j.jvm.Gen;
 /**
  * Compiles a particular program to C:
  * {@code java -cp a68j-backend.jar a68j.c.Compile [options] file.a68 -o file.c}.
- * The options are those of a68j.jvm.Compile that concern the language. The
+ * The options are those of a68j.jvm.Compile that concern the language, and
+ * {@code -d DIR}: write the export data of a module to DIR/file.m68. The
  * status is 1 for an error in the program, and 3 if it uses something that
  * this back end does not support yet.
  */
@@ -41,6 +42,7 @@ public final class Compile {
         A68 a68 = new A68();
         String file = null;
         String output = null;
+        String exports = null;
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
             switch (arg) {
@@ -58,6 +60,8 @@ public final class Compile {
                 default -> {
                     if (arg.equals("-o") && i + 1 < args.length) {
                         output = args[++i];
+                    } else if (arg.equals("-d") && i + 1 < args.length) {
+                        exports = args[++i];
                     } else if (arg.startsWith("-I") && arg.length() > 2) {
                         a68.includePaths.add(arg.substring(2));
                     } else if (arg.startsWith("-fmodules-map=")) {
@@ -98,7 +102,12 @@ public final class Compile {
             if (a68.job.errorCount != 0) {
                 return 1;
             }
+            byte[] data = exports == null ? null : a68j.front.Exports.doExports(a68, a68.job.topNode);
             Files.writeString(Path.of(output), new CGen(a68, file).compile());
+            if (data != null) {
+                String name = Path.of(file).getFileName().toString().replaceFirst("\\.a68$", "");
+                Files.write(Path.of(exports, name + ".m68"), data);
+            }
             return 0;
         } catch (Diagnostics.ScanError e) {
             diagnostics(a68);

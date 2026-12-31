@@ -1,0 +1,23 @@
+add 42 -2147483648
+short -32768 -128
+long 8000000000
+bits 255 ok
+real 2.50 .2500
+bool FT
+char bå
+sqrt 1.500
+sum 0 97 297 8364
+columns abcxyz row by
+fields pqref
+greeting Grüße 5, nothing 0
+swap 2 1
+elements 30 2 10 20
+heap 2 7
+scale T 6.00 F
+variables 12 42 13
+ratio 2.50, target 50 42
+names 99 same same nil nil
+row 100
+operator 11
+values 10 2 16
+list 9753000

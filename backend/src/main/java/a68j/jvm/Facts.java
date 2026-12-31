@@ -124,6 +124,16 @@ public final class Facts {
         return t == null ? null : g.staticProcs.get(t);
     }
 
+    /** The formal hole for C of T if it is a procedure or operator declared with one, or null. */
+    public Node foreignProc(Tag t) {
+        return t == null ? null : g.foreignProcs.get(t);
+    }
+
+    /** What the formal hole P names. */
+    public static String holeText(Node p) {
+        return GenJava.denotation(p);
+    }
+
     /** Whether the variable T gets its location when its range is entered. */
     public static boolean cellAtEntry(Tag t) {
         return GenDecls.cellAtEntry(t);

@@ -111,7 +111,7 @@ final class Capture {
                     addValueConst(g, t);
                 }
             }
-            if (g.a68.options().nestJava && (p.attribute == Attribute.IDENTITY_DECLARATION
+            if ((p.attribute == Attribute.IDENTITY_DECLARATION
                     || p.attribute == Attribute.PROCEDURE_DECLARATION || p.attribute == Attribute.OPERATOR_DECLARATION
                     || p.attribute == Attribute.BRIEF_OPERATOR_DECLARATION)) {
                 // proc (int) int f = nest Java "...": calls of f go directly to Java.
@@ -120,9 +120,9 @@ final class Capture {
                 for (Node q : defs) {
                     Node hole = q.next == null || q.next.next == null ? null : GenUnits.strip(q.next.next);
                     if (q.tag != null && hole != null && hole.attribute == Attribute.FORMAL_HOLE
-                            && a68j.front.MoidsCheck.isJavaHole(hole) && hole.type != null
+                            && hole.type != null
                             && JType.base(hole.type).attribute == Attribute.PROC_SYMBOL) {
-                        g.javaProcs.put(q.tag, hole);
+                        (a68j.front.MoidsCheck.isJavaHole(hole) ? g.javaProcs : g.foreignProcs).put(q.tag, hole);
                     }
                 }
             }

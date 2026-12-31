@@ -90,6 +90,11 @@ final class Units {
 
     /** Call the procedure or operator that ID denotes: directly, if it is one with a routine text. */
     private String callTag(Node id, List<Node> args, Node at) {
+        Node hole = g.facts.foreignProc(id.tag);
+        if (hole != null) {
+            Moid mode = JType.base(id.tag.type);
+            return invoke(g.foreignC.caller(hole) + "(mut, 0" + arguments(args, mode) + ")", mode.sub, at);
+        }
         Node text = g.facts.staticProc(id.tag);
         Routine r = text == null ? null : g.facts.routineOf(text);
         if (r == null || !g.encloses(r.parent)) {

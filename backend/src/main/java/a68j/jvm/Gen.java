@@ -319,6 +319,8 @@ public final class Gen {
      * Java method directly (GenJava#directCall).
      */
     final Map<Tag, Node> javaProcs = new IdentityHashMap<>();
+    /** The same for formal holes for C, which only the C back end supports. */
+    final Map<Tag, Node> foreignProcs = new IdentityHashMap<>();
     /**
      * Identities and parameters of a row, structure or union mode: they hold
      * values that no name refers to (they got a copy, or a value that is not

@@ -562,6 +562,22 @@ void a68_down(a68_mut *mut, a68_obj *sema, const char *file, int line);
 void a68_enter_module(a68_mut *mut);
 void a68_leave_module(void);
 
+/* --- C functions and variables -------------------------------------------
+
+   What the formal holes for C need. */
+
+/* The symbol of the C function or variable NAME, a string. */
+#define A68_C_SYMBOL(name) A68_C_PREFIX(__USER_LABEL_PREFIX__) name
+#define A68_C_PREFIX(prefix) A68_C_STRING(prefix)
+#define A68_C_STRING(prefix) #prefix
+
+/* The name of the C object at ADDRESS, of 4 or 8 bytes; NIL for a null
+   pointer. */
+a68_obj *a68_foreign_name(a68_mut *mut, void *address, uint32_t size);
+/* The string TEXT, or a copy of it if its characters are in structures or
+   behind names. */
+a68_obj *a68_foreign_text(a68_mut *mut, a68_obj *text);
+
 /* --- Integers ------------------------------------------------------------- */
 
 A68_INLINE int32_t a68_add_i(int32_t a, int32_t b) {

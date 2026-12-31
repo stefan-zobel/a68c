@@ -631,6 +631,30 @@ a68_obj *a68_string(a68_mut *mut, const int32_t *text, int64_t n) {
   return string;
 }
 
+a68_obj *a68_foreign_text(a68_mut *mut, a68_obj *text) {
+  return as_row(text)->path ? a68_copy_row(mut, text, &a68_ints) : text;
+}
+
+// The elements that the names of C variables of 4 and of 8 bytes refer to.
+static struct {
+  uintptr_t header;
+  int64_t count, first;
+} a68_foreign_elements[] = {
+    {reinterpret_cast<uintptr_t>(&a68_ints) | A68_LIVE, A68_FOREIGN, 0},
+    {reinterpret_cast<uintptr_t>(&a68_longs) | A68_LIVE, A68_FOREIGN, 0}};
+
+a68_obj *a68_foreign_name(a68_mut *mut, void *address, uint32_t size) {
+  if (!address)
+    return nullptr;
+  auto &elements = a68_foreign_elements[size == 8];
+  a68_obj *name = a68_new(mut, &a68_elem_name);
+  name->s[0].p = &elements;
+  name->s[1].l = (reinterpret_cast<intptr_t>(address) -
+                  reinterpret_cast<intptr_t>(&elements.first)) /
+                 static_cast<int32_t>(size);
+  return name;
+}
+
 a68_obj *a68_concat(a68_mut *mut, a68_obj *a, a68_obj *b) {
   int64_t n = text_length(a), m = text_length(b);
   int32_t *to;

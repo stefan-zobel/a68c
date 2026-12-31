@@ -44,6 +44,9 @@
    - names of the elements of rows (a68_elem_name): the elements and an
      index.  The name of an element that is a structure is the pointer to that
      structure instead.
+   - names of C variables: names of elements of a68_foreign_elements, a
+     static object with the length A68_FOREIGN, with an index that leads to
+     the address of the variable.
    - procedures (a68_proc_desc): the function and its environment.
    - frames: slot 0 is the frame of the enclosing routine, followed by the
      values that inner routines use. */
@@ -120,6 +123,7 @@ typedef struct a68_row {
 } a68_row;
 
 #define A68_THROUGH_NAME 0xffff
+#define A68_FOREIGN (-1)
 #define A68_MAX_DIMS 8
 #define A68_ROW_SLOTS(dims) ((28 + 12 * (dims) + 7) / 8)
 

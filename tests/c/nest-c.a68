@@ -1,0 +1,102 @@
+{ Formal holes for C: functions and variables of nest-c.c. }
+begin
+   proc line = (string s) void: puts (s + "'n");
+   proc num = (int i) string: whole (i, 0);
+
+   { Numbers, characters and truth values of all sizes. }
+   proc (int, int) int add = nest C "nc_add";
+   proc (short int) short int next_short = nest C "nc_next_short";
+   proc (short short int) short short int next_byte = nest C "nc_next_byte";
+   proc (long int) long int twice = nest C "nc_twice";
+   proc (bits) bits invert = nest C "nc_invert";
+   proc (long bits) long bits long_invert = nest C "nc_long_invert";
+   proc (real) real half = nest C "nc_half";
+   proc (long real) long real long_half = nest C "nc_long_half";
+   proc (bool) bool negate = nest C "nc_negate";
+   proc (char) char next_char = nest C "nc_next_char";
+   line ("add " + num (add (40, 2)) + " " + num (add (max_int, 1)));
+   line ("short " + num (LENG next_short (SHORTEN 32767)) + " " + num (LENG LENG next_byte (SHORTEN SHORTEN 127)));
+   line ("long " + whole (twice (long 4000000000), 0));
+   line ("bits " + num (ABS (invert (16rffffff00))) + " " + (long_invert (long 16r0) = NOT long 16r0 | "ok" | "wrong"));
+   line ("real " + fixed (half (5.0), 0, 2) + " " + fixed (long_half (long 0.5), 0, 4));
+   line ("bool " + (negate (true) | "T" | "F") + (negate (false) | "T" | "F"));
+   line ("char " + next_char ("a") + next_char (REPR 228));
+
+   { A function of the C library, whose header the generated code includes. }
+   proc (long real) long real c_sqrt = nest C "sqrt";
+   line ("sqrt " + fixed (c_sqrt (long 2.25), 0, 3));
+
+   { Strings, also those whose characters do not lie one after the other. }
+   proc (string) int sum = nest C "nc_sum";
+   proc (string, string) string join = nest C "nc_join";
+   proc string greeting = nest C "nc_greeting";
+   proc string nothing = nest C "nc_nothing";
+   string s := "abcdef";
+   line ("sum " + num (sum ("")) + " " + num (sum ("a")) + " " + num (sum (s[2:4])) + " " + num (sum (REPR 8364)));
+   [1:3, 1:2] char m := (("a", "x"), ("b", "y"), ("c", "z"));
+   line ("columns " + join (m[,1], m[,2]) + " row " + join (m[2,], ""));
+   [1:3] struct (int n, char c) r := ((1, "p"), (2, "q"), (3, "r"));
+   line ("fields " + join (c of r, s[5:6]));
+   line ("greeting " + greeting + " " + num (UPB greeting) + ", nothing " + num (UPB nothing));
+
+   { Names: of variables, elements, fields and in the heap; and NIL. }
+   proc (ref int, ref int) void swap = nest C "nc_swap";
+   proc (ref long real, int) bool scale = nest C "nc_scale";
+   int i := 1, j := 2;
+   swap (i, j);
+   line ("swap " + num (i) + " " + num (j));
+   [1:3] int a := (10, 20, 30);
+   swap (a[1], a[3]);
+   swap (a[2], n of r[2]);
+   line ("elements " + num (a[1]) + " " + num (a[2]) + " " + num (a[3]) + " " + num (n of r[2]));
+   ref int h = heap int := 7;
+   swap (h, i);
+   line ("heap " + num (h) + " " + num (i));
+   long real x := long 1.5;
+   line ("scale " + (scale (x, 4) | "T" | "F") + " " + fixed (x, 0, 2) + " " + (scale (nil, 4) | "T" | "F"));
+
+   { C variables. }
+   int constant = nest C "nc_constant";
+   ref int counter = nest C "&nc_counter";
+   ref int same_counter = nest C "&nc_counter";
+   ref long real ratio = nest C "&nc_ratio";
+   ref int target = nest C "nc_pointer";
+   ref int no_target = nest C "nc_null";
+   proc void count = nest C "nc_count";
+   proc ref int counter_name = nest C "nc_counter_name";
+   proc ref int no_name = nest C "nc_no_name";
+   counter +:= 1;
+   count;
+   line ("variables " + num (constant) + " " + num (counter) + " " + num (target));
+   target := 50;
+   ratio := ratio * long 2.0;
+   line ("ratio " + fixed (ratio, 0, 2) + ", target " + num (target) + " " + num (counter));
+   counter_name := 99;
+   line ("names " + num (counter) + " " + (counter is same_counter | "same" | "other") + " "
+         + (counter_name is counter | "same" | "other") + " " + (no_target is nil | "nil" | "?") + " "
+         + (no_name is nil | "nil" | "?"));
+   ref [] int as_row = counter;
+   as_row[1] +:= 1;
+   line ("row " + num (counter));
+
+   { Operators and procedures as values. }
+   op (int, int) int ADDC = nest C "nc_add";
+   prio ADDC = 6;
+   line ("operator " + num (3 ADDC 4 * 2));
+   proc apply = (proc (int, int) int f, int n) int: f (n, n);
+   proc (int, int) int f := add;
+   line ("values " + num (apply (add, 5)) + " " + num (f (1, 1)) + " " + num (apply (nest C "nc_add", 8)));
+
+   { Names of C variables in the heap while the collector works. }
+   mode Node = struct (ref int name, ref Node next);
+   ref Node list := nil;
+   for k to 20000 do
+      list := heap Node := ((ODD k | counter | heap int := k), (k MOD 1000 = 1 | nil | list));
+      string t = join (greeting, whole (k, 0));
+      if sum (t) /= sum (greeting) + sum (whole (k, 0)) then line ("wrong sum") fi
+   od;
+   counter := 5;
+   int total := 0;
+   while ref Node (list) isnt nil do total +:= name of list; list := next of list od;
+   line ("list " + num (total))
+end

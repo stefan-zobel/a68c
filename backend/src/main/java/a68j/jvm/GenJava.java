@@ -329,7 +329,7 @@ final class GenJava {
     }
 
     /** The string of the formal hole P. */
-    private static String denotation(Node p) {
+    static String denotation(Node p) {
         Node q = p.sub;
         while (q != null && q.attribute != Attribute.TERTIARY) {
             q = q.next;
