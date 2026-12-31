@@ -245,7 +245,7 @@ final class Operators {
             String name = g.unit(lhs);
             String old = g.units.value(name, lhs, m, p);
             String v = apply(assigning, old, m, g.adjust(g.unit(rhs), Gen.mode(rhs), rm, rhs), rm, m, p);
-            g.units.assign(name, g.units.isOwnLocation(lhs), v, m, p);
+            g.units.assign(name, g.units.holder(lhs), v, m, p);
             return name;
         }
         if ((n.equals("+=:") || n.equals("PLUSTO")) && JType.of(g.a68, rm) == JType.REF) {
@@ -254,7 +254,7 @@ final class Operators {
             String a = operand(lhs, lm);
             String name = g.unit(rhs);
             String sum = apply("+", a, lm, g.units.value(name, rhs, m, p), m, m, p);
-            g.units.assign(name, g.units.isOwnLocation(rhs), sum, m, p);
+            g.units.assign(name, g.units.holder(rhs), sum, m, p);
             return name;
         }
         String method = Facts.mangle(n) + "_" + g.facts.code(lm) + "_" + g.facts.code(rm);

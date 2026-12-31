@@ -241,6 +241,21 @@ a68_obj *appended(a68_mut *mut, a68_obj *elements, int64_t n) {
   return string;
 }
 
+// The bounds of dimension K in an assignation.
+void check_bounds(int k, int64_t lwb, int64_t upb, const a68_dim &from,
+                  const char *file, int line) {
+  if (lwb == from.lwb && upb == from.upb)
+    return;
+  char text[192];
+  std::snprintf(text, sizeof text,
+                "multiple bounds mismatch in assignation: dim %d: "
+                "[%lld:%lld] /= [%lld:%lld]",
+                k + 1, static_cast<long long>(lwb), static_cast<long long>(upb),
+                static_cast<long long>(from.lwb),
+                static_cast<long long>(from.upb));
+  a68_error(file, line, text);
+}
+
 }  // namespace
 
 extern "C" {
@@ -285,24 +300,19 @@ a68_obj *a68_copy_row(a68_mut *mut, a68_obj *obj, const a68_desc *elem) {
   return as_object(copy);
 }
 
+void a68_check_bounds(const a68_obj *obj, const int64_t *bounds,
+                      const char *file, int line) {
+  const a68_row *row = as_row(obj);
+  for (int k = 0; k < dims_of(row); k++)
+    check_bounds(k, bounds[2 * k], bounds[2 * k + 1], row->dim[k], file, line);
+}
+
 void a68_assign_row(a68_mut *mut, a68_obj *to_obj, a68_obj *from_obj,
                     const a68_desc *elem, const char *file, int line) {
   a68_row *to = as_row(to_obj), *from = as_row(from_obj);
   int dims = dims_of(from);
-  for (int k = 0; k < dims; k++) {
-    const a68_dim &t = to->dim[k], &f = from->dim[k];
-    if (t.lwb != f.lwb || t.upb != f.upb) {
-      char text[192];
-      std::snprintf(text, sizeof text,
-                    "multiple bounds mismatch in assignation: dim %d: "
-                    "[%lld:%lld] /= [%lld:%lld]",
-                    k + 1, static_cast<long long>(t.lwb),
-                    static_cast<long long>(t.upb),
-                    static_cast<long long>(f.lwb),
-                    static_cast<long long>(f.upb));
-      a68_error(file, line, text);
-    }
-  }
+  for (int k = 0; k < dims; k++)
+    check_bounds(k, to->dim[k].lwb, to->dim[k].upb, from->dim[k], file, line);
   int64_t n = count(from);
   uint32_t size = elem->elem;
   if (!elem->npointers && is_contiguous(from) && is_contiguous(to)) {
@@ -379,13 +389,8 @@ void *a68_locate(a68_row *row, int64_t i, a68_obj **holder) {
 
 void *a68_find_elem(a68_obj *row, int32_t sub, uint32_t size,
                     const char *file, int line) {
+  a68_check(row, file, line);
   return a68_elem_at(row, a68_index(row, 0, sub, file, line), size);
-}
-
-void *a68_find_elem_variable(a68_obj *location, int32_t sub, uint32_t size,
-                             const char *file, int line) {
-  auto row = *static_cast<a68_obj **>(a68_at(location, file, line));
-  return a68_find_elem(row, sub, size, file, line);
 }
 
 a68_obj *a68_elem_ref(a68_mut *mut, a68_obj *obj, int64_t i) {

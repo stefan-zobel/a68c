@@ -141,43 +141,67 @@ final class Units {
     // Names.
     // ------------------------------------------------------------------
 
-    /** Whether P is a variable whose name is its own location, so that it needs no checks. */
-    boolean isOwnLocation(Node p) {
+    /** What the C value of a unit that yields a name is. */
+    enum Holder {
+        /** Any name, which must be checked. */
+        NAME,
+        /** The location of a variable, which needs no checks. */
+        LOCATION,
+        /** The row itself, in the C variable of a row variable without a location; 0 before its declaration. */
+        ROW
+    }
+
+    Holder holder(Node p) {
         Node s = Facts.strip(p);
-        return s.attribute == Attribute.IDENTIFIER && g.ownLocations.contains(s.tag);
+        return s.attribute != Attribute.IDENTIFIER ? Holder.NAME : holder(s.tag);
+    }
+
+    Holder holder(Tag t) {
+        return g.ownLocations.contains(t) ? Holder.LOCATION
+                : g.facts.isDirectRow(t) ? Holder.ROW : Holder.NAME;
+    }
+
+    private boolean isOwnLocation(Node p) {
+        return holder(p) == Holder.LOCATION;
     }
 
     /** The place that NAME, of a mode REF M with values of the type T, refers to, as a C lvalue. */
-    private String slot(String name, boolean own, JType t, Node at) {
-        return own ? name + "->s[0]." + CGen.member(t)
-                : CGen.place(t, "a68_at(" + name + ", " + g.where(at) + ")");
+    private String slot(String name, Holder holder, JType t, Node at) {
+        return switch (holder) {
+            case LOCATION -> name + "->s[0]." + CGen.member(t);
+            case NAME -> CGen.place(t, "a68_at(" + name + ", " + g.where(at) + ")");
+            case ROW -> checked(name, at);
+        };
     }
 
     /** Store the value of the unit SOURCE in the location NAME for values of mode M. */
-    void assignUnit(String name, boolean own, Node source, Moid m, Node at) {
+    void assignUnit(String name, Holder holder, Node source, Moid m, Node at) {
         Moid sm = Gen.mode(source);
         String v = g.unit(source);
         if (g.type(sm, at) == JType.ROW || g.type(sm, at) == JType.UNION) {
             v = g.own(v, source, sm);
             if (g.type(sm, at) == JType.ROW && !g.rows.isFlexible(m)) {
-                g.rows.assign(value(name, own, m, at), v, m, at);
+                g.rows.assign(value(name, holder, m, at), v, m, at);
                 return;
             }
         }
-        assign(name, own, v, sm, at);
+        assign(name, holder, v, sm, at);
     }
 
     /**
-     * Store VALUE of mode M in the location NAME; OWN: see
-     * {@link #isOwnLocation}. A row, which nothing else may hold, replaces
-     * the old one.
+     * Store VALUE of mode M in the location NAME. A row, which nothing else
+     * may hold, replaces the old one.
      */
-    void assign(String name, boolean own, String value, Moid m, Node at) {
+    void assign(String name, Holder holder, String value, Moid m, Node at) {
         JType t = g.type(m, at);
-        if (t == JType.STRUCT) {
+        boolean own = holder == Holder.LOCATION;
+        if (holder == Holder.ROW) {
+            g.line(checked(name, at) + ";");
+            g.line(name + " = " + value + ";");
+        } else if (t == JType.STRUCT) {
             g.line("a68_assign_struct(mut, " + (own ? name : checked(name, at)) + ", " + value + ");");
         } else if (t.isPrimitive()) {
-            g.line(slot(name, own, t, at) + " = " + value + ";");
+            g.line(slot(name, holder, t, at) + " = " + value + ";");
         } else {
             String base = own ? name : g.temp(JType.REF, "a68_base(" + name + ", " + g.where(at) + ")");
             g.line("a68_store(mut, " + base + ", " + (own ? "&" + name + "->s[0]"
@@ -190,12 +214,12 @@ final class Units {
     }
 
     /** The value that NAME refers to, of mode M. */
-    private String value(String name, boolean own, Moid m, Node at) {
+    private String value(String name, Holder holder, Moid m, Node at) {
         JType t = g.type(m, at);
         if (t == JType.STRUCT) {
-            return own ? name : g.temp(t, checked(name, at));
+            return holder == Holder.LOCATION ? name : g.temp(t, checked(name, at));
         }
-        return g.temp(t, slot(name, own, t, at));
+        return g.temp(t, slot(name, holder, t, at));
     }
 
     /** destination := source; the value is the destination, if it is WANTED. */
@@ -235,7 +259,7 @@ final class Units {
             return null;
         }
         String name = g.unit(destination);
-        assignUnit(name, isOwnLocation(destination), source, JType.base(Gen.mode(destination)).sub, p);
+        assignUnit(name, holder(destination), source, JType.base(Gen.mode(destination)).sub, p);
         return name;
     }
 
@@ -318,12 +342,12 @@ final class Units {
         if (s.attribute == Attribute.SLICE && g.facts.isElement(s)) {
             return g.rows.element(s, p.type);
         }
-        return value(g.unit(p.sub), isOwnLocation(p.sub), p.type, p);
+        return value(g.unit(p.sub), holder(p.sub), p.type, p);
     }
 
     /** The value of the location NAME, for the assigning operators. */
     String value(String name, Node unit, Moid m, Node at) {
-        return value(name, isOwnLocation(unit), m, at);
+        return value(name, holder(unit), m, at);
     }
 
     String voiding(Node p) {

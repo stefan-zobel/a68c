@@ -197,6 +197,9 @@ a68_obj *a68_copy_row(a68_mut *mut, a68_obj *row, const a68_desc *elem);
    which must have the same bounds. */
 void a68_assign_row(a68_mut *mut, a68_obj *to, a68_obj *from,
                     const a68_desc *elem, const char *file, int line);
+/* An error unless ROW has the BOUNDS, pairs of a lower and an upper bound. */
+void a68_check_bounds(const a68_obj *row, const int64_t *bounds,
+                      const char *file, int line);
 /* A row of the N rows ROWS, which must have the same bounds. */
 a68_obj *a68_row_of_rows(a68_mut *mut, const a68_desc *elem, int n,
                          a68_obj **rows, const char *file, int line);
@@ -277,31 +280,15 @@ A68_INLINE a68_kept_row a68_keep(a68_obj *obj) {
   return kept;
 }
 
-/* The same for the row in the location of a variable. */
-A68_INLINE a68_kept_row a68_keep_variable(a68_obj *location) {
-  return a68_keep(location ? (a68_obj *)location->s[0].p : 0);
-}
-
 /* The usual way to an element; reports NIL and wrong subscripts. */
 void *a68_find_elem(a68_obj *row, int32_t sub, uint32_t size,
                     const char *file, int line);
-void *a68_find_elem_variable(a68_obj *location, int32_t sub, uint32_t size,
-                             const char *file, int line);
 
 A68_INLINE void *a68_kept_elem(a68_kept_row kept, a68_obj *row, int32_t sub,
                                uint32_t size, const char *file, int line) {
   uint64_t i = (uint64_t)(sub - kept.lwb);
   if (A68_UNLIKELY(i >= kept.n))
     return a68_find_elem(row, sub, size, file, line);
-  return kept.first + i * size;
-}
-
-A68_INLINE void *a68_kept_elem_variable(a68_kept_row kept, a68_obj *location,
-                                        int32_t sub, uint32_t size,
-                                        const char *file, int line) {
-  uint64_t i = (uint64_t)(sub - kept.lwb);
-  if (A68_UNLIKELY(i >= kept.n))
-    return a68_find_elem_variable(location, sub, size, file, line);
   return kept.first + i * size;
 }
 

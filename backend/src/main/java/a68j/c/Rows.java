@@ -198,8 +198,7 @@ final class Rows {
             }
             String v = g.name();
             Moid m = JType.base(t.type);
-            g.line("const a68_kept_row " + v + " = " + (t.variable ? "a68_keep_variable(" : "a68_keep(")
-                    + g.load(t, loop) + ");");
+            g.line("const a68_kept_row " + v + " = a68_keep(" + g.load(t, loop) + ");");
             g.type(elementMode(t.variable ? JType.base(m.sub) : m), loop);
             kept.put(t, v);
             rows.add(t);
@@ -228,8 +227,7 @@ final class Rows {
         String sub = g.unit(subs.get(0));
         String place = g.name();
         String c = CGen.ctype(t);
-        g.line(c + " *" + place + " = (" + c + " *)a68_kept_elem" + (primary.tag.variable ? "_variable" : "")
-                + "(" + row + ", " + g.load(primary.tag, p) + ", " + sub + ", sizeof(" + c + "), " + g.where(p) + ");");
+        g.line(c + " *" + place + " = (" + c + " *)a68_kept_elem(" + row + ", " + g.load(primary.tag, p) + ", " + sub + ", sizeof(" + c + "), " + g.where(p) + ");");
         return "*" + place;
     }
 

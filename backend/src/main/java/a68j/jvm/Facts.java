@@ -108,6 +108,11 @@ public final class Facts {
         return Direct.of(g, p);
     }
 
+    /** Whether T is a row variable whose name is never a value and that no inner routine uses (see {@link Hoist}). */
+    public boolean isDirectRow(Tag t) {
+        return g.hoistable.contains(t);
+    }
+
     /** The rows that the loop clause LOOP subscripts and cannot change (see {@link Hoist}). */
     public List<Tag> unchangedRows(Node loop) {
         return Hoist.unchanged(g, loop);

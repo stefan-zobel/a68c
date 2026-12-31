@@ -1,0 +1,81 @@
+{ Row variables: the back end keeps the rows of variables whose names are
+  never values without a location, and new values become the rows of the
+  variables.  Prints what the JVM back end prints. }
+
+begin proc put_int = (int n) void:
+         begin if n < 0
+               then putchar ("-"); put_int (- n)
+               else if n >= 10 then put_int (n % 10) fi;
+                    putchar (REPR (n %* 10 + ABS "0"))
+               fi
+         end;
+      proc put_row = ([]int a) void:
+         begin puts ("["); put_int (LWB a); puts (":"); put_int (UPB a);
+               for i from LWB a to UPB a do puts (" "); put_int (a[i]) od;
+               puts ("]'n")
+         end;
+
+      { New values: each elaboration has a row of its own. }
+      proc count = (int n) int:
+         begin [5]int c := (0, 0, 0, 0, 0);
+               for i to n do c[1 + i %* 5] +:= i od;
+               c[1] * 10000 + c[2] * 100 + c[5]
+         end;
+      put_int (count (7)); puts (" "); put_int (count (3)); puts ("'n");
+      []int constant = (1, 2, 3);
+      [3]int a := constant, b := (4, 5, 6);
+      a[1] := 10; b[2] := 50;
+      []int old = b;
+      b[3] := 60;
+      put_row (constant); put_row (a); put_row (b); put_row (old);
+      a := b; b[1] := 40;
+      put_row (a); put_row (b);
+      a := (b[3], b[2], b[1]); put_row (a);
+      a[2:3] := a[1:2]; put_row (a); put_row (a[2:]);
+
+      { Variables that others can see. }
+      [3]int shared := (1, 2, 3);
+      proc change = void: shared[2] +:= 10;
+      change; change; put_row (shared);
+      [3]int named := (7, 8, 9);
+      ref[]int name = named;
+      name[1] := 70; named[2] := 80;
+      put_row (named); put_row (name);
+      ref[]int part = b[2:3]; part[1] := 500; b[3] := 600;
+      put_row (b); put_row (part);
+      heap[2]int h := (1, 2); h[1] +:= h[2]; put_row (h);
+
+      { Flexible rows and strings. }
+      flex[1:0]int f; put_row (f);
+      f := (1, 2); f[1] := 9; put_row (f);
+      flex[1:0]int g := f; g[2] := 7; f := (3, 4, 5); put_row (f); put_row (g);
+      string s := "abc", t := s, u;
+      s +:= "def"; t[1] := "X"; u +:= t; u +:= "!"; s[2] := "Y";
+      puts (s + t + u + "'n");
+      string grown := ""; to 3 do grown +:= "ab" od; puts (grown + "'n");
+      for i to 3 do string w := "w"; to i do w +:= w od; put_int (UPB w) od; puts ("'n");
+      [3]char c := "xyz"; c[2] := "-"; puts (c); [3]char d := "xyz"; puts (d + "'n");
+
+      { Two dimensions, other modes, a value that uses an older variable. }
+      [2, 3]int m := ((1, 2, 3), (4, 5, 6)), k := m;
+      m[1, 2] := 20; put_row (m[1, ]); put_row (k[1, ]); put_row (m[, 2]);
+      [2]string names := ("one", "two"); names[1] +:= "!"; puts (names[1] + names[2] + "'n");
+      [2]real x := (1.5, 2); x[1] +:= x[2]; put_int (ROUND (2 * x[1])); puts ("'n");
+      begin [2]int a := (b[1], b[2] + 1); put_row (a) end;
+
+      { A jump back to before a declaration. }
+      begin int round := 0;
+            again: begin [2]int r := (round, 5);
+                         r[2] +:= r[1]; round +:= 1; put_row (r);
+                         if round < 3 then goto again fi
+                   end
+      end;
+
+      { Collections while only the variable holds the row. }
+      proc work = int:
+         begin [200]int big; for i to 200 do big[i] := i od;
+               to 300 do [100]int garbage; garbage[1] := big[200]; big[1] +:= garbage[1] od;
+               int sum := 0; for i to 200 do sum +:= big[i] od; sum
+         end;
+      int total := 0; to 30 do total := work od; put_int (total); puts ("'n")
+end

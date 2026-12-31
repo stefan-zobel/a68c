@@ -5,6 +5,7 @@ package a68j.c;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import a68j.front.Attribute;
 import a68j.front.Moid;
@@ -123,18 +124,53 @@ final class Decls {
     private void variable(Node q, List<String[]> bounds) {
         Tag t = q.tag;
         boolean direct = g.facts.isDirect(t);
+        Node source = q.next == null || q.next.attribute != Attribute.ASSIGN_SYMBOL ? null : q.next.next;
         if (!direct && !Facts.cellAtEntry(t)) {
-            g.store(t, g.generate(JType.base(t.type).sub, bounds, q), q);
+            Moid m = JType.base(t.type).sub;
+            if (source != null && takesValue(t, m, source)) {
+                String v = g.own(g.unit(source), source, Gen.mode(source));
+                if (!g.rows.isFlexible(m)) {
+                    g.line("a68_check_bounds(" + v + ", (const int64_t[]){" + bounds.stream()
+                            .map(b -> b[0] + ", " + b[1]).collect(Collectors.joining(", ")) + "}, " + g.where(q) + ");");
+                }
+                g.store(t, location(t, v), q);
+                return;
+            }
+            g.store(t, g.facts.isDirectRow(t) ? g.rows.initial(m, bounds.iterator(), q) : g.generate(m, bounds, q), q);
         }
-        if (q.next == null || q.next.attribute != Attribute.ASSIGN_SYMBOL) {
+        if (source == null) {
             return;
         }
-        Node source = q.next.next;
         if (direct) {
             g.store(t, g.unit(source), q);
         } else {
             String name = g.load(t, q);
-            g.units.assignUnit(name, true, source, JType.base(t.type).sub, q);
+            g.units.assignUnit(name, g.facts.isDirectRow(t) ? Units.Holder.ROW : Units.Holder.LOCATION, source, JType.base(t.type).sub, q);
         }
+    }
+
+    /** What the C variable of the row variable T holds for the row V. */
+    private String location(Tag t, String v) {
+        return g.facts.isDirectRow(t) ? v : g.temp(JType.REF, "a68_location(mut, " + v + ")");
+    }
+
+    /**
+     * Whether the row variable T of mode REF M, declared with the value of
+     * SOURCE, can take the row of this value: it is new, or M is flexible
+     * and the value is copied anyway. The source must not use the variable,
+     * which has no row yet.
+     */
+    private boolean takesValue(Tag t, Moid m, Node source) {
+        return JType.of(g.a68, m) == JType.ROW && JType.of(g.a68, Gen.mode(source)) == JType.ROW
+                && (Facts.isFresh(source) || g.rows.isFlexible(m)) && g.facts.frameSlot(t) < 0 && !uses(source, t);
+    }
+
+    private static boolean uses(Node p, Tag t) {
+        for (Node q = p.sub; q != null; q = q.next) {
+            if (q.tag == t || uses(q, t)) {
+                return true;
+            }
+        }
+        return false;
     }
 }
