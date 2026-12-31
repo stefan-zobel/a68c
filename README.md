@@ -77,14 +77,13 @@ Seconds, the median of 3 to 7 runs:
 | `gc-search-tree` | 0.24 | | 0.60 | 2.50 | |
 | `colorful-numbers` | 1.32 | 4.63 | 3.64 | 2.76 | 0.79 |
 
-Measured on Linux (WSL 2) on an AMD Ryzen 5 5600H with ga68 17.0.0 (of
-16 November 2026, with the Boehm collector), JDK 25 and GCC 15.2 `-O2` for the
-C code; a68c with the collector `mmc` without threads. All programs were
-compiled beforehand, and the times include the start of the process. The
-variants of a program ran in turns in rotating order, so that a machine that
-warms up and slows down does not favor one of them. All variants of a program
-print the same. The programs, in `examples`, `tests/c`, `tests/perf` and
-`tests/rosetta`, are no representative selection: some of them were written to
+Measured on Linux with ga68 17.0.0 (of 16 November 2026, with the Boehm collector),
+JDK 25 and GCC 15.2 `-O2` for the C code; a68c with the collector `mmc` without
+threads. All programs were compiled beforehand, and the times include the start
+of the process. The variants of a program ran in turns in rotating order, so that
+a machine that warms up and slows down does not favor one of them. All variants
+of a program print the same. The programs, in `examples`, `tests/c`, `tests/perf`
+and `tests/rosetta`, are no representative selection: some of them were written to
 test the garbage collector.
 
 The code generator is in `backend/src/main/java/a68j/c`, the runtime in
@@ -93,8 +92,6 @@ this repository as the reference for the results.
 
 # a68j - Algol 68 on the JVM
 
-[![Maven Central](https://img.shields.io/maven-central/v/io.github.stefan-zobel/a68j.svg)](https://central.sonatype.com/artifact/io.github.stefan-zobel/a68j)
-[![javadoc.io](https://javadoc.io/badge2/io.github.stefan-zobel/a68j/javadoc.svg)](https://javadoc.io/doc/io.github.stefan-zobel/a68j)
 [![license](https://img.shields.io/badge/License-GPL--3.0--or--later--WITH--GCC--exception--3.1-blue.svg)](COPYING)
 
 Algol 68 anticipated by decades much of what modern languages take for
@@ -130,12 +127,6 @@ Hello, world!
   because scanner, parser, mode checker and the other passes are the ported
   ga68 code.
 - **Runs wherever Java runs.** One jar, no native toolchain.
-- **Reasonably fast.** Faster than ga68 without optimization on
-  longer-running programs, about 1.6 times the time of ga68 `-O2` in the
-  median, and as fast as `-O2` on a long numeric program (plus the JVM's
-  start-up). Values of the
-  primitive modes are kept unboxed, calls are direct, and the generated
-  code is shaped for the JIT. See [Performance](#performance).
 - **Java interoperability** (an a68j extension, off by default):
   `nest Java "java.lang.Math.cbrt"` binds a Java method like ga68's
   `nest C` binds a C function. Algol 68 procedures can be passed as Java
@@ -375,66 +366,6 @@ java -jar a68j-backend.jar -run bigints.a68
 170141183460469231731687303715884105727 is prime
 ```
 
-## Performance
-
-Measured on the 648 Rosetta Code programs that run with both
-(`tests/rosetta/passing.txt`), all compiled beforehand. Each program runs
-on its own, and the three variants of a program run right after each
-other in rotating order, so that a machine that warms up and slows down
-does not favor one of them. Each time is the median of three runs and
-includes process start:
-
-| | Total |
-|---|---|
-| ga68 `-O0` | 164.5 s |
-| ga68 `-O2` | 70.2 s |
-| a68j (JDK 25) | 144.5 s, of which about 39 s is JVM start-up (~0.06 s per program) |
-
-For the 35 programs that run at least 0.3 s with ga68 `-O0`:
-
-| | Total | Median ratio |
-|---|---|---|
-| a68j | 78.1 s | |
-| ga68 `-O0` | 157.6 s | a68j / ga68 `-O0` = 0.74 |
-| ga68 `-O2` | 66.3 s | a68j / ga68 `-O2` = 1.62 |
-
-So **a68j** is faster than unoptimized **ga68** on longer-running
-programs, and takes about 1.6 times as long as ga68 `-O2` in the median.
-
-On a long-running program a68j catches up with `-O2`:
-`tests/perf/big-program-1-long.a68` (14 numeric kernels in one main
-program, ten times the work of `big-program-1.a68`), median of three runs
-in rotating order, with the same output for all three:
-
-| | Time |
-|---|---|
-| ga68 `-O0` | 103.1 s |
-| ga68 `-O2` | 24.8 s |
-| a68j (JDK 25) | 22.5 s |
-
-(ga68 needs `ulimit -s unlimited` for this program, otherwise it crashes
-in the last kernel.)
-
-The JVM needs about 60 ms to start, which dominates short programs.
-
-Techniques used:
-- unboxed values and rows of the primitive modes;
-- variables kept in JVM locals;
-- procedure values with a class of their own for each routine, so that
-  the JIT can inline a call of a procedure value and a jump out of the
-  procedure becomes a branch instead of an exception unwound through the
-  frames (`prime-decomposition`: 48.7 s before, 19.8 s now, ga68 `-O2`
-  14.6 s);
-- direct calls with typed entries, also across modules through
-  `invokedynamic`;
-- bounds checks and element access inlined in the bytecode;
-- copies of values avoided where no one can observe them;
-- loops as methods of their own, so that a long main program or
-  procedure does not exceed the 8000 bytes of bytecode above which
-  HotSpot does not compile a method at all, and each loop of the main
-  program, nested ones too, is compiled on its own rather than by
-  on-stack replacement of the whole program.
-
 ## Editor support
 
 - `editors/vscode-algol68`: a TextMate grammar and a VS Code extension for
@@ -501,11 +432,6 @@ python3 tools/partial_tests.py    # partial parametrization, against Algol 68 Ge
 sh tools/options_tests.sh         # -W options, -fno-assert, -fgenie, -fformats, unknown options, internal compiler errors, -Wframe-scope
 python3 tools/formats_tests.py    # formats: the rewrite tool, Genie_Formats, -fgenie with and without the lowering (--a68g, --ga68)
 ```
-
-## Changelog
-
-The changes from release to release are listed in
-[docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ## License
 
