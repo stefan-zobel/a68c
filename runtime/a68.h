@@ -210,6 +210,9 @@ a68_obj *a68_row_name(a68_mut *mut, a68_obj *name, int is_struct);
 a68_obj *a68_add_dim_name(a68_mut *mut, a68_obj *name);
 a68_obj *a68_bits_row(a68_mut *mut, uint64_t bits, int width);
 int32_t a68_elems(const a68_obj *row);
+A68_INLINE const a68_dim *a68_first_dimension(const a68_obj *row) {
+  return &((const a68_row *)row)->dim[0];
+}
 /* Dimension K, counted from 1. */
 const a68_dim *a68_dimension(const a68_obj *row, int32_t k, const char *file,
                              int line);

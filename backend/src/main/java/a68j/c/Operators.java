@@ -155,8 +155,8 @@ final class Operators {
                 C.put(r[k] + "_s_s", "a68_compare($1, $2) " + r[2] + " 0");
             }
         }
-        C.put("oplwb_rows", "(int32_t)a68_dimension($1, 1, $W)->lwb");
-        C.put("opupb_rows", "(int32_t)a68_dimension($1, 1, $W)->upb");
+        C.put("oplwb_rows", "(int32_t)a68_first_dimension($1)->lwb");
+        C.put("opupb_rows", "(int32_t)a68_first_dimension($1)->upb");
         C.put("opelems_rows", "a68_elems($1)");
         C.put("elems_i_rows", "a68_length(a68_dimension($2, $1, $W))");
         C.put("lwb_i_rows", "(int32_t)a68_dimension($2, $1, $W)->lwb");

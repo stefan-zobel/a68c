@@ -446,10 +446,12 @@ final class Clauses {
             to = toPart == null ? null : g.unit(toPart.sub.next);
             i = g.temp(JType.INT, from);
         }
-        g.open("for (;;) {");
-        if (to != null) {
-            g.line("if (" + (by.equals("1") ? i + " > " + to
-                    : by + " >= 0 ? " + i + " > " + to + " : " + i + " < " + to) + ") break;");
+        // With step 1 and an upper bound the counter cannot overflow, as it is
+        // compared before it is increased: a counted loop for the C compiler.
+        boolean counted = to != null && by.equals("1");
+        g.open(counted ? "if (" + i + " <= " + to + ") for (;; " + i + "++) {" : "for (;;) {");
+        if (to != null && !counted) {
+            g.line("if (" + by + " >= 0 ? " + i + " > " + to + " : " + i + " < " + to + ") break;");
         }
         if (forPart != null) {
             // The counter seen by the program is a constant for each round.
@@ -464,7 +466,9 @@ final class Clauses {
         if (body != null) {
             serial(body, g.a68.modes.VOID);
         }
-        if (counts) {
+        if (counted) {
+            g.line("if (" + i + " >= " + to + ") break;");
+        } else if (counts) {
             // The loop also ends when the counter would overflow.
             g.line("if (__builtin_add_overflow(" + i + ", " + by + ", &" + i + ")) break;");
         }
