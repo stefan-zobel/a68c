@@ -33,6 +33,10 @@
      They never change, but a structure or a row in one is a part of it.
    - rows (a68_row): the bounds and strides, and a pointer to the elements.
      The name of a row is a location that holds the row.
+   - joined rows (A68_JOINED in the header): a small row and its elements in
+     one object, with the descriptor of the elements.  The pointer to the
+     elements is the one to the object itself, and the offset skips the row,
+     so that slices and names of elements refer to it as to other elements.
    - elements of rows (descriptors with a size of elements): their number,
      followed by the elements without gaps, of 4 or 8 bytes.  Several rows
      can share them.  Elements that are structures or rows are objects of
@@ -105,7 +109,9 @@ typedef struct a68_row {
      each step, the lowest first: 0 ends the path, A68_THROUGH_NAME follows a
      name, and I + 1 selects field I of a structure. */
   uint64_t path;
-  int64_t spare; /* whether a68_append may use the room after the last element */
+  uint16_t spare; /* whether a68_append may use the room after the elements */
+  uint16_t dims;
+  uint32_t count; /* of a joined row: the number of its elements */
   a68_dim dim[];
 } a68_row;
 
@@ -121,19 +127,33 @@ static inline void *a68_element(a68_obj *elements, int64_t i, uint32_t size) {
 
 /* Set in the header unless the collector is moving the object. */
 #define A68_LIVE ((uintptr_t)1)
+/* Set in the header of a joined row. */
+#define A68_JOINED ((uintptr_t)2)
 
 static inline const a68_desc *a68_header_desc(uintptr_t header) {
-  return (const a68_desc *)(header & ~A68_LIVE);
+  return (const a68_desc *)(header & ~(A68_LIVE | A68_JOINED));
 }
 
 static inline size_t a68_elements_size(int64_t n, uint32_t elem) {
   return (16 + (size_t)n * elem + 15) & ~(size_t)15;
 }
 
-/* The size of OBJ, which may be forwarded, with the descriptor DESC. */
-static inline size_t a68_object_size(const a68_obj *obj,
-                                     const a68_desc *desc) {
-  return desc->elem ? a68_elements_size(obj->s[0].l, desc->elem) : desc->size;
+/* The index of the first element of a joined row. */
+static inline int64_t a68_joined_offset(int dims, uint32_t elem) {
+  return (int64_t)((A68_SIZE(A68_ROW_SLOTS(dims)) - 16) / elem);
+}
+
+/* The size of OBJ, which may be forwarded, with the header HEADER. */
+static inline size_t a68_object_size(const a68_obj *obj, uintptr_t header) {
+  const a68_desc *desc = a68_header_desc(header);
+  if (!desc->elem)
+    return desc->size;
+  if (header & A68_JOINED) {
+    const a68_row *row = (const a68_row *)obj;
+    return a68_elements_size(
+        a68_joined_offset(row->dims, desc->elem) + row->count, desc->elem);
+  }
+  return a68_elements_size(obj->s[0].l, desc->elem);
 }
 
 #endif

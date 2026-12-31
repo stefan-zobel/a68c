@@ -101,7 +101,7 @@ A68_INLINE void a68_store(a68_mut *mut, a68_obj *obj, a68_slot *slot,
                           void *value) {
   if (value)
     gc_write_barrier(mut, gc_ref_from_heap_object(obj),
-                     a68_object_size(obj, a68_desc_of(obj)),
+                     a68_object_size(obj, obj->header),
                      gc_edge(&slot->p), gc_ref_from_heap_object(value));
   slot->p = value;
 }
@@ -247,6 +247,8 @@ A68_INLINE a68_obj *a68_row_at(a68_mut *mut, void *place, int64_t room,
   row->offset = 0;
   row->path = 0;
   row->spare = 0;
+  row->dims = 1;
+  row->count = 0;
   row->dim[0].lwb = lwb;
   row->dim[0].upb = upb;
   row->dim[0].stride = 1;
@@ -271,10 +273,6 @@ A68_INLINE a68_obj *a68_location(a68_mut *mut, a68_obj *value) {
   a68_obj *obj = a68_new(mut, &a68_pointer_cell);
   obj->s[0].p = value;
   return obj;
-}
-
-A68_INLINE a68_obj *a68_elements(a68_obj *row) {
-  return ((a68_row *)row)->elements;
 }
 
 /* The index of subscript SUB in dimension K, relative to the offset. */

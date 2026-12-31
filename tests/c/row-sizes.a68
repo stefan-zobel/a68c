@@ -1,0 +1,127 @@
+{ Rows and strings with sizes around the limit up to which the C back end puts
+  a row and its elements in one object: 256 elements of 4 bytes or 128 of 8
+  bytes.  Slices, names of elements, copies and matrices of them are used
+  after many other objects were made. }
+
+begin mode Item = struct (int key, string text);
+
+      proc put_int = (int n) void:
+         begin if n >= 10 then put_int (n % 10) fi;
+               putchar (REPR (n %* 10 + ABS "0"))
+         end;
+
+      { Garbage, so that the collector runs and may move objects. }
+      proc litter = void:
+         for i to 400
+         do heap [1 : 1 + i %* 300]int od;
+
+      proc ints = (int n) []int:
+         begin [0 : n - 1]int a;
+               for i from 0 to n - 1 do a[i] := n + i od;
+               a
+         end;
+      proc longs = (int n) []long int:
+         begin [1:n]long int a;
+               for i to n do a[i] := LENG i * LENG 1000000007 od;
+               a
+         end;
+      proc names = (int n) []ref int:
+         begin [1:n]ref int a;
+               for i to n do a[i] := heap int := i * i od;
+               a
+         end;
+      proc items = (int n) []Item:
+         begin [1:n]Item a;
+               for i to n do a[i] := (i, REPR (ABS "a" + i %* 26) * (i %* 5)) od;
+               a
+         end;
+      proc text = (int n) string:
+         begin string s := "";
+               for i to n do s +:= REPR (ABS "a" + (n + i) %* 26) od;
+               s
+         end;
+
+      proc check = (int n) void:
+         begin [0 : n - 1]int a := ints (n);
+               flex[1:0]int f := a;
+               ref int last = a[UPB a];
+               []int part = a[2 : n - 2 at 1];
+               []int old = a;
+               []long int l = longs (n);
+               []long int l_part = l[n % 2 : ];
+               [1:n]ref int r := names (n);
+               [1:n]Item s := items (n);
+               ref Item middle = s[n % 2];
+               ref string its_text = text of s[n - 1];
+               []int keys = key of s;
+               string t = text (n), u = t + "x";
+               string v := t;
+               litter;
+
+               last +:= 1;
+               assert (LWB a = 0 AND UPB a = n - 1 AND a[n - 1] = 2 * n);
+               assert (ELEMS part = n - 3);
+               for i to UPB part do assert (part[i] = n + i + 1) od;
+               for i from 0 to n - 2 do assert (old[i] = n + i) od;
+               f := part;
+               litter;
+               assert (UPB f = n - 3 AND f[1] = n + 2 AND last = 2 * n);
+
+               for i to n do assert (l[i] = LENG i * LENG 1000000007) od;
+               assert (l_part[UPB l_part] = l[n]);
+
+               r[1] := r[n];
+               r[2] := heap int := 5;
+               litter;
+               assert (ref int (r[1]) :=: r[n]);
+               assert (r[1] = n * n AND r[2] = 5);
+               for i from 3 to n do assert (r[i] = i * i) od;
+
+               key of middle +:= 1000;
+               its_text := "changed";
+               litter;
+               assert (key of s[n % 2] = 1000 + n % 2);
+               assert (text of s[n - 1] = "changed" AND text of s[n] = REPR (ABS "a" + n %* 26) * (n %* 5));
+               assert (keys[n] = n);
+
+               v +:= "yz";
+               assert (UPB u = n + 1 AND u[n + 1] = "x" AND u[1:n] = t);
+               assert (UPB v = n + 2 AND v[1:n] = t AND v[n + 1 : ] = "yz");
+               assert (("ab" * n)[2 * n - 1 : ] = "ab")
+         end;
+
+      proc check_matrix = (int m, n) void:
+         begin [1:m, 1:n]int a;
+               for i to m do for j to n do a[i, j] := i * 1000 + j od od;
+               [,]int copy = a;
+               ref[]int row = a[m, ], column = a[, n];
+               litter;
+               row[1] := 7;
+               column[1] := 8;
+               assert (a[m, 1] = 7 AND a[1, n] = 8);
+               assert (copy[m, 1] = m * 1000 + 1 AND copy[1, n] = 1000 + n);
+               [,]int two = (ints (n), ints (n));
+               litter;
+               assert (2 UPB two - 2 LWB two + 1 = n AND two[2, 2 UPB two] = 2 * n - 1)
+         end;
+
+      for n from 4 to 9 do check (n) od;
+      for n from 124 to 132 do check (n) od;
+      for n from 252 to 260 do check (n) od;
+      puts ("rows'n");
+
+      for m from 7 to 9 do for n from 15 to 17 do check_matrix (m, n) od od;
+      for n from 126 to 130 do check_matrix (2, n) od;
+      for n from 254 to 258 do check_matrix (1 + n %* 2, n) od;
+      puts ("matrices'n");
+
+      { Rows without elements. }
+      flex[1:0]int none;
+      string empty_text := "";
+      litter;
+      put_int (UPB none); put_int (UPB empty_text);
+      none := ints (3);
+      empty_text +:= "a";
+      litter;
+      put_int (none[2]); puts (empty_text + "'n")
+end

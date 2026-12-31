@@ -51,10 +51,7 @@ const a68_row *as_row(const a68_obj *obj) {
 }
 a68_obj *as_object(a68_row *row) { return reinterpret_cast<a68_obj *>(row); }
 
-int dims_of(const a68_row *row) {
-  auto desc = a68_header_desc(row->header);
-  return (static_cast<int>(desc->nslots) - A68_ROW_SLOTS(0)) / 3;
-}
+int dims_of(const a68_row *row) { return row->dims; }
 
 int64_t length(const a68_dim &d) {
   return d.upb < d.lwb ? 0 : d.upb - d.lwb + 1;
@@ -84,6 +81,29 @@ a68_row *new_row(a68_mut *mut, a68_obj *elements, int64_t offset,
   row->elements = elements;
   row->offset = offset;
   row->path = path;
+  row->dims = static_cast<uint16_t>(dims);
+  return row;
+}
+
+// Larger rows have elements of their own: then the collector does not look
+// into them if they have no pointers.
+constexpr int64_t kMaxJoinedBytes = 1024;
+
+// A row of N elements, which are zero.  The dimensions are not set.
+a68_row *new_whole_row(a68_mut *mut, const a68_desc *elem, int64_t n,
+                       int dims) {
+  if (n > kMaxJoinedBytes / elem->elem)
+    return new_row(mut, new_elements(mut, elem, n), 0, 0, dims);
+  int64_t offset = a68_joined_offset(dims, elem->elem);
+  auto obj = static_cast<a68_obj *>(
+      gc_allocate(mut, a68_elements_size(offset + n, elem->elem),
+                  GC_ALLOCATION_TAGGED));
+  obj->header = reinterpret_cast<uintptr_t>(elem) | A68_LIVE | A68_JOINED;
+  a68_row *row = as_row(obj);
+  row->elements = obj;
+  row->offset = offset;
+  row->dims = static_cast<uint16_t>(dims);
+  row->count = static_cast<uint32_t>(n);
   return row;
 }
 
@@ -108,7 +128,7 @@ a68_row *new_compact_row(a68_mut *mut, const a68_desc *elem, int dims,
   a68_dim dim[A68_MAX_DIMS];
   copy_items(bounds, dims, dim);
   int64_t n = set_strides(dim, dims);
-  a68_row *row = new_row(mut, new_elements(mut, elem, n), 0, 0, dims);
+  a68_row *row = new_whole_row(mut, elem, n, dims);
   copy_items(dim, dims, row->dim);
   return row;
 }
@@ -203,6 +223,14 @@ int32_t *text_of(a68_obj *elements) {
   return static_cast<int32_t *>(a68_element(elements, 0, 4));
 }
 
+// A string of N characters, which TEXT is set to.
+a68_obj *new_text(a68_mut *mut, int64_t n, int32_t **text) {
+  a68_row *row = new_whole_row(mut, &a68_ints, n, 1);
+  row->dim[0] = {1, n, 1};
+  *text = static_cast<int32_t *>(a68_element(row->elements, row->offset, 4));
+  return as_object(row);
+}
+
 void get_text(int32_t *to, a68_obj *string) {
   a68_row *row = as_row(string);
   int64_t n = length(row->dim[0]), stride = row->dim[0].stride;
@@ -292,10 +320,9 @@ a68_obj *a68_copy_row(a68_mut *mut, a68_obj *obj, const a68_desc *elem) {
   int dims = dims_of(row);
   a68_dim dim[A68_MAX_DIMS];
   copy_items(row->dim, dims, dim);
-  a68_obj *elements = new_elements(mut, elem, set_strides(dim, dims));
-  copy_elements(mut, elements, 0, row, elem);
-  a68_row *copy = new_row(mut, elements, 0, 0, dims);
+  a68_row *copy = new_whole_row(mut, elem, set_strides(dim, dims), dims);
   copy_items(dim, dims, copy->dim);
+  copy_elements(mut, copy->elements, copy->offset, row, elem);
   return as_object(copy);
 }
 
@@ -360,16 +387,17 @@ a68_obj *a68_row_of_rows(a68_mut *mut, const a68_desc *elem, int n,
   int64_t size = count(first);
   a68_row *row = new_compact_row(mut, elem, dims + 1, dim);
   for (int i = 0; i < n; i++) {
+    int64_t at = row->offset + i * size;
     if (elem->npointers && !elem->nparts) {
       // The elements may be old already: each store needs the barrier.
       a68_row *from = as_row(rows[i]);
       Walk walk(from);
       a68_obj *holder;
       for (int64_t j = 0; j < size; j++, walk.next())
-        a68_store(mut, row->elements, &row->elements->s[1 + i * size + j],
+        a68_store(mut, row->elements, &row->elements->s[1 + at + j],
                   *static_cast<void **>(place(from, walk.index(), 8, &holder)));
     } else {
-      copy_elements(mut, row->elements, i * size, as_row(rows[i]), elem);
+      copy_elements(mut, row->elements, at, as_row(rows[i]), elem);
     }
   }
   return as_object(row);
@@ -462,10 +490,11 @@ a68_obj *a68_add_dim_name(a68_mut *mut, a68_obj *name) {
 }
 
 a68_obj *a68_bits_row(a68_mut *mut, uint64_t bits, int width) {
-  a68_obj *elements = new_elements(mut, &a68_ints, width);
+  int32_t *to;
+  a68_obj *row = new_text(mut, width, &to);
   for (int i = 0; i < width; i++)
-    text_of(elements)[i] = static_cast<int32_t>(bits >> (width - 1 - i) & 1);
-  return new_string(mut, elements, width);
+    to[i] = static_cast<int32_t>(bits >> (width - 1 - i) & 1);
+  return row;
 }
 
 int32_t a68_elems(const a68_obj *row) {
@@ -537,34 +566,38 @@ a68_obj *a68_trim_end(a68_mut *mut, a68_trim *t) {
 // ---------------------------------------------------------------------------
 
 a68_obj *a68_string(a68_mut *mut, const int32_t *text, int64_t n) {
-  a68_obj *elements = new_elements(mut, &a68_ints, n);
+  int32_t *to;
+  a68_obj *string = new_text(mut, n, &to);
   if (n)
-    std::memcpy(text_of(elements), text, static_cast<size_t>(n) * 4);
-  return new_string(mut, elements, n);
+    std::memcpy(to, text, static_cast<size_t>(n) * 4);
+  return string;
 }
 
 a68_obj *a68_concat(a68_mut *mut, a68_obj *a, a68_obj *b) {
   int64_t n = text_length(a), m = text_length(b);
-  a68_obj *elements = new_elements(mut, &a68_ints, n + m);
-  get_text(text_of(elements), a);
-  get_text(text_of(elements) + n, b);
-  return new_string(mut, elements, n + m);
+  int32_t *to;
+  a68_obj *string = new_text(mut, n + m, &to);
+  get_text(to, a);
+  get_text(to + n, b);
+  return string;
 }
 
 a68_obj *a68_concat_sc(a68_mut *mut, a68_obj *a, int32_t b) {
   int64_t n = text_length(a);
-  a68_obj *elements = new_elements(mut, &a68_ints, n + 1);
-  get_text(text_of(elements), a);
-  text_of(elements)[n] = b;
-  return new_string(mut, elements, n + 1);
+  int32_t *to;
+  a68_obj *string = new_text(mut, n + 1, &to);
+  get_text(to, a);
+  to[n] = b;
+  return string;
 }
 
 a68_obj *a68_concat_cs(a68_mut *mut, int32_t a, a68_obj *b) {
   int64_t n = text_length(b);
-  a68_obj *elements = new_elements(mut, &a68_ints, n + 1);
-  text_of(elements)[0] = a;
-  get_text(text_of(elements) + 1, b);
-  return new_string(mut, elements, n + 1);
+  int32_t *to;
+  a68_obj *string = new_text(mut, n + 1, &to);
+  to[0] = a;
+  get_text(to + 1, b);
+  return string;
 }
 
 a68_obj *a68_concat_cc(a68_mut *mut, int32_t a, int32_t b) {
@@ -588,17 +621,19 @@ a68_obj *a68_append_c(a68_mut *mut, a68_obj *a, int32_t b) {
 
 a68_obj *a68_repeat(a68_mut *mut, a68_obj *a, int32_t times) {
   int64_t n = text_length(a), k = times < 0 ? 0 : times;
-  a68_obj *elements = new_elements(mut, &a68_ints, n * k);
+  int32_t *to;
+  a68_obj *string = new_text(mut, n * k, &to);
   for (int64_t i = 0; i < k; i++)
-    get_text(text_of(elements) + i * n, a);
-  return new_string(mut, elements, n * k);
+    get_text(to + i * n, a);
+  return string;
 }
 
 a68_obj *a68_repeat_c(a68_mut *mut, int32_t a, int32_t times) {
   int64_t k = times < 0 ? 0 : times;
-  a68_obj *elements = new_elements(mut, &a68_ints, k);
-  fill_items(text_of(elements), k, a);
-  return new_string(mut, elements, k);
+  int32_t *to;
+  a68_obj *string = new_text(mut, k, &to);
+  fill_items(to, k, a);
+  return string;
 }
 
 int a68_compare(a68_obj *a, a68_obj *b) {

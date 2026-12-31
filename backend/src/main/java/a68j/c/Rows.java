@@ -107,7 +107,7 @@ final class Rows {
             Moid e = elementMode(m);
             if (CGen.isPart(g.type(e, at))) {
                 String i = g.name();
-                g.open("for (int64_t " + i + " = 0; " + i + " < a68_elements(" + r + ")->s[0].l; " + i + "++) {");
+                g.open("for (int64_t " + i + " = 0; " + i + " < a68_elems(" + r + "); " + i + "++) {");
                 String v = initial(e, bounds, at);
                 g.line("a68_elem_store(mut, " + r + ", " + i + ", " + v + ");");
                 g.close("}");
