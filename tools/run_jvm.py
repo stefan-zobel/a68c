@@ -27,6 +27,8 @@ Each program is classified as one of
   frontend     the a68j front end rejected the program (should not happen)
   crash        the JVM failed (verifier error, Java exception, ...)
   timeout      did not finish in time
+  skipped      on Windows only: the program needs what Windows does not have
+               (NOT_ON_WINDOWS)
   fail         ran but differs from the native result
 and a summary with the most frequent unsupported constructs is printed.
 
@@ -50,6 +52,11 @@ ROOT = os.path.dirname(HERE)
 
 
 DEFAULT_OPTS = []
+
+# These open a directory as a file, which Windows does not allow.
+NOT_ON_WINDOWS = ("genie-transput-read-1.a68", "posix-files-1.a68")
+# With Java on Windows a pipe or an empty input can be positioned like a file.
+NOT_ON_WINDOWS_JVM = NOT_ON_WINDOWS + ("posix-std-fds-1.a68",)
 
 
 def opts_for(path):
@@ -208,6 +215,8 @@ def main():
         if (nat.get("compile") != 0 and not (fpath and os.path.exists(fpath))
                 or nat.get("exit") == "timeout" or nat.get("nondeterministic")):
             return None
+        if sys.platform == "win32" and os.path.basename(f) in NOT_ON_WINDOWS_JVM:
+            return {"file": f, "status": "skipped", "reason": "not on Windows"}
         if fpath and os.path.exists(fpath):
             fixed = json.load(open(fpath))
             same = all(fixed.get(k, "") == nat.get(k, "") for k in ("exit", "stdout", "stderr"))
@@ -242,8 +251,10 @@ def main():
         # In a new empty directory, as the native run (run_native.py):
         # programs may create files.
         wd = tempfile.mkdtemp(prefix="a68j-run-")
+        # Windows has no /tmp.
+        run_env = dict(env, TMPDIR=wd) if sys.platform == "win32" else env
         try:
-            p = subprocess.run(cmd, capture_output=True, env=env, timeout=a.timeout,
+            p = subprocess.run(cmd, capture_output=True, env=run_env, timeout=a.timeout,
                                stdin=subprocess.DEVNULL, cwd=wd)
             rc, out, err = p.returncode, p.stdout.decode("latin-1"), p.stderr.decode("latin-1")
         except subprocess.TimeoutExpired:
@@ -267,7 +278,7 @@ def main():
     with ThreadPoolExecutor(a.j) as ex:
         rs = [r for r in ex.map(one, a.files) if r is not None]
     counts = collections.Counter(r["status"] for r in rs)
-    order = ["pass", "approx", "fail", "unsupported", "crash", "timeout", "frontend"]
+    order = ["pass", "approx", "fail", "unsupported", "crash", "timeout", "frontend", "skipped"]
     print(f"{len(rs)} programs: " + ", ".join(f"{counts[k]} {k}" for k in order if counts[k]))
     unsup = collections.Counter(r["reason"] for r in rs if r["status"] == "unsupported")
     if unsup:
@@ -289,7 +300,7 @@ def main():
         for r in sorted(rs, key=lambda r: r["file"]):
             if r["status"] != "pass":
                 print(f"{r['status']:12s} {os.path.basename(r['file'])}: {r['reason']}")
-    return 0 if counts["pass"] + counts["approx"] == len(rs) else 1
+    return 0 if counts["pass"] + counts["approx"] + counts["skipped"] == len(rs) else 1
 
 
 if __name__ == "__main__":

@@ -37,9 +37,6 @@ import run_jvm
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# These open a directory as a file, which Windows does not allow.
-NOT_ON_WINDOWS = ("genie-transput-read-1.a68", "posix-files-1.a68")
-
 
 def accept_rounding(f, out, platform=sys.platform):
     """The output OUT of the program F without differences that are no errors.
@@ -279,7 +276,7 @@ def main():
                 return None
         if native.get("compile") != 0 or native.get("exit") == "timeout" or native.get("nondeterministic"):
             return None
-        if sys.platform == "win32" and os.path.basename(f) in NOT_ON_WINDOWS:
+        if sys.platform == "win32" and os.path.basename(f) in run_jvm.NOT_ON_WINDOWS:
             return f, "skipped", "not on Windows"
         exe, status, reason = build(f)
         failed = 0
