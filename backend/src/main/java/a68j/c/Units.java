@@ -227,6 +227,12 @@ final class Units {
         Node destination = p.sub;
         Node source = destination.next.next;
         Node s = Facts.strip(destination);
+        if (s.attribute == Attribute.GENERATOR) {
+            String name = generated(s, source, p);
+            if (name != null) {
+                return name;
+            }
+        }
         if (!wanted && s.attribute == Attribute.SELECTION && JType.of(g.a68, Gen.mode(s.sub.next)) == JType.REF) {
             // x OF p := e: no name of the field is made.
             int i = Facts.fieldIndex(s);
@@ -263,8 +269,47 @@ final class Units {
         return name;
     }
 
+    /**
+     * The name that the GENERATOR makes, with the value of SOURCE in it: the
+     * value, which is copied unless it is new, becomes the location, so that
+     * no first value is made. Null if the generator has to make its value.
+     */
+    private String generated(Node generator, Node source, Node at) {
+        Moid m = generator.type.sub;
+        Moid sm = Gen.mode(source);
+        JType t = g.type(m, at);
+        if (t != g.type(sm, at) || t != JType.STRUCT && t != JType.UNION && t != JType.ROW) {
+            return null;
+        }
+        boolean fixed = t == JType.ROW && !g.rows.isFlexible(m);
+        if (fixed && !g.newValues.isNew(source)) {
+            return null;
+        }
+        List<String[]> bounds = g.rows.bounds(generator.sub.next, m, generator);
+        String v = g.own(g.unit(source), source, sm);
+        if (t == JType.STRUCT) {
+            return g.temp(JType.REF, v);
+        }
+        if (fixed) {
+            g.rows.checkBounds(v, bounds, at);
+        }
+        return g.temp(JType.REF, "a68_location(mut, " + v + ")");
+    }
+
+    /** Whether P selects a field, which is not a row of fields, through the name of a structure. */
+    boolean isFieldOfName(Node p) {
+        return p.attribute == Attribute.SELECTION && JType.of(g.a68, Gen.mode(p.sub.next)) == JType.REF
+                && Facts.fieldIndex(p) >= 0;
+    }
+
+    /** The value, of mode M, of the field that P selects ({@link #isFieldOfName}), without making its name. */
+    String field(Node p, Moid m) {
+        JType t = g.type(m, p);
+        return g.temp(t, structure(p) + "->s[" + Facts.fieldIndex(p) + "]." + CGen.member(t));
+    }
+
     /** The structure from which the SELECTION P selects a field through a name. */
-    private String structure(Node p) {
+    String structure(Node p) {
         Node secondary = p.sub.next;
         String name = g.unit(secondary);
         return isOwnLocation(secondary) ? name : g.temp(JType.STRUCT, checked(name, p));
@@ -331,13 +376,11 @@ final class Units {
         if (s.attribute == Attribute.FORMULA && g.facts.isElementAssigning(s)) {
             return g.operators.assignElement(s);
         }
-        if (s.attribute == Attribute.SELECTION && JType.of(g.a68, Gen.mode(s.sub.next)) == JType.REF) {
-            // x OF p for a name p: the field itself, without making its name.
-            int i = Facts.fieldIndex(s);
-            if (i >= 0) {
-                JType t = g.type(p.type, p);
-                return g.temp(t, structure(s) + "->s[" + i + "]." + CGen.member(t));
-            }
+        if (isFieldOfName(s)) {
+            return field(s, p.type);
+        }
+        if (g.operators.isFieldAssigning(s)) {
+            return g.operators.assignField(s);
         }
         if (s.attribute == Attribute.SLICE && g.facts.isElement(s)) {
             return g.rows.element(s, p.type);
@@ -363,6 +406,8 @@ final class Units {
             g.operators.assignDirect(s, x);
         } else if (s.attribute == Attribute.FORMULA && g.facts.isElementAssigning(s)) {
             g.operators.assignElement(s);
+        } else if (g.operators.isFieldAssigning(s)) {
+            g.operators.assignField(s);
         } else {
             g.unit(p.sub);
         }

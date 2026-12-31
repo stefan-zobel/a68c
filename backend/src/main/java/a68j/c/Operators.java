@@ -308,6 +308,38 @@ final class Operators {
         return v;
     }
 
+    /**
+     * Whether P is x OF p op:= y for a field of a primitive mode or a row
+     * and a standard assigning operator.
+     */
+    boolean isFieldAssigning(Node p) {
+        if (p.attribute != Attribute.FORMULA || g.facts.assigningOperator(p) == null
+                || !g.units.isFieldOfName(Facts.strip(p.sub))) {
+            return false;
+        }
+        JType t = JType.of(g.a68, JType.base(JType.base(p.sub.next.tag.type).pack.type).sub);
+        return t.isPrimitive() || t == JType.ROW;
+    }
+
+    /** x OF p op:= y without making the name of the field; the new value. */
+    String assignField(Node formula) {
+        Node lhs = Facts.strip(formula.sub);
+        Node op = formula.sub.next;
+        Node rhs = op.next;
+        Moid proc = JType.base(op.tag.type);
+        Moid m = JType.base(proc.pack.type).sub;
+        Moid rm = proc.pack.next.type;
+        JType t = g.type(m, formula);
+        String struct = g.units.structure(lhs);
+        String place = struct + "->s[" + Facts.fieldIndex(lhs) + "]";
+        String old = g.temp(t, place + "." + CGen.member(t));
+        String b = g.adjust(g.unit(rhs), Gen.mode(rhs), rm, rhs);
+        String v = apply(g.facts.assigningOperator(formula), old, m, b, rm, m, formula);
+        g.line(t.isPrimitive() ? place + "." + CGen.member(t) + " = " + v + ";"
+                : "a68_store(mut, " + struct + ", &" + place + ", " + v + ");");
+        return v;
+    }
+
     private String apply(String n, String a, Moid am, String b, Moid bm, Moid result, Node at) {
         if (result == am && n.equals("+") && am == g.a68.modes.STRING && at.attribute == Attribute.FORMULA
                 && JType.of(g.a68, JType.base(at.sub.next.tag.type).pack.type) == JType.REF) {

@@ -91,6 +91,12 @@ final class Rows {
         return out;
     }
 
+    /** Check that the row V has the BOUNDS of a declarer. */
+    void checkBounds(String v, List<String[]> bounds, Node at) {
+        g.line("a68_check_bounds(" + v + ", (const int64_t[]){" + bounds.stream()
+                .map(b -> b[0] + ", " + b[1]).collect(Collectors.joining(", ")) + "}, " + g.where(at) + ");");
+    }
+
     private static final String[] EMPTY = {"1", "0"};
 
     /** The initial value of a location of mode M whose rows have BOUNDS, or are empty when there are no more. */
@@ -300,8 +306,39 @@ final class Rows {
         return m.attribute == Attribute.REF_SYMBOL ? JType.base(m.sub) : m;
     }
 
+    /** P without wrappers and parentheses around a unit of the same mode, as in (x OF p)[i]. */
+    private static Node inner(Node p) {
+        Node s = Facts.strip(p);
+        while (s.attribute == Attribute.ENCLOSED_CLAUSE || s.attribute == Attribute.CLOSED_CLAUSE) {
+            Node unit = s.sub;
+            if (s.attribute == Attribute.CLOSED_CLAUSE) {
+                List<Node> phrases = new ArrayList<>();
+                Facts.phrases(Gen.son(s, Attribute.SERIAL_CLAUSE), phrases);
+                unit = phrases.get(0);
+                if (phrases.size() != 1 || unit.attribute != Attribute.UNIT) {
+                    return s;
+                }
+            }
+            if (JType.base(Gen.mode(unit)) != JType.base(Gen.mode(p))) {
+                return s;
+            }
+            s = Facts.strip(unit);
+        }
+        return s;
+    }
+
     /** The row that PRIMARY yields or refers to. */
     private String row(Node primary, Node at) {
+        if (isName(primary)) {
+            // A field or an element that is a row needs no name of its own.
+            Node s = inner(primary);
+            if (g.units.isFieldOfName(s)) {
+                return g.units.field(s, rowMode(primary));
+            }
+            if (s.attribute == Attribute.SLICE && g.facts.isElement(s)) {
+                return element(s, rowMode(primary));
+            }
+        }
         String v = g.unit(primary);
         g.type(rowMode(primary), at);
         return isName(primary) ? g.units.value(v, primary, rowMode(primary), at) : v;

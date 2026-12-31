@@ -1,0 +1,75 @@
+{ Generators that take their first value over, and fields and elements that are
+  rows, which are used without a name of their own. }
+begin
+   mode Point = struct (int x, y);
+   mode Item = struct (int n, string s, [1:3] int r, Point p);
+   mode Node = struct (int v, ref Node next);
+   mode Value = union (int, string, Point);
+   proc num = (int n) void:
+      (if n < 0 then puts ("-") fi; if ABS n > 9 then num (ABS n % 10) fi;
+       puts (REPR (ABS "0" + ABS n MOD 10)));
+   proc show = (string s, [] int r) void:
+      (puts (s); for i from LWB r to UPB r do puts (" "); num (r[i]) od; puts ("'n"));
+
+   { A display, a copy of a variable, and a copy of what a name refers to. }
+   Point a := (1, 2);
+   ref Point b = heap Point := (3, 4), c = heap Point := a;
+   ref Point d = heap Point := c;
+   x of a := 10; x of c := 20; y of d := 30;
+   show ("points", (x of a, y of a, x of b, y of b, x of c, y of c, x of d, y of d));
+   puts ((c :=: d | "same'n" | "different'n"));
+
+   { Parts are not shared. }
+   Item i := (1, "one", (1, 2, 3), (4, 5));
+   ref Item j = heap Item := i, k = heap Item := (2, s of i, r of i, p of i);
+   (r of i)[1] := 7; (r of j)[2] := 8; (r of k)[3] := 9;
+   x of p of j := 6; s of i +:= "!"; s of j +:= "?"; s of k := "two";
+   show (s of i, r of i); show (s of j, r of j); show (s of k, r of k);
+   show ("parts", (x of p of i, x of p of j, x of p of k));
+
+   { Each round makes an object, and the source uses the old one. }
+   ref Node list := nil;
+   for n to 5 do list := heap Node := (n * n, list) od;
+   ref Node q := list;
+   int sum := 0;
+   while q :/=: ref Node (nil) do sum := sum * 3 + v of q; q := next of q od;
+   show ("list", (v of list, sum));
+
+   { United values. }
+   ref Value u = heap Value := 5, w = heap Value := string ("text");
+   ref Value z = heap Value := w;
+   w := Point (8, 9);
+   proc kind = (Value v) void:
+      case v in (int n): show ("int", (n, 0)), (string t): (puts (t); puts ("'n")),
+         (Point p): show ("point", (x of p, y of p)) esac;
+   kind (u); kind (w); kind (z);
+
+   { Rows; the bounds are elaborated once. }
+   int calls := 0;
+   proc three = int: (calls +:= 1; 3);
+   ref [] int e = heap [1:three] int := (1, 2, 3);
+   ref [] int f = heap [1:three] int := e;
+   ref string g = heap string := "abc", h = heap string := s of i;
+   e[1] := 0; g +:= "d"; h[1] := "O";
+   show ("rows", e); show ("rows", f); show (g, (calls, UPB g)); show (h, (LWB h, UPB h));
+   show (s of i, r of i);
+
+   { Rows in fields and elements. }
+   [1:2] Item m := (i, j);
+   for n to 3 do (r of m[1])[n] +:= n; (r of m[2])[n] := (r of m[1])[4 - n] od;
+   show ("fields", r of m[1]); show ("fields", (r of m[2])[2:3]);
+   show ("bounds", (LWB (r of j), UPB (r of j), UPB (s of m[1])));
+   ref [] int part = (r of j)[2:3];
+   part[1] := 77;
+   show ("part", r of j);
+   [1:2] string t := ("xy", "z");
+   (t[1])[2] := "w"; t[2] +:= t[1];
+   puts (t[1]); puts ((t[2])[2:3]); puts ("'n");
+
+   { Assigning operators for fields, whose value is used or not. }
+   int old = (n of j +:= 4);
+   ref int name = (n of j *:= 2);
+   name -:= 1;
+   n of (calls +:= 1; k) +:= n of j;
+   show ("fields", (old, n of j, n of k, calls))
+end

@@ -5,7 +5,6 @@ package a68j.c;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import a68j.front.Attribute;
 import a68j.front.Moid;
@@ -136,8 +135,7 @@ final class Decls {
             } else if (source != null && takesValue(t, m, source)) {
                 String v = g.own(g.unit(source), source, Gen.mode(source));
                 if (!g.rows.isFlexible(m)) {
-                    g.line("a68_check_bounds(" + v + ", (const int64_t[]){" + bounds.stream()
-                            .map(b -> b[0] + ", " + b[1]).collect(Collectors.joining(", ")) + "}, " + g.where(q) + ");");
+                    g.rows.checkBounds(v, bounds, q);
                 }
                 g.store(t, location(t, v), q);
                 return;
