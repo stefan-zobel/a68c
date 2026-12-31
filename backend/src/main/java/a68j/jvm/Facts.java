@@ -196,6 +196,11 @@ public final class Facts {
         GenUnits.collectArguments(p, out);
     }
 
+    /** The arguments of a call in their order, null for one that is left out. */
+    public static void argumentSlots(Node p, List<Node> out) {
+        GenUnits.collectArgumentSlots(p, out);
+    }
+
     public static List<Tag> parameters(Node routineText) {
         return GenUnits.parameters(routineText);
     }

@@ -17,12 +17,12 @@ and generational.
 This is an experiment and not complete:
 
 - **Supported:** the primitive modes, structures, names, rows and strings,
-  united modes, procedures, loops, choices, labels and jumps, modules, and the
-  bundled modules that do not use Java: `Genie_Transput`, `Genie_Formats` and
-  `Texts`.
-- **Missing:** partial parametrization, parallel clauses with threads, and the
-  bundled modules that use Java, such as `Lists` and `Hashmaps`. The compiler
-  reports what it does not support.
+  united modes, procedures, partial parametrization, loops, choices, labels
+  and jumps, modules, and the bundled modules that do not use Java:
+  `Genie_Transput`, `Genie_Formats` and `Texts`.
+- **Missing:** format texts, parallel clauses with threads, and the bundled
+  modules that use Java, such as `Lists` and `Hashmaps`. The compiler reports
+  what it does not support.
 - **Tests:** all 450 programs of the ga68 test suite in `tests/ga68/execute`
   and the 25 with modules have the same result as with ga68. The programs in
   `tests/c`, which test the garbage collector among other things, and 647

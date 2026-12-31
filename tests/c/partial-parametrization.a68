@@ -1,0 +1,150 @@
+{ Calls that leave arguments out: arguments of all kinds of modes, that they
+  are evaluated once and copied, names of local variables that the new
+  procedure holds, and procedures that stay alive while the collector runs. }
+begin
+   mode Pair = struct (int a, string b);
+   mode Item = union (int, string, Pair);
+   mode Node = struct (int value, ref Node next);
+   ref Node none = nil;
+
+   proc number = (int n) string:
+      if n < 0 then "-" + number (-n)
+      elif n < 10 then "" + REPR (ABS "0" + n)
+      else number (n % 10) + REPR (ABS "0" + n MOD 10)
+      fi;
+   proc say = (string s) void: (puts (s); puts ("'n"));
+   proc garbage = void: for i to 2000 do heap [1:20]int row; row[1] := i od;
+
+   { Every kind of mode, given and missing. }
+   proc all = (bool b, char c, int i, long long int l, real x, long real y, string s, Pair p, Item u,
+               []int v, ref int n, proc (int) int f) string:
+      (b | "T" | "F") + c + " " + number (i) + " " + number (SHORTEN SHORTEN l) + " " + number (ROUND (x * 10))
+      + " " + number (ROUND SHORTEN (y * long 100.0)) + " " + s + " " + number (a of p) + b of p + " "
+      + (u | (int k): number (k), (string t): t, (Pair q): b of q) + " " + number (UPB v) + ":" + number (v[UPB v])
+      + " " + number (n) + " " + number (f (n));
+   int seven := 7;
+   proc twice = (int k) int: 2 * k;
+   begin
+      proc (char, long long int, long real, Pair, []int, proc (int) int) string odd
+         = all (true, , 12, , 1.5, , "str", , "union", , seven, );
+      proc (bool, int, real, string, Item, ref int) string even
+         = all (, "c", , long long 34, , long 2.25, , (5, "pair"), , (1, 2, 3), , twice);
+      garbage;
+      seven := 8;
+      say (odd ("d", long long 56, long 0.5, (6, "six"), (9, 8), twice));
+      say (even (false, 78, 2.5, "text", Pair (4, "four"), seven));
+      say (even (true, 1, 0.5, "", 99, heap int := 3))
+   end;
+
+   { The given arguments are copies: changes of the variables don't show, and
+     neither do those that the procedure makes to copies of its own. }
+   begin
+      Pair p := (1, "one");
+      [1:3]int v := (1, 2, 3);
+      flex [1:0]Pair w := (p, (2, "two"));
+      proc show = (Pair p, []int v, []Pair w, int add) string:
+      begin
+         Pair q := p;
+         [1:UPB v]int x := v;
+         a of q +:= add; b of q +:= "!";
+         for i to UPB x do x[i] +:= add od;
+         string s := number (a of q) + b of q;
+         for i to UPB x do s +:= "," + number (x[i]) od;
+         for i to UPB w do s +:= ";" + b of w[i] od;
+         s
+      end;
+      proc (int) string f = show (p, v, w, );
+      p := (10, "ten"); v[2] := 20; w := ((3, "three"), (4, "four"), (5, "five"));
+      garbage;
+      say (f (1)); say (f (1)); say (show (p, v, w, ) (0))
+   end;
+
+   { A routine that yields its parameter: the result can be changed, the
+     argument that the procedure holds must not. }
+   begin
+      proc same = (Pair p, []int v, bool first) struct (Pair p, int n): (p, (first | v[1] | v[UPB v]));
+      proc (bool) struct (Pair p, int n) f = same ((1, "one"), (5, 6), );
+      struct (Pair p, int n) r := f (true);
+      a of p of r := 100; b of p of r := "changed";
+      say (number (a of p of r) + b of p of r + number (n of r));
+      r := f (false);
+      say (number (a of p of r) + b of p of r + number (n of r));
+      proc row = ([]int v, int k) []int: v;
+      proc (int) []int g = row ((1, 2, 3), );
+      [1:3]int x := g (0); x[1] := 50;
+      say (number (x[1]) + " " + number (g (0)[1]))
+   end;
+
+   { Arguments and the procedure are evaluated once, from left to right. }
+   begin
+      string trace := "";
+      proc mark = (char c, int n) int: (trace +:= c; n);
+      proc three = (int a, b, c) int: 100 * a + 10 * b + c;
+      proc (int, int, int) int choice := three;
+      proc pick = proc (int, int, int) int: (trace +:= "p"; choice);
+      proc (int) int f = pick (mark ("a", 1), , mark ("c", 3));
+      choice := (int a, b, c) int: 0;
+      say (number (f (2)) + " " + number (f (5)) + " " + trace);
+      { The procedure variable changes in an argument, after its value is taken. }
+      choice := three;
+      say (number (choice ((choice := (int a, b, c) int: -1; 4), , 6) (5)))
+   end;
+
+   { Partial parametrization of its own results, and with nothing given. }
+   begin
+      proc four = (int a, string b, int c, string d) string: number (a) + b + number (c) + d;
+      proc (int, string, int) string f = four (, , , "d");
+      proc (int, int) string g = f (, "b", );
+      proc (int) string h = g (1, );
+      proc (int) string again = h ();
+      garbage;
+      say (again (2) + " " + g (3, 4) + " " + f (5, "x", 6))
+   end;
+
+   { Names of local variables outlive the calls in which they are given to a
+     known routine, and are no locations on the stack. }
+   begin
+      proc count = (ref int n, int more) int: n +:= more;
+      proc counter = (int start) proc (int) int:
+      begin
+         heap int n := start;
+         count (n, )
+      end;
+      proc push = (ref ref Node list, int value) void: list := heap Node := (value, list);
+      proc (int) int c = counter (10), d = counter (20);
+      for i to 5 do c (i); garbage; d (-i) od;
+      say (number (c (0)) + " " + number (d (0)));
+      int local := 0;
+      ref Node list := none;
+      proc (int) int add = count (local, );
+      proc (int) void put = push (list, );
+      for i to 100 do add (i); put (i); (i MOD 20 = 0 | garbage) od;
+      count (local, 1); push (list, 0);
+      int sum := 0;
+      ref Node n := list;
+      while n :/=: none do sum +:= value of n; n := next of n od;
+      say (number (local) + " " + number (sum))
+   end;
+
+   { Procedures without a value, operators and long chains. }
+   begin
+      mode Fn = proc (int) int;
+      proc compose = (Fn f, g, int x) int: f (g (x));
+      op * = (Fn f, g) Fn: compose (f, g, );
+      Fn step = (int x) int: x + 1;
+      Fn chain := step;
+      for i to 500 do chain := chain * step; (i MOD 100 = 0 | garbage) od;
+      say (number (chain (0)) + " " + number ((twice * step * twice) (5)));
+      int calls := 0;
+      proc act = (int n, proc void a) void: to n do a od;
+      proc (proc void) void thrice = act (3, );
+      thrice (void: calls +:= 1); thrice (void: calls +:= 10);
+      say (number (calls));
+      [1:10]Fn table;
+      for i to 10 do table[i] := compose ((int x) int: x * x, step, ) od;
+      garbage;
+      int sum := 0;
+      for i to 10 do sum +:= table[i] (i) od;
+      say (number (sum))
+   end
+end

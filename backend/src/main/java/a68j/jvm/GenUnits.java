@@ -606,7 +606,7 @@ final class GenUnits {
      * null for an empty argument (a TRIMMER without a unit, as the front end
      * leaves it in a partial parametrization).
      */
-    private static void collectArgumentSlots(Node p, List<Node> slots) {
+    static void collectArgumentSlots(Node p, List<Node> slots) {
         for (; p != null; p = p.next) {
             if (p.attribute == Attribute.UNIT) {
                 slots.add(p);

@@ -53,6 +53,7 @@ public final class CGen {
     final StackCells stackCells = new StackCells(this);
     final Modules modules = new Modules(this);
     final NewValues newValues = new NewValues(this);
+    final PartialCalls partialCalls = new PartialCalls(this);
 
     /** The routine that is being generated. */
     Routine cur;
@@ -364,7 +365,8 @@ public final class CGen {
         return known;
     }
 
-    private void describe(String name, int slots, List<Integer> pointers, List<String> parts, List<Integer> chars) {
+    /** The descriptor NAME of objects with SLOTS slots. */
+    void describe(String name, int slots, List<Integer> pointers, List<String> parts, List<Integer> chars) {
         types.append("static const a68_desc ").append(name).append(" = {A68_SIZE(").append(slots).append("), ")
                 .append(slots).append(", ").append(pointers.size()).append(", ").append(parts.size()).append(", ")
                 .append(chars.size()).append(",\n  ")

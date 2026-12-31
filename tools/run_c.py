@@ -2,9 +2,10 @@
 """Compile Algol 68 programs with the C back end (a68j.c.Compile), run them, and
 compare the results with those of native ga68, as run_jvm.py does for the JVM
 back end.  Programs without a native result are compared with the file
-NAME.out next to them, the output of the JVM back end (tests/c).  The modules
-that a program needs are compiled too: those in backend/lib and those named in
-its { dg-modules } mark.
+NAME.out next to them, the output of the JVM back end (tests/c).  A file
+NAME.in next to a program is its standard input.  The modules that a program
+needs are compiled too: those in backend/lib and those named in its
+{ dg-modules } mark.
 
 First build the compiler (backend/build.sh) and the runtime (see
 runtime/CMakeLists.txt).  Then, for example:
@@ -224,7 +225,7 @@ def main():
             return None, "crash", "C compiler: " + p.stderr.decode("utf-8", "replace").strip()[:600]
         return exe, "", ""
 
-    def execute(exe, gc, **kw):
+    def execute(f, exe, gc, **kw):
         env = dict(os.environ)
         if gc:
             env["A68_GC"] = gc
@@ -232,15 +233,17 @@ def main():
         env["HOME"] = "/home/test"
         if sys.platform == "win32":
             env["TMPDIR"] = work  # there is no /tmp
-        return subprocess.run([os.path.basename(exe)], executable=exe, env=env, stdin=subprocess.DEVNULL,
-                              timeout=a.timeout, cwd=work, **kw)
+        source = os.path.splitext(f)[0] + ".in"
+        with open(source if os.path.exists(source) else os.devnull, "rb") as stdin:
+            return subprocess.run([os.path.basename(exe)], executable=exe, env=env, stdin=stdin,
+                                  timeout=a.timeout, cwd=work, **kw)
 
     if a.run:
         exe, status, reason = build(os.path.abspath(a.files[0]))
         if not exe:
             print(status, reason, file=sys.stderr)
             return 1
-        return execute(exe, a.gc[0] if a.gc else None).returncode
+        return execute(os.path.abspath(a.files[0]), exe, a.gc[0] if a.gc else None).returncode
 
     def one(f):
         f = os.path.abspath(f)
@@ -265,7 +268,7 @@ def main():
         failed = 0
         for gc in [gc for gc in a.gc or [None] for _ in range(a.repeat)] if exe else []:
             try:
-                p = execute(exe, gc, capture_output=True)
+                p = execute(f, exe, gc, capture_output=True)
                 rc, out, err = p.returncode, p.stdout.decode("latin-1"), p.stderr.decode("latin-1")
                 out = accept_rounding(f, out)
             except subprocess.TimeoutExpired:

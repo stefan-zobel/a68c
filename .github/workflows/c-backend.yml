@@ -64,7 +64,7 @@ jobs:
         run: python tools/run_c.py --build build/release tests/ga68/execute/*.a68 tests/ga68/execute/modules/*.a68 tests/c/*.a68
       - name: Test the programs of a68j
         if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
-        run: python tools/run_c.py --build build/release --native tests/extra/expected tests/extra/*.a68
+        run: python tools/run_c.py --build build/release --native tests/extra/expected tests/extra/*.a68 tests/partial/*.a68
       - name: Check that the C code is always the same
         if: ${{ !cancelled() }}
         # The digest that it prints must be the same on all systems.

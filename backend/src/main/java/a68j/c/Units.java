@@ -70,7 +70,7 @@ final class Units {
             params++;
         }
         if (args.size() < params) {
-            throw new Unsupported(p, "partial parametrization");
+            return g.partialCalls.call(primary, p);
         }
         return g.adjust(callUnit(primary, args, p), JType.base(primary.type).sub, p.type, p);
     }
