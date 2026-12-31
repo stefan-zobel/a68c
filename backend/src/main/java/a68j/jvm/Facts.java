@@ -33,6 +33,7 @@ public final class Facts {
         Capture.analyse(g, top, program);
         g.moduleFrame(program);
         g.direct = Direct.analyse(g, top);
+        g.hoistable = Hoist.analyse(g, top);
     }
 
     public Gen.Routine program() {
@@ -105,6 +106,11 @@ public final class Facts {
     /** The direct variable denoted by P, or null. */
     public Tag directVariable(Node p) {
         return Direct.of(g, p);
+    }
+
+    /** The rows that the loop clause LOOP subscripts and cannot change (see {@link Hoist}). */
+    public List<Tag> unchangedRows(Node loop) {
+        return Hoist.unchanged(g, loop);
     }
 
     /** The routine text of T if it is a procedure or operator that cannot change, or null. */

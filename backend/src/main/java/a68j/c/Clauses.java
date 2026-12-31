@@ -436,6 +436,7 @@ final class Clauses {
         Node whilePart = Gen.son(p, Attribute.WHILE_PART);
         boolean counts = forPart != null || fromPart != null || byPart != null || toPart != null;
         g.open("{");
+        List<Tag> kept = g.rows.keep(p);
         String i = null;
         String by = "1";
         String to = null;
@@ -470,6 +471,7 @@ final class Clauses {
         g.line("a68_safepoint(mut);");
         g.close("}");
         g.close("}");
+        g.rows.forget(kept);
         return null;
     }
 

@@ -224,6 +224,25 @@ final class Hoist {
         }
     }
 
+    /**
+     * The rows that the loop clause LOOP subscripts and cannot change (see
+     * the class comment), declared outside the loop.
+     */
+    static List<Tag> unchanged(Gen g, Node loop) {
+        if (!ON) {
+            return List.of();
+        }
+        List<Tag> tags = new ArrayList<>();
+        accesses(g, loop, tags);
+        if (tags.isEmpty()) {
+            return tags;
+        }
+        Set<Tag> defined = Collections.newSetFromMap(new IdentityHashMap<>());
+        Outline.definitions(loop, defined);
+        tags.removeIf(t -> defined.contains(t) || t.variable && assigns(g, loop, t));
+        return tags;
+    }
+
     // ---- code -----------------------------------------------------------
 
     /**
@@ -232,25 +251,12 @@ final class Hoist {
      * {@link #exit}.
      */
     static List<Row> enter(Gen g, Node loop) {
-        if (!ON) {
-            return List.of();
-        }
-        List<Tag> tags = new ArrayList<>();
-        accesses(g, loop, tags);
-        if (tags.isEmpty()) {
-            return List.of();
-        }
-        Set<Tag> defined = Collections.newSetFromMap(new IdentityHashMap<>());
-        Outline.definitions(loop, defined);
         List<Row> out = new ArrayList<>();
-        for (Tag t : tags) {
-            if (defined.contains(t) || !g.localSlot.containsKey(t) || g.methodState.containsKey(new Key(t))) {
-                continue;  // declared inside, not in a local, or hoisted by an enclosing loop already
+        for (Tag t : unchanged(g, loop)) {
+            if (!g.localSlot.containsKey(t) || g.methodState.containsKey(new Key(t))) {
+                continue;  // not in a local, or hoisted by an enclosing loop already
             }
             boolean variable = t.variable;
-            if (variable && assigns(g, loop, t)) {
-                continue;
-            }
             Moid rm = variable ? JType.base(t.type).sub : t.type;
             Row h = emit(g, t, rowElem(g, rm), variable, loop);
             g.methodState.put(new Key(t), h);

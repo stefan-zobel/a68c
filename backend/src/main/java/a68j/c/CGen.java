@@ -558,6 +558,11 @@ public final class CGen {
         return facts.isDirect(t) ? temp(jt, variable(t)) : variable(t);
     }
 
+    /** Whether the current function holds T in a C variable. */
+    boolean isLocal(Tag t) {
+        return facts.owner(t) == cur && facts.frameSlot(t) < 0 && variables.containsKey(t);
+    }
+
     /** At the start of the range of T: its C variable with an initial value. */
     void declare(Tag t, String value, Node at) {
         if (facts.frameSlot(t) >= 0) {

@@ -14,6 +14,7 @@ import a68j.front.Attribute;
 import a68j.front.Moid;
 import a68j.front.Node;
 import a68j.front.Pack;
+import a68j.front.Tag;
 import a68j.jvm.Facts;
 import a68j.jvm.Gen;
 import a68j.jvm.Gen.Unsupported;
@@ -25,6 +26,8 @@ final class Rows {
     static final int MAX_DIMS = 8;
 
     private final CGen g;
+    /** The C variables with the place and the bounds of the rows that the current loops keep. */
+    private final Map<Tag, String> kept = new IdentityHashMap<>();
 
     Rows(CGen g) {
         this.g = g;
@@ -181,6 +184,55 @@ final class Rows {
     // Slices.
     // ------------------------------------------------------------------
 
+    /**
+     * On entry of the loop clause LOOP: keep the place and the bounds of the
+     * rows that it subscripts and cannot change in C variables, which the C
+     * compiler need not load again in each round. Returns the rows for
+     * {@link #forget}.
+     */
+    List<Tag> keep(Node loop) {
+        List<Tag> rows = new ArrayList<>();
+        for (Tag t : g.facts.unchangedRows(loop)) {
+            if (kept.containsKey(t) || !g.isLocal(t)) {
+                continue;
+            }
+            String v = g.name();
+            Moid m = JType.base(t.type);
+            g.line("const a68_kept_row " + v + " = " + (t.variable ? "a68_keep_variable(" : "a68_keep(")
+                    + g.load(t, loop) + ");");
+            g.type(elementMode(t.variable ? JType.base(m.sub) : m), loop);
+            kept.put(t, v);
+            rows.add(t);
+        }
+        return rows;
+    }
+
+    /** At the end of the loop clause. */
+    void forget(List<Tag> rows) {
+        rows.forEach(kept::remove);
+    }
+
+    /**
+     * The place of the element, of type T, that the SLICE P selects from a
+     * row that a loop keeps, or null for any other row. The subscript is
+     * evaluated and checked here.
+     */
+    private String keptPlace(Node p, JType t) {
+        Node primary = Facts.strip(p.sub);
+        String row = primary.attribute == Attribute.IDENTIFIER ? kept.get(primary.tag) : null;
+        if (row == null) {
+            return null;
+        }
+        List<Node> subs = new ArrayList<>();
+        Facts.subscripts(p.sub.next, subs);
+        String sub = g.unit(subs.get(0));
+        String place = g.name();
+        String c = CGen.ctype(t);
+        g.line(c + " *" + place + " = (" + c + " *)a68_kept_elem" + (primary.tag.variable ? "_variable" : "")
+                + "(" + row + ", " + g.load(primary.tag, p) + ", " + sub + ", sizeof(" + c + "), " + g.where(p) + ");");
+        return "*" + place;
+    }
+
     private static String elementPlace(String row, String index, JType t) {
         int size = t == JType.LONG || t == JType.DOUBLE || !t.isPrimitive() ? 8 : 4;
         return CGen.place(t, "a68_elem_at(" + row + ", " + index + ", " + size + ")");
@@ -217,23 +269,36 @@ final class Rows {
 
     /** The value of the element, of mode M, that the SLICE P selects. */
     String element(Node p, Moid m) {
-        String r = row(p.sub, p);
         JType t = g.type(m, p);
+        String place = keptPlace(p, t);
+        if (place != null) {
+            return g.temp(t, place);
+        }
+        String r = row(p.sub, p);
         return g.temp(t, elementPlace(r, index(p, r), t));
     }
 
     /** The place of the element, of type T, that the SLICE P selects; the row and the index are evaluated here. */
     String place(Node p, JType t) {
+        String place = keptPlace(p, t);
+        if (place != null) {
+            return place;
+        }
         String r = row(p.sub, p);
         return elementPlace(r, index(p, r), t);
     }
 
     /** a[i] := e without making the name of the element. */
     void assignElement(Node p, Node source, Node at) {
-        String r = row(p.sub, p);
-        String i = index(p, r);
         Moid e = elementMode(rowMode(p.sub));
         JType t = g.type(e, at);
+        String place = keptPlace(p, t);
+        if (place != null) {
+            g.line(place + " = " + g.unit(source) + ";");
+            return;
+        }
+        String r = row(p.sub, p);
+        String i = index(p, r);
         String v = g.unit(source);
         switch (t) {
             case STRUCT -> g.line("a68_assign_struct(mut, " + elementPlace(r, i, t) + ", " + v + ");");

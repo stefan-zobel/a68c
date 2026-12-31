@@ -377,6 +377,17 @@ void *a68_locate(a68_row *row, int64_t i, a68_obj **holder) {
   return at;
 }
 
+void *a68_find_elem(a68_obj *row, int32_t sub, uint32_t size,
+                    const char *file, int line) {
+  return a68_elem_at(row, a68_index(row, 0, sub, file, line), size);
+}
+
+void *a68_find_elem_variable(a68_obj *location, int32_t sub, uint32_t size,
+                             const char *file, int line) {
+  auto row = *static_cast<a68_obj **>(a68_at(location, file, line));
+  return a68_find_elem(row, sub, size, file, line);
+}
+
 a68_obj *a68_elem_ref(a68_mut *mut, a68_obj *obj, int64_t i) {
   a68_row *row = as_row(obj);
   i += row->offset;

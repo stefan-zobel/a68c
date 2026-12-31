@@ -250,6 +250,58 @@ A68_INLINE void *a68_elem_at(a68_obj *obj, int64_t i, uint32_t size) {
   return a68_element(row->elements, row->offset + i, size);
 }
 
+/* The elements and the bounds of a row that a loop does not change, for the
+   elements of primitive modes.  N is 0 if the row is NIL or if its elements
+   don't lie one after the other: then every access takes the usual way.
+   The collector follows a pointer into the elements, and does not move them
+   as long as it is on the stack or in a register. */
+typedef struct a68_kept_row {
+  char *first;
+  int64_t lwb;
+  uint64_t n;
+} a68_kept_row;
+
+A68_INLINE a68_kept_row a68_keep(a68_obj *obj) {
+  a68_kept_row kept = {0, 0, 0};
+  a68_row *row = (a68_row *)obj;
+  if (row && !row->path && row->dim[0].stride == 1 &&
+      row->dim[0].upb >= row->dim[0].lwb) {
+    kept.first = (char *)a68_element(row->elements, row->offset,
+                                     a68_desc_of(row->elements)->elem);
+    kept.lwb = row->dim[0].lwb;
+    kept.n = (uint64_t)(row->dim[0].upb - row->dim[0].lwb + 1);
+  }
+  return kept;
+}
+
+/* The same for the row in the location of a variable. */
+A68_INLINE a68_kept_row a68_keep_variable(a68_obj *location) {
+  return a68_keep(location ? (a68_obj *)location->s[0].p : 0);
+}
+
+/* The usual way to an element; reports NIL and wrong subscripts. */
+void *a68_find_elem(a68_obj *row, int32_t sub, uint32_t size,
+                    const char *file, int line);
+void *a68_find_elem_variable(a68_obj *location, int32_t sub, uint32_t size,
+                             const char *file, int line);
+
+A68_INLINE void *a68_kept_elem(a68_kept_row kept, a68_obj *row, int32_t sub,
+                               uint32_t size, const char *file, int line) {
+  uint64_t i = (uint64_t)(sub - kept.lwb);
+  if (A68_UNLIKELY(i >= kept.n))
+    return a68_find_elem(row, sub, size, file, line);
+  return kept.first + i * size;
+}
+
+A68_INLINE void *a68_kept_elem_variable(a68_kept_row kept, a68_obj *location,
+                                        int32_t sub, uint32_t size,
+                                        const char *file, int line) {
+  uint64_t i = (uint64_t)(sub - kept.lwb);
+  if (A68_UNLIKELY(i >= kept.n))
+    return a68_find_elem_variable(location, sub, size, file, line);
+  return kept.first + i * size;
+}
+
 /* Store a pointer in the element with index I. */
 A68_INLINE void a68_elem_store(a68_mut *mut, a68_obj *obj, int64_t i,
                                void *value) {
