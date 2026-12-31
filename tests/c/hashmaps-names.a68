@@ -1,0 +1,25 @@
+{ The name that AT yields is no longer part of the map after its key was
+  removed (docs/java-modules.md: a68j inserts the key again instead). }
+access Hashmaps (
+   String_int_map m = new_string_int_map;
+   ref int a = "a" AT m, b = "b" AT m;
+   a := 1; b := 2;
+   m REMOVE "a";
+   a +:= 10;
+   puts (whole (a, 0) + " " + whole (SIZE m, 0) + " " + (m HAS "a" | "T" | "F") + "'n");
+   "a" AT m := 5;
+   puts (whole (a, 0) + " " + whole ("a" ELEM m, 0) + " " + (a is "a" AT m | "same" | "other") + "'n");
+   CLEAR m;
+   b := 3;
+   puts (whole (b, 0) + " " + whole (SIZE m, 0) + "'n");
+   Int_string_map s = new_int_string_map;
+   ref string name = 1 AT s;
+   name := "text";
+   s REMOVE 1;
+   name +:= " stays";
+   puts (name + " " + whole (SIZE s, 0) + "'n");
+   { The name of a string gives access to its characters. }
+   2 AT s := "abc";
+   (2 AT s)[1] := "x";
+   puts (2 ELEM s + "'n")
+)

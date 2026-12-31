@@ -52,6 +52,8 @@ public final class Compile {
                 case "-std=gnu68" -> a68.options().strict = false;
                 case "-fbrackets" -> a68.options().brackets = true;
                 case "-fformats" -> a68.options().formats = true;
+                // For the bundled modules, whose formal holes name functions of the runtime.
+                case "-fnest-java" -> a68.options().nestJava = true;
                 case "-fpar-threads" -> a68.options().parThreads = true;
                 case "-fno-par-threads" -> a68.options().parThreads = false;
                 case "-fassert" -> a68.options().assertions = true;

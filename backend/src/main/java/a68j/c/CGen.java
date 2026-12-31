@@ -58,6 +58,7 @@ public final class CGen {
     final FormatTexts formatTexts = new FormatTexts(this);
     final Straightening straightening = new Straightening(this);
     final ForeignC foreignC = new ForeignC(this);
+    final RuntimeCalls runtimeCalls = new RuntimeCalls(this);
 
     /** The routine that is being generated. */
     Routine cur;
@@ -452,7 +453,7 @@ public final class CGen {
         for (Tag t : parameters(r)) {
             sb.append(", ").append(declarator(type(t.type, r.node), variable(t)));
         }
-        return sb.append(')').toString();
+        return sb.append(modules.takesPosition(r) ? ", const char *file, int line)" : ")").toString();
     }
 
     private static List<Tag> parameters(Routine r) {

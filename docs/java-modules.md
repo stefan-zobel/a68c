@@ -831,6 +831,31 @@ and the 18 classes `backend/src/main/java/a68j/jlib/*Map.java`. A new key
 or value mode is one line in `KEYS` or `VALUES`. `backend/build.sh`
 compiles `lists` before `hashmaps`, because `Hashmaps` accesses `Lists`.
 
+### `Lists` and `Hashmaps` in the C back end
+
+a68c has both modules too. The Algol 68 source is the same; the C back end
+binds the functions of its runtime (`runtime/a68_lists.cc`,
+`runtime/a68_maps.cc`) instead of the Java methods. The results, the order of
+the entries and the messages with the position in the program are the same,
+except for these points:
+
+- **A removed key:** after `m REMOVE k` or `CLEAR m` a name that `k AT m`
+  yielded before is no longer part of the map. It keeps its value, and using it
+  does not insert the key again.
+- **Characters of a stored string:** `(k AT m)[1] := "x"` and
+  `(i AT l)[1] := "x"` change the string in the map or list. a68j changes only
+  a copy.
+- **A shorter list:** a name that `i AT l` yielded is not checked again when it
+  is used. If the list has become shorter, the name refers to an unused place.
+- **Dereferencing** a list or map is the runtime error
+  `attempt to dereference a list or map`.
+- **Capacity:** `new_intlist_with_capacity (n)` and the like allocate nothing
+  in advance, as the elements of a list are never copied when it grows.
+
+The elements of a list are in chunks that do not move, each twice as long as
+the one before. A map has the structure described above, but every value has a
+location of its own, which is the name that `AT` yields.
+
 ## 5. Writing Java modules of your own
 
 For a class whose methods fit as they are, method references are enough

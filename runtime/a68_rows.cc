@@ -631,6 +631,10 @@ a68_obj *a68_string(a68_mut *mut, const int32_t *text, int64_t n) {
   return string;
 }
 
+a68_obj *a68_new_elements(a68_mut *mut, const a68_desc *elem, int64_t n) {
+  return new_elements(mut, elem, n);
+}
+
 a68_obj *a68_foreign_text(a68_mut *mut, a68_obj *text) {
   return as_row(text)->path ? a68_copy_row(mut, text, &a68_ints) : text;
 }

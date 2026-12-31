@@ -28,6 +28,12 @@ import a68j.jvm.JType;
  * without the module's source.
  */
 final class Modules {
+    /**
+     * The modules whose public procedures and operators get the position of
+     * their call, for the errors that the functions of the runtime report.
+     */
+    private static final Set<String> WITH_POSITION = Set.of("LISTS", "HASHMAPS");
+
     private final CGen g;
     private final Set<String> used = new TreeSet<>();
 
@@ -38,6 +44,24 @@ final class Modules {
     /** The names of the modules whose functions the generated code calls, in alphabetical order. */
     Set<String> used() {
         return used;
+    }
+
+    static boolean takesPosition(String module) {
+        return WITH_POSITION.contains(module);
+    }
+
+    /** Whether the function of R has parameters for the position of the call. */
+    boolean takesPosition(Routine r) {
+        if (r.node.attribute != Attribute.ROUTINE_TEXT || g.facts.moduleClause() == null) {
+            return false;
+        }
+        if (!takesPosition(moduleName(g.a68.job.topNode))) {
+            return false;
+        }
+        if (r.parent != g.facts.program()) {
+            throw new Unsupported(r.node, "an inner procedure in this module");
+        }
+        return true;
     }
 
     // ------------------------------------------------------------------
@@ -78,7 +102,7 @@ final class Modules {
         for (Pack z = JType.base(t.type).pack; z != null; z = z.next) {
             sb.append(", ").append(CGen.declarator(g.type(z.type, at), "p" + i++));
         }
-        return sb.append(')').toString();
+        return sb.append(takesPosition(module) ? ", const char *file, int line)" : ")").toString();
     }
 
     private String valueSignature(Tag t, String module, Node at) {
@@ -161,8 +185,10 @@ final class Modules {
         Node text = g.facts.staticProc(t);
         Routine r = text == null ? null : g.routineFor(text);
         StringBuilder sb = new StringBuilder("\n").append(valueSignature(t, module, at)).append(" {\n  ");
+        boolean position = r != null && takesPosition(r);
         if (r != null) {
-            sb.append("return a68_proc(mut, (void *)").append(CGen.function(r)).append(", module(mut));\n}\n");
+            sb.append("return a68_proc(mut, (void *)").append(CGen.function(r)).append(position ? "_v" : "")
+                    .append(", module(mut));\n}\n");
         } else {
             sb.append("return module(mut)->s[").append(g.facts.frameSlot(t) + 1).append("].")
                     .append(CGen.member(type)).append(";\n}\n");
@@ -172,11 +198,20 @@ final class Modules {
         }
         JType result = g.type(JType.base(t.type).sub, at);
         StringBuilder values = new StringBuilder();
+        StringBuilder parameters = new StringBuilder();
         StringBuilder types = new StringBuilder(CGen.ctype(result)).append(" (*)(a68_mut *, a68_obj *");
         int i = 0;
         for (Pack z = JType.base(t.type).pack; z != null; z = z.next) {
+            parameters.append(", ").append(CGen.declarator(g.type(z.type, at), "p" + i));
             values.append(", p").append(i++);
             types.append(", ").append(CGen.ctype(g.type(z.type, at)));
+        }
+        if (position) {
+            // As a value it cannot know the position of its calls.
+            String f = CGen.function(r);
+            sb.insert(0, "\nstatic " + CGen.declarator(result, f + "_v") + "(a68_mut *mut, a68_obj *env" + parameters + ") {\n  "
+                    + (result == JType.VOID ? "" : "return ") + f + "(mut, env" + values + ", " + g.where(text) + ");\n}\n");
+            values.append(", file, line");
         }
         sb.append('\n').append(signature(t, module, at)).append(" {\n");
         String call;

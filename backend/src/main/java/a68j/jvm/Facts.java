@@ -129,6 +129,11 @@ public final class Facts {
         return t == null ? null : g.foreignProcs.get(t);
     }
 
+    /** The formal hole for Java of T if it is a procedure or operator declared with one, or null. */
+    public Node javaProc(Tag t) {
+        return t == null ? null : g.javaProcs.get(t);
+    }
+
     /** What the formal hole P names. */
     public static String holeText(Node p) {
         return GenJava.denotation(p);

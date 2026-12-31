@@ -1,0 +1,63 @@
+{ Maps that grow and shrink while the collector works, and names of their
+  values. }
+access Hashmaps (
+   proc num = (int i) string: whole (i, 0);
+
+   { Names stay valid when the map grows and other keys are removed. }
+   String_int_map m = new_string_int_map;
+   ref int first = "first" AT m;
+   first := 7;
+   for i to 20000 do num (i) AT m := i od;
+   for i by 3 to 20000 do m REMOVE num (i) od;
+   for i from 20001 to 30000 do num (i) AT m +:= i od;
+   first +:= 1;
+   puts (num ("first" ELEM m) + " " + num (SIZE m) + " " + (first is "first" AT m | "same" | "other") + "'n");
+   bool ok := true;
+   for i to 30000 do
+      bool there = i > 20000 OR i MOD 3 /= 1;
+      ok := ok AND (m HAS num (i)) = there;
+      if there then ok := ok AND num (i) ELEM m = i fi
+   od;
+   [] string k = KEYS m; [] int v = VALUES m;
+   for i from 2 to UPB k do ok := ok AND k[i] = num (v[i]) od;
+   puts ((ok | "ok" | "wrong") + " " + k[1] + " " + k[2] + " " + k[UPB k] + " " + num (UPB v) + "'n");
+
+   { Strings as values: copies, and names that change them. }
+   Int_string_map s = new_int_string_map_with_capacity (3);
+   for i to 10000 do i MOD 1000 AT s +:= REPR (ABS "a" + i MOD 26) od;
+   string old = 5 ELEM s;
+   5 AT s +:= "!";
+   puts (old + " " + 5 ELEM s + " " + 6 ELEM s + " " + num (SIZE s) + "'n");
+   [] string values = VALUES s;
+   5 AT s := "new";
+   puts (values[5] + " " + 5 ELEM s + "'n");
+
+   { A key is a copy, also of a part of a string. }
+   String_string_map t = new_string_string_map;
+   string key := "abcdef";
+   key[2:4] AT t := key;
+   key[2] := "x";
+   puts (("bcd" ELEM t) + " " + (t HAS key[2:4] | "T" | "F") + " " + (KEYS t)[1] + "'n");
+   "ü" AT t := "u";
+   puts ((t HAS "ü" | "T" | "F") + "'n");
+
+   { The same keys again and again: the order is that of the last insertion. }
+   Long_int_long_real_map l = new_long_int_long_real_map;
+   for round to 50 do
+      for i to 100 do LENG i * long 5000000000 AT l := LENG (i / 4) od;
+      for i by 2 to 100 do l REMOVE (LENG i * long 5000000000) od
+   od;
+   [] long int lk = KEYS l;
+   puts (num (SIZE l) + " " + whole (lk[1], 0) + " " + whole (lk[50], 0) + " " + fixed (lk[2] ELEM l, 0, 2) + "'n");
+   puts (num (SIZE CLEAR l) + " " + num (UPB KEYS l) + "'n");
+   long 1 AT l := long 2.5;
+   puts (num (SIZE l) + " " + fixed (long 1 ELEM l, 0, 2) + "'n");
+
+   { Many small maps. }
+   [1:1000] Int_bool_map many;
+   for i to 1000 do many[i] := new_int_bool_map od;
+   for j to 30 do for i to 1000 do j AT many[i] := ODD (i + j) od od;
+   int count := 0;
+   for i to 1000 do for j to 30 do (j ELEM many[i] | count +:= 1) od od;
+   puts (num (count) + "'n")
+)

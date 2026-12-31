@@ -95,6 +95,12 @@ final class Units {
             Moid mode = JType.base(id.tag.type);
             return invoke(g.foreignC.caller(hole) + "(mut, 0" + arguments(args, mode) + ")", mode.sub, at);
         }
+        hole = g.facts.javaProc(id.tag);
+        if (hole != null) {
+            Moid mode = JType.base(id.tag.type);
+            return invoke(g.runtimeCalls.function(hole) + "(mut" + arguments(args, mode) + ", " + g.runtimeCalls.position(at) + ")",
+                    mode.sub, at);
+        }
         Node text = g.facts.staticProc(id.tag);
         Routine r = text == null ? null : g.facts.routineOf(text);
         if (r == null || !g.encloses(r.parent)) {
@@ -102,6 +108,9 @@ final class Units {
         }
         g.routineFor(text);
         String values = arguments(args, JType.base(id.tag.type));
+        if (g.modules.takesPosition(r)) {
+            values += ", " + g.runtimeCalls.position(at);
+        }
         return invoke(CGen.function(r) + "(mut, " + g.frame(r.parent) + values + ")", text.type.sub, at);
     }
 
@@ -119,7 +128,11 @@ final class Units {
     String callModule(Node id, List<Node> args, Node at) {
         Moid mode = JType.base(id.tag.type);
         String function = g.modules.function(id.tag, at);
-        return invoke(function + "(mut" + arguments(args, mode) + ")", mode.sub, at);
+        String values = arguments(args, mode);
+        if (Modules.takesPosition(id.tag.moif.name)) {
+            values += ", " + g.where(at);
+        }
+        return invoke(function + "(mut" + values + ")", mode.sub, at);
     }
 
     /** The values of ARGS, each after a comma. */
@@ -242,6 +255,10 @@ final class Units {
         Node destination = p.sub;
         Node source = destination.next.next;
         Node s = Facts.strip(destination);
+        if (g.runtimeCalls.isOpaque(Gen.mode(source))) {
+            g.runtimeCalls.opaque(p);
+            return "0";
+        }
         if (s.attribute == Attribute.GENERATOR) {
             String name = generated(s, source, p);
             if (name != null) {
@@ -399,6 +416,11 @@ final class Units {
         }
         if (g.rows.isElementOfName(s)) {
             return g.rows.element(s, p.type);
+        }
+        if (g.runtimeCalls.isOpaque(p.type)) {
+            g.unit(p.sub);
+            g.runtimeCalls.opaque(p);
+            return "0";
         }
         return value(g.unit(p.sub), holder(p.sub), p.type, p);
     }

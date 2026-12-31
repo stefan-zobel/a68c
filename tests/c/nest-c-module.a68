@@ -1,0 +1,13 @@
+{ dg-modules "cnames" }
+{ C functions that a module binds, and procedures of a bundled module as
+  values. }
+access Cnames, Lists (
+   proc (int) int f = inc;
+   puts (whole (inc (1), 0) + " " + whole (f (2), 0) + " " + whole (INC 3, 0) + "'n");
+   counter +:= 1;
+   puts (whole (counter, 0) + " " + whole (inc (0), 0) + "'n");
+   proc Intlist make = new_intlist;
+   Intlist l = make;
+   l +:= 5 +:= 6;
+   puts (whole (2 ELEM l, 0) + " " + whole (SIZE l, 0) + "'n")
+)

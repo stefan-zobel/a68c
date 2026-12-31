@@ -548,6 +548,15 @@ void a68_set_arguments(int argc, char **argv) {
 #endif
 }
 
+void a68_missing_key(a68_obj *key, const char *mode, const char *file,
+                     int line) {
+  Utf8 k(key);
+  size_t size = k.length + 100;
+  char *text = grow<char>(nullptr, size);
+  std::snprintf(text, size, "key \"%s\" not in %s", k.text ? k.text : "?", mode);
+  a68_error(file, line, text);
+}
+
 extern "C" {
 
 void a68_puts(const char *text, size_t length) {

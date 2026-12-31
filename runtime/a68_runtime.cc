@@ -187,6 +187,8 @@ const a68_desc a68_no_value = {A68_SIZE(1), 1, 0, 0, 0,
 const a68_desc a68_ints = {0, 0, 0, 0, 0, nullptr, nullptr, nullptr, 4};
 const a68_desc a68_longs = {0, 0, 0, 0, 0, nullptr, nullptr, nullptr, 8};
 const a68_desc a68_pointers = {0, 0, 1, 0, 0, nullptr, nullptr, nullptr, 8};
+constexpr a68_part kStringPart[] = {{0, A68_ROW, 1, &a68_ints}};
+const a68_desc a68_strings = {0, 0, 1, 1, 0, nullptr, kStringPart, nullptr, 8};
 // Slot 0 is the address of a function.
 const a68_desc a68_proc_desc = {A68_SIZE(2), 2, 1, 0, 0,
                                 kSecondSlot, nullptr, nullptr};

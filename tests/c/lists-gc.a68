@@ -1,0 +1,68 @@
+{ Lists that grow and shrink while the collector works, and names of their
+  elements. }
+access Lists (
+   proc num = (int i) string: whole (i, 0);
+
+   { Removing from a list whose elements are in several chunks. }
+   for n from 0 by 7 to 90 do
+      Intlist l = new_intlist;
+      for i to n do l +:= i od;
+      int gone := 0;
+      while SIZE l > 0 do
+         int i = (gone * 5) MOD SIZE l + 1;
+         int before = i ELEM l;
+         int next = (i < SIZE l | (i + 1) ELEM l | 0);
+         int last = UPB l ELEM l;
+         if l REMOVE i /= before then puts ("wrong element'n") fi;
+         if i <= SIZE l then
+            if i ELEM l /= next then puts ("wrong next'n") fi;
+            if UPB l ELEM l /= last then puts ("wrong last'n") fi
+         fi;
+         gone +:= 1
+      od;
+      if gone /= n then puts ("wrong number'n") fi
+   od;
+
+   { Names stay valid when the list grows. }
+   Stringlist s = new_stringlist;
+   Longreallist r = new_longreallist;
+   s +:= "first"; r +:= long 1.5;
+   ref string name = 1 AT s;
+   ref long real number = 1 AT r;
+   for i to 30000 do s +:= num (i); r +:= LENG (i * 0.5) od;
+   name +:= "!"; number +:= long 1.0;
+   puts (1 ELEM s + " " + fixed (1 ELEM r, 0, 2) + " " + 30001 ELEM s + " " + num (SIZE s) + "'n");
+   string old = name;
+   name := "changed";
+   puts (old + " " + 1 ELEM s + " " + (name is 1 AT s | "same" | "other") + "'n");
+
+   { Rows and copies: a value is not part of the list. }
+   [] string row = TOROW s;
+   1 AT s := "again";
+   puts (row[1] + " " + row[30001] + " " + num (UPB row) + "'n");
+   Stringlist t = stringlist_of (row[5:4]);
+   puts (num (SIZE t) + "'n");
+   Stringlist u = stringlist_of (row[29990:30001]);
+   for i to 5 do u REMOVE 1 od;
+   puts (1 ELEM u + " " + POP u + " " + num (SIZE u) + "'n");
+
+   { Sorting. }
+   Intlist a = new_intlist;
+   int x := 12345;
+   for i to 20000 do x := (x * 1103 + 12345) MOD 100003; a +:= x od;
+   SORT a;
+   bool ok := true;
+   for i from 2 to UPB a do ok := ok AND ((i - 1) ELEM a) <= (i ELEM a) od;
+   SORT s;
+   for i from 2 to UPB s do ok := ok AND ((i - 1) ELEM s) <= (i ELEM s) od;
+   puts ((ok | "sorted" | "wrong") + " " + num (1 ELEM a) + " " + num (UPB a ELEM a) + " " + 2 ELEM s + " " + UPB s ELEM s + "'n");
+   puts (num (s INDEX "777") + " " + (s HAS "nothing" | "T" | "F") + " " + num (SIZE CLEAR s) + "'n");
+
+   { Many small lists. }
+   [1:2000] Intlist many;
+   for i to 2000 do many[i] := new_intlist od;
+   for k to 40 do for i to 2000 do many[i] +:= i * k od od;
+   int sum := 0;
+   for i to 2000 do sum +:= 40 ELEM many[i] - 39 ELEM many[i] od;
+   puts (num (sum) + "'n")
+)

@@ -19,6 +19,8 @@
 
 #include <cstddef>
 
+#include "a68.h"
+
 // Standard output is buffered; everything that writes to it goes through
 // these functions.
 void a68_write_output(const char *data, size_t length);
@@ -26,6 +28,9 @@ void a68_flush_output();
 // Write to a file descriptor of the system.  False after an error, which is
 // in the C variable errno.
 bool a68_write_all(int fd, const char *data, size_t length);
+// The error that the string KEY is not in a map of the mode MODE.
+[[noreturn]] void a68_missing_key(a68_obj *key, const char *mode,
+                                  const char *file, int line);
 // The arguments of main.
 void a68_set_arguments(int argc, char **argv);
 

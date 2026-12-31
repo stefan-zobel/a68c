@@ -21,9 +21,10 @@ This is an experiment and not complete:
   and jumps, format texts (with the option `-fformats`), parallel clauses with
   threads and semaphores (with the option `-fpar-threads`), C functions and
   variables ([`nest C`](docs/nest-c.md)), modules, and the bundled modules
-  that do not use Java: `Genie_Transput`, `Genie_Formats` and `Texts`.
-- **Missing:** the option `-fgenie` and the bundled modules that use Java, such
-  as `Lists` and `Hashmaps`. The compiler reports what it does not support.
+  `Genie_Transput`, `Genie_Formats`, `Texts`, `Lists` and `Hashmaps`.
+- **Missing:** the option `-fgenie`, `nest Java`, and the other bundled modules
+  that use Java, such as `Files` and `Bigints`. The compiler reports what it
+  does not support.
 - **Tests:** all 450 programs of the ga68 test suite in `tests/ga68/execute`
   and the 25 with modules have the same result as with ga68. The programs in
   `tests/c`, which test the garbage collector among other things, and 647

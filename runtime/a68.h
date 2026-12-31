@@ -77,6 +77,7 @@ extern const a68_desc a68_ints; /* elements of 4 bytes: INT, CHAR, REAL ... */
 extern const a68_desc a68_longs; /* elements of 8 bytes */
 extern const a68_desc a68_row_1; /* a row of one dimension */
 extern const a68_desc a68_pointers; /* names and procedures */
+extern const a68_desc a68_strings; /* elements of rows of strings */
 extern const a68_desc a68_parts; /* the row of the parts of an item */
 
 /* --- Objects -------------------------------------------------------------
@@ -241,6 +242,9 @@ A68_INLINE a68_row *a68_joined_row(a68_mut *mut, const a68_desc *elem,
   row->dims = (uint16_t)dims;
   return row;
 }
+
+/* N elements, which are zero, with the descriptor ELEM. */
+a68_obj *a68_new_elements(a68_mut *mut, const a68_desc *elem, int64_t n);
 
 /* A new row; the elements are zero.  BOUNDS has DIMS pairs. */
 a68_obj *a68_new_row(a68_mut *mut, const a68_desc *elem, int dims,

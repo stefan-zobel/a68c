@@ -102,6 +102,9 @@ final class Decls {
             case MODE_DECLARATION, PRIORITY_DECLARATION, PROCEDURE_DECLARATION, BRIEF_OPERATOR_DECLARATION -> { }
             case IDENTITY_DECLARATION, OPERATOR_DECLARATION -> {
                 for (Node q : definitions(p)) {
+                    if (g.facts.javaProc(q.tag) != null) {
+                        continue;  // only called, see RuntimeCalls
+                    }
                     Node unit = q.next.next;
                     String v = g.adjust(g.unit(unit), Gen.mode(unit), q.tag.type, unit);
                     g.store(q.tag, g.copy(v, unit, unit.type), q);

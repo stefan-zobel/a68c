@@ -1,0 +1,9 @@
+module Cnames =
+{ C functions and a C variable that a module makes public; a procedure and an
+  operator that differ only in upper and lower case. }
+def
+   pub proc (int) int inc = nest C "module_inc";
+   pub op (int) int INC = nest C "module_inc_100";
+   pub ref int counter = nest C "&module_counter";
+   skip
+fed

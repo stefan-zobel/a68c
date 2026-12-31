@@ -61,6 +61,21 @@ def first_difference(expected, actual):
     return []
 
 
+def expected(text):
+    """The result in the file NAME.out next to a program.  Those of tests/java have the
+    messages after the output, and the exit status in the last line."""
+    m = re.search(r"^exit (\d+)\r?\n\Z", text, re.M)
+    if not m:
+        return {"compile": 0, "exit": 0, "stdout": text}
+    return {"compile": 0, "exit": int(m.group(1)), "stdout": text[:m.start()].replace("\r\n", "\n"), "messages": True}
+
+
+def messages(f, err):
+    """The messages ERR of the program F, with the name of its file as in the results."""
+    name = os.path.relpath(f, ROOT).replace(os.sep, "/")
+    return "".join(line.replace(f, name) + "\n" for line in err.splitlines() if not line.startswith("DEBUG"))
+
+
 class Failure(Exception):
     """A module cannot be compiled: the status and the reason."""
 
@@ -137,7 +152,8 @@ class Compiler:
             if name not in self.modules:
                 try:
                     c = os.path.join(self.work, "module-" + name.lower() + ".c")
-                    opts = ["-fbuilding-libga68"] if name == "STANDARD" else []
+                    opts = {"STANDARD": ["-fbuilding-libga68"], "LISTS": ["-fnest-java"],
+                            "HASHMAPS": ["-fnest-java"]}.get(name, [])
                     p = self.to_c("lib/" + name.lower() + ".a68", c, opts, os.path.join(ROOT, "backend"))
                     if p.returncode:
                         raise frontend_failure("", p)
@@ -258,7 +274,7 @@ def main():
             # The programs in tests/c: the output of the JVM back end.
             try:
                 with open(os.path.splitext(f)[0] + ".out", encoding="latin-1", newline="") as x:
-                    native = {"compile": 0, "exit": 0, "stdout": x.read()}
+                    native = expected(x.read())
             except FileNotFoundError:
                 return None
         if native.get("compile") != 0 or native.get("exit") == "timeout" or native.get("nondeterministic"):
@@ -271,6 +287,8 @@ def main():
             try:
                 p = execute(f, exe, gc, capture_output=True)
                 rc, out, err = p.returncode, p.stdout.decode("latin-1"), p.stderr.decode("latin-1")
+                if native.get("messages"):
+                    out += messages(f, err)
                 out = accept_rounding(f, out)
             except subprocess.TimeoutExpired:
                 rc, out, err = "timeout", "", ""
