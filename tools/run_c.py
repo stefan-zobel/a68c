@@ -73,6 +73,17 @@ def messages(f, err):
     return "".join(line.replace(f, name) + "\n" for line in err.splitlines() if not line.startswith("DEBUG"))
 
 
+OPTIONS = ("-fassert", "-fformats", "-fgenie", "-fno-assert", "-fstropping=upper")
+
+
+def options(f):
+    """The options of the program F: those of { dg-options } or of { a68j-options }."""
+    with open(f, encoding="latin-1") as x:
+        m = re.match(r"\{ a68j-options: (.*) \}", x.readline())
+    own = [o for o in m.group(1).split() if o in OPTIONS] if m else []
+    return run_jvm.opts_for(f) + own
+
+
 class Failure(Exception):
     """A module cannot be compiled: the status and the reason."""
 
@@ -222,14 +233,17 @@ def main():
     os.makedirs(work, exist_ok=True)
     compiler.work = os.path.abspath(work)
 
+    rejected = {}  # the exit status and the messages of the compiler
+
     def build(f):
         """The program made from F, or (None, status, reason)."""
         name = os.path.splitext(os.path.basename(f))[0]
         c, exe = os.path.join(work, name + ".c"), os.path.join(work, name + ".exe")
         try:
             path, own = compiler.own_modules(f, "-O" + a.opt)
-            p = compiler.to_c(f, c, (["-I" + path] if path else []) + modtest.module_map_opts(f) + run_jvm.opts_for(f))
+            p = compiler.to_c(f, c, (["-I" + path] if path else []) + modtest.module_map_opts(f) + options(f))
             if p.returncode:
+                rejected[f] = p.returncode, p.stderr.decode("latin-1")
                 raise frontend_failure("", p)
             source = os.path.splitext(f)[0] + ".c"
             p = compiler.to_exe(c, exe, "-O" + a.opt, own, ([source] if os.path.exists(source) else []) + a.link)
@@ -279,6 +293,9 @@ def main():
         if sys.platform == "win32" and os.path.basename(f) in run_jvm.NOT_ON_WINDOWS:
             return f, "skipped", "not on Windows"
         exe, status, reason = build(f)
+        if native.get("messages") and f in rejected:
+            rc, err = rejected[f]
+            status, reason = run_jvm.classify(native, rc, messages(f, err), "")
         failed = 0
         for gc in [gc for gc in a.gc or [None] for _ in range(a.repeat)] if exe else []:
             try:

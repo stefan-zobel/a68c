@@ -52,6 +52,8 @@ public final class Options {
      * ({@link A68#sourceFilter}). See docs/genie-formats.md.
      */
     public boolean genie = false;
+    /** The modules of the access clause of -fgenie. The C back end lacks those that use Java. */
+    public String genieModules = "GENIE_TRANSPUT, GENIE_FORMATS, REGEX, FILES, TIMES, MATH";
     /**
      * -fformats (a68j extension): the front end parses format texts and the
      * mode {@code FORMAT}, which is the mode {@code Gformat} of the bundled

@@ -69,7 +69,7 @@ def opts_for(path):
     keep = []
     for o in (m.group(1).split() if m else []):
         if o in ("-fstropping=upper", "-fstropping=supper", "-std=algol68", "-std=gnu68", "-fbrackets", "-fformats",
-                 "-fpar-threads"):
+                 "-fgenie", "-fpar-threads"):
             keep.append(o)
     # -I: the directories of the include pragmat, absolute (modtest).
     return keep + modtest.include_opts(path)

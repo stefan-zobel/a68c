@@ -45,7 +45,6 @@ public final class Scanner {
     // on lines of the environ, so that the lines of the program keep their
     // numbers and a file included by a pragmat on the first line, which
     // goes before that line, is inside the clause too.
-    private static final String[] GENIE_PRELUDE = {"ACCESS GENIE_TRANSPUT, GENIE_FORMATS, REGEX, FILES, TIMES, MATH ("};
     private static final String[] GENIE_POSTLUDE = {")"};
 
     static final char NULL_CHAR = '\0';
@@ -291,7 +290,7 @@ public final class Scanner {
         refL = appendEnviron(upper() ? UPPER_PRELUDE_START : SUPPER_PRELUDE_START, refL, "prelude");
         // a68j: the access clause of -fgenie.
         if (opts.genie) {
-            refL = appendEnviron(GENIE_PRELUDE, refL, "prelude");
+            refL = appendEnviron(new String[] {"ACCESS " + opts.genieModules + " ("}, refL, "prelude");
         }
         Line beforeFile = refL;
 

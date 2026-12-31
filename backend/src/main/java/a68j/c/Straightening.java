@@ -107,7 +107,9 @@ final class Straightening {
         } else if (m.attribute == Attribute.STRUCT_SYMBOL) {
             int i = 0;
             for (Pack f = m.pack; f != null; f = f.next, i++) {
-                value(b, v + "->s[" + i + "]." + CGen.member(g.type(f.type, at)), f.type, union, at, in);
+                JType ft = g.type(f.type, at);
+                String x = v + "->s[" + i + "]." + CGen.member(ft);
+                value(b, ft == JType.STRUCT ? "((a68_obj *)" + x + ")" : x, f.type, union, at, in);
             }
         } else {
             Moid e = g.rows.elementMode(m);

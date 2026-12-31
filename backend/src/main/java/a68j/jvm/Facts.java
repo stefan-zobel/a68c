@@ -199,6 +199,15 @@ public final class Facts {
         return Tables.widenedDenotation(g, widening);
     }
 
+    /**
+     * The rewrite of each source file of a program for Algol 68 Genie (-fgenie),
+     * which leaves the format texts to the front end, or null if the class of the
+     * rewrite tool is missing.
+     */
+    public static a68j.front.SourceFilter genieRewrite() {
+        return GenieRewrite.load(true, true, true);
+    }
+
     /** The directory with the export data of the modules that come with the compiler. */
     public static String bundledLibDir() throws java.io.IOException {
         return Compile.bundledLibDir();

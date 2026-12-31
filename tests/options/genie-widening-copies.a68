@@ -1,0 +1,23 @@
+{ a68j-options: -fgenie }
+# -fgenie: a widened complex number is a value of its own, also where both modes have the same representation. #
+LONG COMPL a := 1 I 2;
+LONG LONG COMPL b := a;
+re OF a := 5;
+print ((fixed (re OF a, 0, 1), " ", fixed (re OF b, 0, 1), newline));
+im OF b := 7;
+print ((fixed (im OF a, 0, 1), " ", fixed (im OF b, 0, 1), newline));
+COMPL c := 3 I 4;
+LONG LONG COMPL d := c;
+re OF c := 6;
+print ((fixed (re OF d, 0, 1), " ", fixed (im OF d, 0, 1), newline));
+[2] LONG LONG COMPL r := (a, c);
+re OF r[1] := 8;
+print ((fixed (re OF a, 0, 1), " ", fixed (re OF r[1], 0, 1), " ", fixed (re OF r[2], 0, 1), newline));
+STRUCT (LONG LONG COMPL z, INT n) s := (a, 1);
+re OF z OF s := 9;
+print ((fixed (re OF a, 0, 1), " ", fixed (re OF z OF s, 0, 1), newline));
+PROC twice = (LONG LONG COMPL z) LONG LONG COMPL: (re OF a := 10; z + z);
+print ((fixed (re OF twice (a), 0, 1), newline));
+LONG LONG COMPL k = a;
+re OF a := 11;
+print ((fixed (re OF k, 0, 1), newline))

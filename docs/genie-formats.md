@@ -325,6 +325,14 @@ These remain differences to Algol 68 Genie, with or without `-fgenie`:
 - There is no QUOTE stropping.
 - Parts of formats are not supported yet (see "Differences and limits").
 
+The C back end (`a68j.c.Compile`, see the README) has `-fgenie` as well, with
+one difference: the modules `Regex`, `Files`, `Times` and `Math` use Java and
+are not available there, so the program is put into
+`ACCESS GENIE_TRANSPUT, GENIE_FORMATS ( ... )` only. A program that uses one
+of their procedures, such as `arctan2` or `local time`, gets the error that
+the tag has not been declared. The fallback `A68J_FORMATS=rewrite` does not
+exist there.
+
 The option replaces the pre-processor on the Rosetta Code page about
 a68j (<https://rosettacode.org/wiki/A68j>); unlike it, it also handles
 formats and `PR READ`, and it needs no second command.

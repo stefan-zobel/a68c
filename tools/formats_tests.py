@@ -26,7 +26,8 @@ Three kinds of tests.  The systems are:
   a68c          --c-build BUILD, the build directory of its runtime: the C
                 back end, for the program tests.  The tool prepares the
                 program with --ga68 --keep-formats, and the compiler parses
-                the format texts (-fformats).
+                the format texts (-fformats);
+  a68c -fgenie  the same, compiling the original program with -fgenie.
 
 Rewrite tests, tests/formats/rewrite/NAME.in: the program is given to the
 tool on standard input, NAME.args (optional) holds the options of the tool
@@ -106,6 +107,8 @@ import run_jvm
 import supper_to_upper
 
 TIMEOUT = 120
+# Genie tests that need a bundled module that the C back end does not have (Math).
+NOT_IN_C = ("math",)
 
 
 def default_java():
@@ -258,7 +261,10 @@ class A68c:
             return r
         base = os.path.join(self.work, name)
         open(base + ".a68", "wb").write(r.out)
-        p = self.compiler.to_c(base + ".a68", base + ".c", ["-fstropping=upper", "-fformats"])
+        return self.compile_and_run(base + ".a68", base, ["-fstropping=upper", "-fformats"], stdin)
+
+    def compile_and_run(self, path, base, options, stdin):
+        p = self.compiler.to_c(path, base + ".c", options)
         if p.returncode == 0:
             try:
                 p = self.compiler.to_exe(base + ".c", base + ".exe", "-O2", {})
@@ -266,7 +272,19 @@ class A68c:
                 return Result(1, b"", " ".join(e.args).encode("utf-8"))
         if p.returncode != 0:
             return Result(p.returncode, b"", p.stderr)
-        return run([base + ".exe"], stdin, cwd=fresh_dir(self.work))
+        return run([base + ".exe"], stdin, cwd=fresh_dir(os.path.dirname(base)))
+
+
+class A68cGenie:
+    """The C back end with -fgenie."""
+    name = "a68c -fgenie"
+
+    def __init__(self, a68c, work):
+        self.a68c, self.work = a68c, os.path.join(work, "a68c-genie")
+        os.makedirs(self.work, exist_ok=True)
+
+    def run_program(self, name, path, data, stdin):
+        return self.a68c.compile_and_run(path, os.path.join(self.work, name), ["-fgenie"], stdin)
 
 
 class A68g:
@@ -407,7 +425,7 @@ def program_test(name, systems, record, tests=TESTS):
         lowered_file = os.path.join(tests, name + ".lowered.err")
         for s in runs:
             want = want_all
-            if s.name in ("a68j -fgenie", "a68c") and os.path.exists(lowered_file):
+            if s.name in ("a68j -fgenie", "a68c", "a68c -fgenie") and os.path.exists(lowered_file):
                 want = open(lowered_file, encoding="utf-8").read().strip()
             r = s.run_program(name, path, data, stdin)
             text = r.err.decode("utf-8", "replace") + r.text()
@@ -455,12 +473,14 @@ class Original:
 
 def genie_test(name, systems, record):
     """A Genie test: on a68j -fgenie and Algol 68 Genie, or, with NAME.err,
-    on a68j -fgenie only (with the lowering and with the rewrite)."""
+    on a68j -fgenie (with the lowering and with the rewrite) and a68c -fgenie only."""
     if os.path.exists(os.path.join(GENIE_TESTS, name + ".err")):
-        systems = [s for s in systems if s.name in ("a68j -fgenie", "a68j -fgenie rewrite")]
+        systems = [s for s in systems if s.name.startswith(("a68j -fgenie", "a68c -fgenie"))]
     else:
         systems = [Original(s) if s.name == "a68g" else s
-                   for s in systems if s.name in ("a68j -fgenie", "a68j -fgenie rewrite", "a68g")]
+                   for s in systems if s.name.startswith(("a68j -fgenie", "a68c -fgenie", "a68g"))]
+    if name in NOT_IN_C:
+        systems = [s for s in systems if s.name != "a68c -fgenie"]
     if not systems:
         return []
     return program_test(name, systems, record, GENIE_TESTS)
@@ -496,6 +516,7 @@ def main():
     if a.c_build:
         jar = os.path.abspath(a.jar)
         systems.append(A68c(a.java, jar, a.classpath or jar, a.c_build, work))
+        systems.append(A68cGenie(systems[-1], work))
     if not systems:
         ap.error("no system to run the tests on")
 
@@ -515,8 +536,6 @@ def main():
     rewriters = [s for s in systems if hasattr(s, "rewrite")]
     if not rewriters:
         rewrites = []
-    if not [s for s in systems if s.name != "a68c"]:
-        genies = []  # they need -fgenie
     tests = [(kind, name, test, on)
              for kind, names, test, on in (("rewrite", rewrites, rewrite_test, rewriters),
                                            ("program", programs, program_test, systems),

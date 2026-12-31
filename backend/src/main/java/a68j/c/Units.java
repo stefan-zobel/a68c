@@ -492,6 +492,12 @@ final class Units {
             return g.temp(t, "a68_new_cx_" + CGen.member(f) + "(mut, &" + g.descriptor(p.type, p) + ", a68_cx_make("
                     + g.unit(p.sub) + ", 0))");
         }
+        if (f == JType.STRUCT && t == JType.STRUCT) {
+            // -fgenie: COMPL to LONG COMPL; LONG COMPL and LONG LONG COMPL are the same.
+            String z = g.unit(p.sub);
+            return g.facts.code(p.sub.type).equals("cx")
+                    ? g.temp(t, "a68_new_cx_d(mut, &" + g.descriptor(p.type, p) + ", a68_cx_f(" + z + "))") : z;
+        }
         if (!f.isPrimitive() || !t.isPrimitive()) {
             throw new Unsupported(p, "widening " + f + " -> " + t);
         }

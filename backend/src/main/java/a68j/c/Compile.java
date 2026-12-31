@@ -43,15 +43,20 @@ public final class Compile {
         String file = null;
         String output = null;
         String exports = null;
+        boolean supper = false;
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
             switch (arg) {
                 case "-fstropping=upper" -> a68.options().stropping = Stropping.UPPER;
-                case "-fstropping=supper" -> a68.options().stropping = Stropping.SUPPER;
+                case "-fstropping=supper" -> {
+                    a68.options().stropping = Stropping.SUPPER;
+                    supper = true;
+                }
                 case "-std=algol68" -> a68.options().strict = true;
                 case "-std=gnu68" -> a68.options().strict = false;
                 case "-fbrackets" -> a68.options().brackets = true;
                 case "-fformats" -> a68.options().formats = true;
+                case "-fgenie" -> a68.options().genie = true;
                 // For the bundled modules, whose formal holes name functions of the runtime.
                 case "-fnest-java" -> a68.options().nestJava = true;
                 case "-fpar-threads" -> a68.options().parThreads = true;
@@ -91,6 +96,20 @@ public final class Compile {
                 }
             }
         }
+        if (a68.options().genie) {
+            if (supper) {
+                System.err.println("a68c: error: '-fgenie' is incompatible with '-fstropping=supper'");
+                return 1;
+            }
+            a68.options().stropping = Stropping.UPPER;
+            a68.options().formats = true;
+            a68.options().genieModules = "GENIE_TRANSPUT, GENIE_FORMATS";
+            a68.sourceFilter = Facts.genieRewrite();
+            if (a68.sourceFilter == null) {
+                System.err.println("a68c: error: '-fgenie' is not available: the class a68j.lib.Genierewrite is missing");
+                return 1;
+            }
+        }
         if (file == null || output == null) {
             System.err.println("usage: Compile [options] file.a68 -o file.c");
             return 2;
@@ -113,6 +132,9 @@ public final class Compile {
             return 0;
         } catch (Diagnostics.ScanError e) {
             diagnostics(a68);
+            return 1;
+        } catch (Gen.CompileError e) {
+            System.err.println(e.getMessage());
             return 1;
         } catch (Gen.Fatal e) {
             System.err.println(e.getMessage());

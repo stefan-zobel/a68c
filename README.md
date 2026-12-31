@@ -18,12 +18,14 @@ This is an experiment and not complete:
 
 - **Supported:** the primitive modes, structures, names, rows and strings,
   united modes, procedures, partial parametrization, loops, choices, labels
-  and jumps, format texts (with the option `-fformats`), parallel clauses with
+  and jumps, format texts (with the option `-fformats`), programs written for
+  Algol 68 Genie (with the option `-fgenie`), parallel clauses with
   threads and semaphores (with the option `-fpar-threads`), C functions and
   variables ([`nest C`](docs/nest-c.md)), modules, and the bundled modules
   `Genie_Transput`, `Genie_Formats`, `Texts`, `Lists` and `Hashmaps`.
-- **Missing:** the option `-fgenie`, `nest Java`, and the other bundled modules
-  that use Java, such as `Files` and `Bigints`. The compiler reports what it
+- **Missing:** `nest Java`, and the other bundled modules that use Java, such
+  as `Files` and `Bigints`. With `-fgenie` the procedures of `Regex`, `Files`,
+  `Times` and `Math` are therefore not declared. The compiler reports what it
   does not support.
 - **Tests:** all 450 programs of the ga68 test suite in `tests/ga68/execute`
   and the 25 with modules have the same result as with ga68. The programs in
