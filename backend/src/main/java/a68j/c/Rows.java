@@ -134,6 +134,60 @@ final class Rows {
         return s;
     }
 
+    /**
+     * The row of the variable T with values of mode M, the bounds B and ROOM
+     * for its elements on the stack (see {@link StackRows}). If its first
+     * value SOURCE is a display, the values of the units become the
+     * elements; returns whether the variable has its first value.
+     */
+    boolean onStack(Tag t, Moid m, String[] b, int room, Node source, Node at) {
+        Moid e = elementMode(m);
+        JType et = g.type(e, at);
+        List<String> values = null;
+        if (source != null && Facts.isFresh(source) && isDisplay(source)) {
+            values = new ArrayList<>();
+            List<Node> units = new ArrayList<>();
+            Facts.arguments(collateral(source).sub, units);
+            for (Node u : units) {
+                values.add(g.adjust(g.unit(u), Gen.mode(u), e, u));
+            }
+            g.line("a68_check_count(" + b[0] + ", " + b[1] + ", " + values.size() + ", " + g.where(at) + ");");
+        }
+        int size = g.stackRows.size(m);
+        String place = g.name();
+        g.line("_Alignas(16) char " + place + "[A68_ROW_PLACE(" + room + ", " + size + ")];");
+        g.store(t, "a68_row_at(mut, " + place + ", " + room + ", &" + g.elements(m, at) + ", " + size + ", "
+                + b[0] + ", " + b[1] + ")", at);
+        if (values == null) {
+            return source == null && (at.next == null || at.next.attribute != Attribute.ASSIGN_SYMBOL);
+        }
+        for (int i = 0; i < values.size(); i++) {
+            g.line(elementPlace(g.variable(t), String.valueOf(i), et) + " = " + values.get(i) + ";");
+        }
+        return true;
+    }
+
+    /** The COLLATERAL_CLAUSE that the unit P is, or null. */
+    private static Node collateral(Node p) {
+        while (p.attribute != Attribute.COLLATERAL_CLAUSE) {
+            if (p.sub == null || p.sub.next != null) {
+                return null;
+            }
+            p = p.sub;
+        }
+        return p;
+    }
+
+    private boolean isDisplay(Node p) {
+        Node c = collateral(p);
+        if (c == null || JType.of(g.a68, c.type) != JType.ROW || dims(c.type) != 1) {
+            return false;
+        }
+        List<Node> units = new ArrayList<>();
+        Facts.arguments(c.sub, units);
+        return !units.isEmpty();
+    }
+
     // ------------------------------------------------------------------
     // Displays.
     // ------------------------------------------------------------------

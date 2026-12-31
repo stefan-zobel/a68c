@@ -62,6 +62,7 @@ final class Decls {
                         g.declare(t, g.skipLocation(JType.base(t.type).sub, q), q);
                     } else {
                         g.declare(t, "0", q);
+                        g.stackRows.declared(t);
                     }
                 }
             }
@@ -127,7 +128,12 @@ final class Decls {
         Node source = q.next == null || q.next.attribute != Attribute.ASSIGN_SYMBOL ? null : q.next.next;
         if (!direct && !Facts.cellAtEntry(t)) {
             Moid m = JType.base(t.type).sub;
-            if (source != null && takesValue(t, m, source)) {
+            int room = JType.of(g.a68, m) == JType.ROW ? g.stackRows.room(t, m, bounds.get(0)) : -1;
+            if (room >= 0) {
+                if (g.rows.onStack(t, m, bounds.get(0), room, uses(source, t) ? null : source, q)) {
+                    return;
+                }
+            } else if (source != null && takesValue(t, m, source)) {
                 String v = g.own(g.unit(source), source, Gen.mode(source));
                 if (!g.rows.isFlexible(m)) {
                     g.line("a68_check_bounds(" + v + ", (const int64_t[]){" + bounds.stream()
@@ -135,8 +141,10 @@ final class Decls {
                 }
                 g.store(t, location(t, v), q);
                 return;
+            } else {
+                g.store(t, g.facts.isDirectRow(t) ? g.rows.initial(m, bounds.iterator(), q)
+                        : g.generate(m, bounds, q), q);
             }
-            g.store(t, g.facts.isDirectRow(t) ? g.rows.initial(m, bounds.iterator(), q) : g.generate(m, bounds, q), q);
         }
         if (source == null) {
             return;
@@ -166,6 +174,9 @@ final class Decls {
     }
 
     private static boolean uses(Node p, Tag t) {
+        if (p == null) {
+            return false;
+        }
         for (Node q = p.sub; q != null; q = q.next) {
             if (q.tag == t || uses(q, t)) {
                 return true;

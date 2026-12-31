@@ -1,0 +1,114 @@
+{ Small rows on the stack: only those that nothing can refer to after the
+  range of their variables.  Rows, elements and slices that leave the range
+  or the procedure, recursion, jumps, bounds that are known at run time only,
+  and collections.  Prints what the JVM back end prints. }
+
+begin proc put_int = (int n) void:
+         begin if n < 0
+               then putchar ("-"); put_int (- n)
+               else if n >= 10 then put_int (n % 10) fi;
+                    putchar (REPR (n %* 10 + ABS "0"))
+               fi
+         end;
+      proc put_row = ([]int a) void:
+         begin puts ("["); put_int (LWB a); puts (":"); put_int (UPB a);
+               for i from LWB a to UPB a do puts (" "); put_int (a[i]) od;
+               puts ("]'n")
+         end;
+      { Overwrites the stack and the heap. }
+      proc clobber = (int n) int:
+         begin [40]int t; for i to 40 do t[i] := -7 - i od;
+               [60]int u; for i to 60 do u[i] := t[1 + i %* 40] od;
+               if n > 0 then clobber (n - 1) + u[n] - u[n] else 0 fi
+         end;
+      proc check = ([]int a) void: (int z = clobber (20); put_row (a); assert (z = 0));
+
+      { Values that leave the range. }
+      proc value = (int n) []int: begin [3]int a := (n, n + 1, n + 2); a[2] *:= 2; a end;
+      proc slice = (int n) []int: begin [3]int a := (n, n + 1, n + 2); a[2:3] end;
+      proc chosen = (int n) []int:
+         begin [2]int a := (n, 1), b := (n, 2); if ODD n then a else b fi end;
+      check (value (5)); check (slice (5)); check (chosen (1)); check (chosen (2));
+      []int kept = begin [4]int a := (1, 2, 3, 4); a[1] +:= 9; a end;
+      check (kept);
+
+      { Names that leave the range: heap generators, as local names may not. }
+      proc element = (int n) ref int: begin heap [3]int a := (n, n + 1, n + 2); a[2] end;
+      proc part = (int n) ref[]int: begin heap [3]int a := (n, n + 1, n + 2); a[2:3] end;
+      ref int e = element (5); ref[]int p = part (7);
+      e +:= 100; p[1] +:= 100;
+      put_int (clobber (10) + e); puts ("'n"); check (p);
+
+      { Names inside of the range. }
+      proc inside = (int n) int:
+         begin [4]int a := (n, 2, 3, 4);
+               ref int second = a[2]; ref[]int tail = a[3:];
+               second +:= clobber (5) + 10; tail[1] := 30; a[1] +:= 1;
+               a[1] + a[2] + a[3] + tail[2]
+         end;
+      put_int (inside (1)); puts ("'n");
+
+      { Each call and each round has rows of its own, which are zero at first. }
+      proc digits = (int n) int:
+         begin [0:9]int count; int m := n, best := 0;
+               while m > 0 do count[m MOD 10] +:= 1; m OVERAB 10 od;
+               for i from LWB count to UPB count do if count[i] > count[best] then best := i fi od;
+               int inner = if n > 99 then digits (n % 100) else 0 fi;
+               count[best] * 10 + best + 100 * inner
+         end;
+      put_int (digits (337733)); puts (" "); put_int (digits (110)); puts ("'n");
+      int sum := 0;
+      for i to 5 do [3]int r; r[1] +:= i; r[3] +:= r[1] + r[2]; sum := 10 * sum + r[3] od;
+      put_int (sum); puts ("'n");
+
+      { Bounds that are known at run time; the larger rows are on the heap. }
+      proc triangle = (int n) int:
+         begin [1:n]int t; for i to n do t[i] := i od;
+               [-n:n]long int l; for i from -n to n do l[i] := LENG t[1 + ABS i %* n] od;
+               int s := UPB t - LWB l + ELEMS l;
+               for i from -n to n do s +:= SHORTEN l[i] od;
+               s
+         end;
+      put_int (triangle (1)); puts (" "); put_int (triangle (64)); puts (" ");
+      put_int (triangle (65)); puts (" "); put_int (triangle (3000)); puts ("'n");
+      [255]int small; [256]int full; [257]int large;
+      small[255] := 1; full[256] := 2; large[257] := 3;
+      put_int (small[255] + full[256] + large[257] + small[1] + full[1] + large[1]); puts ("'n");
+
+      { Whole rows as sources and destinations. }
+      begin [3]int a := (1, 2, 3), b; b := a; a[1] := 9; b := (b[3], b[2], b[1]); a := value (b[1]);
+            put_int (a[1] * 100 + a[2] * 10 + a[3]); puts (" ");
+            put_int (b[1] * 100 + b[2] * 10 + b[3]); puts ("'n")
+      end;
+      begin [3]char c := "abc"; [2]bool f := (true, false); [2]real x := (1, 2.5); [2]long real y := (LENG 0.5, LENG 2.0);
+            c[2] := "-"; f[2] := NOT f[1]; x[1] +:= x[2]; y[2] *:= y[1];
+            putchar (c[1]); putchar (c[2]); putchar (c[3]); puts ((f[1] | "T" | "F") + (f[2] | "T" | "F"));
+            put_int (ROUND (2 * x[1]) + ROUND SHORTEN y[2]); puts ("'n")
+      end;
+      begin [0]int none; put_int (UPB none + ELEMS none); puts ("'n") end;
+
+      { A jump back to before a declaration, and one out of its range. }
+      begin int round := 0, all := 0;
+            again: begin [2]int r; r[1] +:= round; r[2] +:= 5; round +:= 1; all := 100 * all + r[1] + r[2];
+                         for i to 2 do if r[i] = 5 AND round < 3 then goto again fi od
+                   end;
+            put_int (all); puts ("'n")
+      end;
+      proc leave = (int n) int:
+         begin int result := 0;
+               begin [2]int r := (n, 1);
+                     proc quit = void: goto done;
+                     r[1] +:= 1; result := r[1]; if n > 0 then quit fi; result := -1
+               end;
+               done: result
+         end;
+      put_int (leave (4)); put_int (leave (0)); puts ("'n");
+
+      { Collections during the life of a row on the stack. }
+      proc work = int:
+         begin [50]int a; for i to 50 do a[i] := i od;
+               to 400 do string s := "x"; to 6 do s +:= s od; a[1] +:= UPB s od;
+               int t := 0; for i to 50 do t +:= a[i] od; t
+         end;
+      int last := 0; to 25 do last := work od; put_int (last); puts ("'n")
+end

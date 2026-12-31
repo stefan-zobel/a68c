@@ -158,6 +158,10 @@ final class Clauses {
         return catching.contains(r);
     }
 
+    boolean catchesHere() {
+        return catches(g.cur);
+    }
+
     /** Find the labels and the jumps between functions in P, which is in the routine IN. */
     void findJumps(Node p, Gen.Routine in) {
         findLabels(p);

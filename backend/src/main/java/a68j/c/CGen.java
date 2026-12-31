@@ -48,6 +48,7 @@ public final class CGen {
     final Decls decls = new Decls(this);
     final Operators operators = new Operators(this);
     final Rows rows = new Rows(this);
+    final StackRows stackRows = new StackRows(this);
     final Modules modules = new Modules(this);
 
     /** The routine that is being generated. */
@@ -87,6 +88,7 @@ public final class CGen {
         Routine program = facts.program();
         Node module = facts.moduleClause();
         clauses.findJumps(top, program);
+        stackRows.analyse(top);
         cur = program;
         indent = 1;
         line("a68_obj *env = 0;");
@@ -163,6 +165,11 @@ public final class CGen {
     void middle(String s) {
         close(s);
         indent++;
+    }
+
+    /** The number of the open blocks. */
+    int depth() {
+        return indent;
     }
 
     /** A new variable for the value EXPR of the type T. */

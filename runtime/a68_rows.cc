@@ -44,7 +44,6 @@ constexpr uint16_t kElementsSlot[] = {0};
 const a68_desc row_descs[A68_MAX_DIMS + 1] = {
     ROW_DESC(0), ROW_DESC(1), ROW_DESC(2), ROW_DESC(3), ROW_DESC(4),
     ROW_DESC(5), ROW_DESC(6), ROW_DESC(7), ROW_DESC(8)};
-#undef ROW_DESC
 
 a68_row *as_row(a68_obj *obj) { return reinterpret_cast<a68_row *>(obj); }
 const a68_row *as_row(const a68_obj *obj) {
@@ -298,6 +297,13 @@ a68_obj *a68_copy_row(a68_mut *mut, a68_obj *obj, const a68_desc *elem) {
   a68_row *copy = new_row(mut, elements, 0, 0, dims);
   copy_items(dim, dims, copy->dim);
   return as_object(copy);
+}
+
+const a68_desc a68_row_1 = ROW_DESC(1);
+
+void a68_bad_count(int64_t lwb, int64_t upb, int64_t n, const char *file,
+                   int line) {
+  check_bounds(0, lwb, upb, a68_dim{1, n, 1}, file, line);
 }
 
 void a68_check_bounds(const a68_obj *obj, const int64_t *bounds,

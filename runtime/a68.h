@@ -74,6 +74,7 @@ extern const a68_desc a68_proc_desc;
 extern const a68_desc a68_no_value; /* a united value without any, tag -1 */
 extern const a68_desc a68_ints; /* elements of 4 bytes: INT, CHAR, REAL ... */
 extern const a68_desc a68_longs; /* elements of 8 bytes */
+extern const a68_desc a68_row_1; /* a row of one dimension */
 extern const a68_desc a68_pointers; /* names and procedures */
 
 /* --- Objects -------------------------------------------------------------
@@ -213,6 +214,48 @@ a68_obj *a68_row_name(a68_mut *mut, a68_obj *name, int is_struct);
 a68_obj *a68_add_dim_name(a68_mut *mut, a68_obj *name);
 a68_obj *a68_bits_row(a68_mut *mut, uint64_t bits, int width);
 int32_t a68_elems(const a68_obj *row);
+/* An error unless a row with the bounds LWB and UPB can take a display of N
+   elements. */
+void a68_bad_count(int64_t lwb, int64_t upb, int64_t n, const char *file,
+                   int line);
+A68_INLINE void a68_check_count(int64_t lwb, int64_t upb, int64_t n,
+                                const char *file, int line) {
+  if (A68_UNLIKELY(lwb != 1 || upb != n))
+    a68_bad_count(lwb, upb, n, file, line);
+}
+
+/* The bytes for a row of one dimension with up to N elements of SIZE bytes. */
+#define A68_ROW_PLACE(n, size)                                               \
+  (A68_SIZE(A68_ROW_SLOTS(1)) + 16 + ((size_t)(n) * (size) + 15 & ~(size_t)15))
+
+/* A row [LWB : UPB] of elements without pointers, of SIZE bytes, that are
+   zero.  It is in PLACE, on the stack, if that has ROOM for the elements,
+   and must not be used after the block with PLACE. */
+A68_INLINE a68_obj *a68_row_at(a68_mut *mut, void *place, int64_t room,
+                               const a68_desc *elem, uint32_t size,
+                               int64_t lwb, int64_t upb) {
+  int64_t n = upb < lwb ? 0 : upb - lwb + 1;
+  if (n > room) {
+    int64_t bounds[2] = {lwb, upb};
+    return a68_make_row(mut, elem, 1, bounds);
+  }
+  a68_row *row = (a68_row *)place;
+  a68_obj *elements =
+      (a68_obj *)((char *)place + A68_SIZE(A68_ROW_SLOTS(1)));
+  row->header = (uintptr_t)&a68_row_1 | A68_LIVE;
+  row->elements = elements;
+  row->offset = 0;
+  row->path = 0;
+  row->spare = 0;
+  row->dim[0].lwb = lwb;
+  row->dim[0].upb = upb;
+  row->dim[0].stride = 1;
+  elements->header = (uintptr_t)elem | A68_LIVE;
+  elements->s[0].l = n;
+  memset(&elements->s[1], 0, (size_t)n * size);
+  return (a68_obj *)row;
+}
+
 A68_INLINE const a68_dim *a68_first_dimension(const a68_obj *row) {
   return &((const a68_row *)row)->dim[0];
 }
