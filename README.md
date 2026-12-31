@@ -52,36 +52,36 @@ compiled program has the settings of the collector, for example
 
 ### Performance
 
-On 20 programs a68c takes about as long as ga68 `-O2` (geometric mean 1.02,
+On 20 programs a68c takes about as long as ga68 `-O2` (geometric mean 0.97,
 median 1.06), with large differences between the programs. On the
-13 of them that run for about a second or longer it takes 0.71 times as long
-as a68j (geometric mean; median 0.76). For the shorter ones there is no
+13 of them that run for about a second or longer it takes 0.75 times as long
+as a68j (geometric mean; median 0.83). For the shorter ones there is no
 comparison with a68j, because the start of the JVM would distort it.
 
-Seconds, the median of 3 to 7 runs:
+Seconds, the median of 3 to 7 runs (41 for `gc-objects`, whose times vary most):
 
 | Program | ga68 `-O2` | a68j | a68c | a68c / ga68 | a68c / a68j |
 |---|---|---|---|---|---|
-| `gc-matrices` | 1.92 | 1.34 | 0.41 | 0.21 | 0.31 |
-| `prime-decomposition` | 15.31 | 24.84 | 9.82 | 0.64 | 0.40 |
-| `binary-trees` | 0.30 | | 0.22 | 0.72 | |
-| `self-describing-numbers` | 3.24 | 3.55 | 2.42 | 0.75 | 0.68 |
-| `gc-long-list` | 0.30 | | 0.23 | 0.75 | |
-| `chowla-numbers` | 0.93 | 1.45 | 0.93 | 1.01 | 0.64 |
-| `rhonda-numbers` | 4.11 | 4.29 | 4.14 | 1.01 | 0.97 |
-| `increasing-gaps-between-consecutive-niven-numbers` | 1.99 | 3.16 | 2.05 | 1.03 | 0.65 |
-| `proper-divisors-2` | 7.99 | 9.13 | 8.28 | 1.04 | 0.91 |
-| `sailors-coconuts-and-a-monkey-problem` | 0.23 | | 0.24 | 1.04 | |
-| `gc-objects` | 0.13 | | 0.14 | 1.08 | |
-| `long-primes` | 0.91 | 1.02 | 1.00 | 1.10 | 0.99 |
-| `big-program-1-long` | 23.28 | 23.18 | 26.06 | 1.12 | 1.12 |
-| `iterated-digits-squaring` | 0.94 | 1.70 | 1.10 | 1.18 | 0.65 |
-| `composite-numbers-k-…` | 7.01 | 10.51 | 8.78 | 1.25 | 0.83 |
-| `ruth-aaron-numbers` | 2.91 | 4.09 | 3.80 | 1.31 | 0.93 |
-| `gc-search-tree` | 0.25 | | 0.34 | 1.36 | |
-| `gc-graph` | 0.35 | | 0.50 | 1.45 | |
-| `gc-small-rows` | 0.24 | | 0.41 | 1.72 | |
-| `colorful-numbers` | 1.33 | 4.62 | 3.50 | 2.64 | 0.76 |
+| `gc-matrices` | 1.70 | 1.15 | 0.40 | 0.24 | 0.35 |
+| `prime-decomposition` | 16.72 | 21.07 | 10.29 | 0.62 | 0.49 |
+| `binary-trees` | 0.29 | | 0.22 | 0.74 | |
+| `gc-long-list` | 0.29 | | 0.22 | 0.75 | |
+| `self-describing-numbers` | 3.21 | 2.97 | 2.47 | 0.77 | 0.83 |
+| `chowla-numbers` | 0.88 | 1.25 | 0.87 | 0.99 | 0.70 |
+| `rhonda-numbers` | 4.23 | 4.46 | 4.25 | 1.00 | 0.95 |
+| `sailors-coconuts-and-a-monkey-problem` | 0.23 | | 0.23 | 1.01 | |
+| `increasing-gaps-between-consecutive-niven-numbers` | 2.00 | 2.98 | 2.07 | 1.04 | 0.69 |
+| `big-program-1-long` | 26.81 | 24.66 | 28.22 | 1.05 | 1.14 |
+| `proper-divisors-2` | 7.87 | 9.17 | 8.38 | 1.06 | 0.91 |
+| `long-primes` | 0.91 | 1.01 | 1.01 | 1.11 | 1.00 |
+| `gc-graph` | 0.33 | | 0.37 | 1.14 | |
+| `gc-objects` | 0.13 | | 0.15 | 1.15 | |
+| `gc-small-rows` | 0.21 | | 0.26 | 1.25 | |
+| `composite-numbers-k-…` | 7.15 | 10.20 | 9.01 | 1.26 | 0.88 |
+| `iterated-digits-squaring` | 0.89 | 1.61 | 1.14 | 1.28 | 0.71 |
+| `ruth-aaron-numbers` | 2.83 | 3.94 | 3.78 | 1.33 | 0.96 |
+| `gc-search-tree` | 0.23 | | 0.32 | 1.35 | |
+| `colorful-numbers` | 1.33 | 3.63 | 1.98 | 1.49 | 0.54 |
 
 Measured on Linux with ga68 17.0.0 (of 16 November 2026, with the Boehm collector),
 JDK 25 and GCC 15.2 `-O2` for the C code; a68c with the collector `mmc` without
