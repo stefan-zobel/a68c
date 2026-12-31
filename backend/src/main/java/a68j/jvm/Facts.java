@@ -32,7 +32,7 @@ public final class Facts {
         g.moduleText = Gen.findModuleText(top);
         Capture.analyse(g, top, program);
         g.moduleFrame(program);
-        g.direct = Direct.analyse(g, top);
+        g.direct = Direct.analyse(g, top, true);
         g.hoistable = Hoist.analyse(g, top);
     }
 

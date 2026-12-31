@@ -33,10 +33,16 @@ final class Direct {
 
     /** Find the direct variables of the program P (after {@link Capture#analyse}). */
     static Set<Tag> analyse(Gen g, Node p) {
+        return analyse(g, p, false);
+    }
+
+    /** The same; POINTERS: also the variables that hold names and procedures. */
+    static Set<Tag> analyse(Gen g, Node p, boolean pointers) {
         Set<Tag> candidates = Collections.newSetFromMap(new IdentityHashMap<>());
         Set<Tag> escaped = Collections.newSetFromMap(new IdentityHashMap<>());
         walk(g, p, candidates, escaped);
         candidates.removeAll(escaped);
+        candidates.removeIf(t -> !pointers && !JType.of(g.a68, JType.base(t.type).sub).isPrimitive());
         candidates.removeIf(t -> {
             Gen.Routine owner = g.owner(t);
             return owner == null || owner.frameSlots.containsKey(t);
@@ -59,7 +65,7 @@ final class Direct {
             return false;
         }
         return switch (JType.of(g.a68, m.sub)) {
-            case BOOL, INT, LONG, FLOAT, DOUBLE -> true;
+            case BOOL, INT, LONG, FLOAT, DOUBLE, REF, PROC -> true;
             default -> false;
         };
     }
