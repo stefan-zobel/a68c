@@ -14,6 +14,15 @@ is written in C++20 and uses [Whippet](https://github.com/stefan-zobel/whippet/t
 embeddable garbage collector, with its collector `mmc`, optionally parallel
 and generational.
 
+[![hello.a68](images/hello.svg)](examples/hello.a68)
+
+It reads the language of [ga68](https://gcc.gnu.org/wiki/Algol68FrontEnd), the
+Algol 68 front end of GCC: GNU Algol 68 with [SUPPER stropping](https://algol68-lang.org/docs/GNU68-2025-004-supper.html/index.html)
+(the default) or UPPER stropping, modules and formal holes. The front end is a
+port of that of ga68 and reports the same errors at the same positions.
+
+## Status
+
 This is an experiment and not complete:
 
 - **Supported:** the primitive modes, structures, names, rows and strings,
@@ -22,21 +31,18 @@ This is an experiment and not complete:
   Algol 68 Genie (with the option `-fgenie`), parallel clauses with
   threads and semaphores (with the option `-fpar-threads`), C functions and
   variables ([`nest C`](docs/nest-c.md)), modules, and the bundled modules
-  `Genie_Transput`, `Genie_Formats`, `Texts`, `Lists` and `Hashmaps`.
+  `Genie_Transput`, `Genie_Formats`, `Texts`, `Lists`, `Hashmaps` and `Math`.
 - **Missing:** `nest Java`, and the other bundled modules that use Java, such
-  as `Files` and `Bigints`. With `-fgenie` the procedures of `Regex`, `Files`,
-  `Times` and `Math` are therefore not declared. The compiler reports what it
-  does not support.
-- **Tests:** all 450 programs of the ga68 test suite in `tests/ga68/execute`
-  and the 25 with modules have the same result as with ga68. The programs in
-  `tests/c`, which test the garbage collector among other things, and 647
-  Rosetta Code programs print the same as with the JVM back end. The 48
-  programs with format texts in `tests/formats` pass as well.
+  as `Files` and `Bigints`. With `-fgenie` the procedures of `Regex`, `Files`
+  and `Times` are therefore not declared. The compiler reports what it does
+  not support.
+- **Tests:** see [below](#testing). The results are the same as with ga68 or, for
+  what ga68 does not have, as with the JVM back end.
 - **Reproducible:** the same program always gives the same C code, on every
   system; `tools/check_c_output.py` checks this.
 - **Systems:** tested on Linux (x64), macOS (Apple silicon) and Windows (x64).
 
-### Build and use
+## Build
 
 It needs JDK 25, CMake 3.21, Python 3 and GCC or Clang; on Windows either
 MinGW-w64 or the Clang of Visual Studio 2022 (then add `-T ClangCL` to the
@@ -47,7 +53,6 @@ git clone -b windows_macos https://github.com/stefan-zobel/whippet.git
 JDK25=/path/to/jdk-25 sh backend/build.sh
 cmake -S runtime -B build -DCMAKE_BUILD_TYPE=Release -DWHIPPET_DIR=whippet
 cmake --build build
-python3 tools/run_c.py --build build --java /path/to/jdk-25/bin/java --run examples/binary-trees.a68
 ```
 
 `-DA68_COLLECTOR=...` selects the variant of the collector:
@@ -65,11 +70,101 @@ references), the `heap-conservative` ones (not needed, because the runtime
 knows the layout of all objects), and `semi`, `pcc` and `bdw`. More about the
 variants and their settings: [docs/collectors.md](docs/collectors.md).
 
+## Usage
+
+There is no single command yet that makes a program of a source file.
+`tools/run_c.py` calls the compiler, the C compiler and the linker. It finds
+Java with the variable `JDK25` or the option `--java`:
+
+```sh
+export JDK25=/path/to/jdk-25
+python3 tools/run_c.py --build build --run examples/hello.a68
+Hello, world!
+```
+
+`--keep DIR` keeps the C file and the program, here `bin/hello.c` and
+`bin/hello.exe` (with this name on every system). The program needs neither
+Java nor files of a68c:
+
+```sh
+python3 tools/run_c.py --build build --keep bin --run examples/hello.a68
+bin/hello.exe
+```
+
+The compiler alone writes the C file:
+
+```sh
+java -cp backend/a68j-backend.jar a68j.c.Compile examples/hello.a68 -o hello.c
+```
+
+### Options
+
+| Option of `a68j.c.Compile` | Meaning |
+|---|---|
+| `-o file.c` | the C file |
+| `-fstropping=supper` / `-fstropping=upper` | stropping regime (default: SUPPER) |
+| `-std=algol68` / `-std=gnu68` | strict Algol 68 or the GNU dialect (default) |
+| `-fgenie` | a program written for Algol 68 Genie, such as a Rosetta Code solution, as it is: UPPER stropping, `PR read`, `FILE`, format texts, widening between lengths, and access to `Genie_Transput`, `Genie_Formats` and `Math` ([docs/genie-formats.md](docs/genie-formats.md)) |
+| `-fformats` | format texts (`$...$`, `printf`, `readf`) in either stropping, for programs that access `Genie_Transput` ([docs/genie-formats.md](docs/genie-formats.md)) |
+| `-fpar-threads` | run the units of `par` clauses in parallel threads ([docs/par-and-sema.md](docs/par-and-sema.md)) |
+| `-fno-assert` | do not elaborate the assertions of the program |
+| `-Idir` | where to find module interfaces (`X.m68`) and included files |
+| `-d dir` | write the interface of a module to this directory |
+| `-fmodules-map=…`, `-fmodules-map-file=…` | map module names to files, as in ga68 |
+
+With `tools/run_c.py` a program has its options in a comment, such as
+`{ dg-options "-fpar-threads" }`; `--default-opts` gives them for programs
+without one:
+
+```sh
+python3 tools/run_c.py --build build --default-opts=-fgenie --run program.a68
+```
+
+### Modules
+
+`tools/run_c.py` compiles the [modules](https://gcc.gnu.org/onlinedocs/gcc-16.1.0/ga68/Modules.html)
+that the program names in a comment, such as `{ dg-modules "stack queue" }` for
+`stack.a68` and `queue.a68` next to it. The bundled modules need no comment:
+
+| Module | |
+|---|---|
+| `Genie_Transput` | `print`, `newline`, `put`, `read`, `get`, `open` … in the style of Algol 68 Genie ([docs/genie-transput.md](docs/genie-transput.md)) |
+| `Genie_Formats` | formats ([docs/genie-formats.md](docs/genie-formats.md)) |
+| `Texts` | functions for strings ([docs/texts.md](docs/texts.md)) |
+| `Lists`, `Hashmaps` | growable lists and hash maps ([docs/java-modules.md](docs/java-modules.md)) |
+| `Math` | mathematical procedures that the prelude lacks: `arctan2`, `sinh`, `gamma`, `complex_exp` … ([docs/math.md](docs/math.md)) |
+
+[![hashmaps.a68](images/hashmaps.svg)](examples/hashmaps.a68)
+
+```sh
+python3 tools/run_c.py --build build --run examples/hashmaps.a68
+to: 2
+be: 2
+or: 1
+not: 1
+```
+
+### C functions
+
+A formal hole is a function or a variable of C, as in ga68:
+
+```
+begin
+   proc (long real) long real cube_root = nest C "cbrt";
+   puts (fixed (cube_root (long 27.0), 0, 3) + "'n")
+end
+```
+
+A file `NAME.c` next to `NAME.a68` is compiled with the program, and `--link`
+adds other C files and libraries ([docs/nest-c.md](docs/nest-c.md)).
+
+### Garbage collector
+
 The environment variable `A68_GC` of a compiled program has the settings of the
 collector, for example
 `A68_GC=heap-size-policy=fixed,heap-size=80000000`.
 
-### Performance
+## Performance
 
 On 20 programs a68c takes about as long as ga68 `-O2` (geometric mean 0.97,
 median 1.06), with large differences between the programs. On the
@@ -111,295 +206,98 @@ of a program print the same. The programs, in `examples`, `tests/c`, `tests/perf
 and `tests/rosetta`, are no representative selection: some of them were written to
 test the garbage collector.
 
-The code generator is in `backend/src/main/java/a68j/c`, the runtime in
-`runtime`. Everything below describes a68j, whose JVM back end is part of
-this repository as the reference for the results.
+## Testing
 
-# a68j - Algol 68 on the JVM
+The runners compile every program and compare its output and exit status with
+the expected ones:
 
-**a68j** compiles [Algol 68](https://en.wikipedia.org/wiki/ALGOL_68) to Java
-bytecode. Its front end is a faithful, file-by-file Java port of [ga68](https://gcc.gnu.org/wiki/Algol68FrontEnd),
-the Algol 68 front end of GCC. The back end generates JVM class files with
-the JDK's ClassFile API.
-
-It is verified by differential testing against ga68. Every program in the
-test corpora must produce the same output and exit status on the JVM as
-with **ga68**:
-- the ga68 test suite,
-- 651 Rosetta Code programs,
-- the project's own tests.
-
-[![hello.a68](images/hello.svg)](examples/hello.a68)
-
-```
-$ java -jar a68j-backend.jar -run hello.a68
-Hello, world!
-```
-
-## Why
-
-- **Same language as ga68.** a68j reads the dialect that GCC's Algol 68
-  front end reads: GNU Algol 68 with [SUPPER stropping](https://algol68-lang.org/docs/GNU68-2025-004-supper.html/index.html)
-  (the default) or UPPER stropping, modules (`module … def … fed`, `access`)
-  and formal holes. It reports the same diagnostics at the same positions,
-  because scanner, parser, mode checker and the other passes are the ported
-  ga68 code.
-- **Runs wherever Java runs.** One jar, no native toolchain.
-- **Java interoperability** (an a68j extension, off by default):
-  `nest Java "java.lang.Math.cbrt"` binds a Java method like ga68's
-  `nest C` binds a C function. Algol 68 procedures can be passed as Java
-  functional interfaces (a comparator for `Arrays.sort`, say) and come
-  back as procedures. Constructors, instance methods and fields are bound as
-  method references (`nest Java "java.util.ArrayList::new"`), so objects of
-  the JDK can be used directly. Where several overloads fit, the types of
-  the parameters name one (`"org.xml.sax.InputSource::new(Reader)"`). The bundled modules `Lists` and
-  `Hashmaps` provide growable lists and hash maps built on it, and
-  `Bigints` integers of any size with the operators of an `int`
-  ([docs/bigints.md](docs/bigints.md)), and `Bigdecimals` decimals of any
-  precision with the operators of a `real`
-  ([docs/bigdecimals.md](docs/bigdecimals.md)).
-- **Partial parametrization** (an extension of Algol 68 Genie, after
-  Lindsey's proposal of 1976): a call that leaves arguments out,
-  `add (3, )`, yields a procedure of the missing parameters. ga68 accepts
-  such a call but cannot compile it yet whereas a68j can.
-
-## Status
-
-| Check | Result |
-|---|---|
-| Front end vs. ga68 | trees after semantic analysis identical node by node; same diagnostics (up to the ga68 commits listed in `docs/PORTING.md`) |
-| ga68 test suite (execution tests) | 524 of 525 (the other one prints `argv (1)`, the path of the executable, which necessarily differs) |
-| a68j's own differential tests (`tests/extra`) | 62 of 62 |
-| Rosetta Code programs that ga68 runs | 706 identical (651 of them end normally), 6 equal up to floating-point rounding, 4 open, of 716 |
-| Module tests built as library jars | 25 of 25 |
-| Java interop and bundled modules (`tests/java`) | 96 of 96, JDK 25 and JDK 28 |
-| Parallel clauses with real threads (`tests/par`) | 14 of 14, JDK 25 and JDK 28 |
-| Partial parametrization, compared with Algol 68 Genie (`tests/partial`) | 16 of 16 (7 of them up to the widths and the rounding of numbers), JDK 25 and JDK 28 |
-| Command-line options and compiler messages (`tests/options`, `tests/scope`) | 45 of 45, JDK 25 and JDK 28 |
-| Formats: rewrite tool, `Genie_Formats`, `-fgenie`, `-fformats` (`tests/formats`) | 89 of 89 on a68j, with `-fgenie`, and with `-fgenie` and the rewrite of format texts; also on ga68 and Algol 68 Genie where they apply (7 deliberate differences from Algol 68 Genie excepted) |
-
-Not supported, as in ga68: the transput of the Revised Report (`print`,
-`newline`, `put`, `$…$` formats); output goes through the POSIX
-prelude (`puts`, `putchar`, `fputs` ...). The bundled Algol 68 module
-`Genie_Transput` provides `print`, `newline`, `put`, `read`, `get`, `open`,
-`associate` and `stand_out` in the style of Algol 68 Genie on top of it, for a68j and
-ga68 alike
-([docs/genie-transput.md](docs/genie-transput.md)). Format texts
-(`$...$`, `printf`, `readf`) become calls of the bundled module
-`Genie_Formats`, with insertions, replicators, `g`, `f`, pictures,
-choices, radix, `k` and the complex pattern `i`, for output and input
-([docs/genie-formats.md](docs/genie-formats.md)): a68j compiles them with
-the option `-fformats`, and for ga68 a rewrite tool, written in Algol 68,
-turns them into such calls first. `-fgenie` does all this, so that a
-program written for Algol 68 Genie runs as it is; with these options,
-records and rows of rows are items of `print`, `printf`, `read` and
-`readf` too.
- 
-The bundled module
-`Texts`, also in plain Algol 68, adds string functions: case, trimming,
-splitting, joining, replacing, padding, and strings to numbers
-([docs/texts.md](docs/texts.md)); `Regex` offers the regular expressions
-of Algol 68 Genie (`grep in string`, `sub in string`) on top of
-`java.util.regex`, for a68j only ([docs/regex.md](docs/regex.md)), and
-`Files` the file procedures of Algol 68 Genie (`get directory`,
-`file is directory`) and more: whole files read and written as strings,
-directories listed and walked, files moved, copied and deleted, also for
-a68j only ([docs/files.md](docs/files.md)). `Times` has the time
-procedures of Algol 68 Genie (`local time`, `utc time`, `cpu time`,
-`sleep`) and
-dates, date-times and durations on top of `java.time`, with operators for
-their arithmetic, patterns for text, and time zones, for a68j only
-([docs/times.md](docs/times.md)). `Math` has the mathematical procedures
-of Algol 68 Genie that the prelude lacks (`arctan2`, `sinh`, `arcsinh`,
-`gamma`, `complex exp`, `complex sqrt`), for a68j only
-([docs/math.md](docs/math.md)).
-
-`long long int` has 64 bits, as in ga68, where Algol 68 Genie has 72
-digits; for larger integers the `Bigints` module offers the mode `Bigint`, with the
-operators of an `int`, on top of `java.math.BigInteger`, for a68j only
-([docs/bigints.md](docs/bigints.md)). 80-bit `long long real` is out of
-scope; for more digits the `Bigdecimals` module offers the mode
-`Bigdecimal`, decimals with a precision of 70 digits or any other, on top
-of `java.math.BigDecimal`, for a68j only
-([docs/bigdecimals.md](docs/bigdecimals.md)).
-
-## Usage
-
-Common options (as in ga68 where ga68 has them):
-
-| Option | Meaning |
-|---|---|
-| `-fstropping=supper` / `-fstropping=upper` | stropping regime (default: SUPPER) |
-| `-std=algol68` / `-std=gnu68` | strict Algol 68 or the GNU dialect (default) |
-| `-I dir`, `-L dir` | where to find module interfaces (`X.m68`, `libX.jar`) |
-| `-fmodules-map=…`, `-fmodules-map-file=…` | map module names to files, as in ga68 |
-| `-fno-assert` | do not elaborate the assertions (`assert`) of the program (default: `-fassert`) |
-| `-Wscope`, `-Wvoiding`, `-Wextensions`, `-Wunused`, `-Wuninitialized`, `-Whidden-declarations[=none\|prelude\|all]` | optional warnings of ga68, all off by default; `-Wno-…` turns one off, `-Wall` and `-Wextra` turn on groups of them as in ga68 |
-| `-Wframe-scope` | warn about a scope violation that a68j does not make up for: a routine text of a loop that captures a declaration of the loop, or a jump to a label whose serial clause has been left (a68j warning, on by default; `-Wno-frame-scope` turns it off) |
-| `-d dir` | output directory; `-d libX.jar` adds a module to a library jar, `-d prog.jar` makes an executable jar of a program |
-| `-run` | compile in memory and run |
-| `--version` | the version of a68j |
-| `-fnest-java`, `-fjava-classpath=…` | allow `nest Java "…"` [formal holes](https://gcc.gnu.org/onlinedocs/gcc-16.1.0/ga68/Foreign-Function-Interface.html) (a68j extension) |
-| `-fpar-threads` | run the units of `par` clauses in parallel threads (a68j extension) |
-| `-fgenie` | run a program written for Algol 68 Genie, such as a Rosetta Code solution, as it is: UPPER stropping, `PR read`, apostrophes in strings, `FILE`, format texts, widening between lengths (`LONG INT x := 1`, `x +:= 1`), `ANDF`, `ORF`, `DOWNTO`, `COMPLEX`, and access to `Genie_Transput`, `Genie_Formats`, `Regex`, `Files`, `Times` and `Math` ([docs/genie-formats.md](docs/genie-formats.md); a68j extension) |
-| `-fformats` | compile the format texts (`$...$`, `printf`) of a program written for a68j, in either stropping: they become calls of the module `Genie_Formats`, which an access to `Genie_Transput` brings in; errors in them are errors of the compiler, and records and rows of rows are items of `print`, `printf`, `read` and `readf` ([docs/genie-formats.md](docs/genie-formats.md); a68j extension) |
-
-The compiler exits with status 1 for errors, 3 for a construct that a68j
-does not support yet, and 4 for an internal compiler error; its message
-says where to report it ([docs/BACKEND.md](docs/BACKEND.md), section 6).
-
-### Modules
-
-A [module](https://gcc.gnu.org/onlinedocs/gcc-16.1.0/ga68/Modules.html) packet compiles to a class and an interface file `x.m68`. The
-interface file is byte-identical with the `.a68_exports` section that ga68
-writes for the same module. Several modules can go into one library jar:
+| Programs | Expected result | Passed |
+|---|---|---|
+| `tests/ga68/execute`: the ga68 test suite | ga68 | 450 of 450, and 25 of 25 with modules |
+| `tests/extra`: more tests of the language | ga68 | 64 of 64 (62 on Windows, where 2 cannot run) |
+| `tests/rosetta`: Rosetta Code programs | JVM back end | 647 of 647 |
+| `tests/c`: the garbage collector, `nest C`, and what the C back end does differently | JVM back end, or checked by hand | 37 of 37 |
+| `tests/partial`: partial parametrization | Algol 68 Genie | 16 of 16 |
+| `tests/formats`: format texts, `-fgenie` | Algol 68 Genie | 62 of 62 |
+| `tests/par`: parallel clauses | JVM back end | 7 of 7, with and without threads |
+| `tests/java`: `Lists`, `Hashmaps` and `Math` | JVM back end | 11 of 11 |
 
 ```sh
-java -jar a68j-backend.jar mymod.a68 -d lib/libmymod.jar
-java -jar a68j-backend.jar -I lib -run program.a68
+S=tests/ga68/execute
+python3 tools/run_c.py --build build $S/*.a68 $S/modules/*.a68 tests/c/*.a68
+python3 tools/run_c.py --build build --native tests/extra/expected tests/extra/*.a68 tests/partial/*.a68
+python3 tools/formats_tests.py --no-java --c-build build
+python3 tools/par_c_tests.py --build build
+python3 tools/check_c_output.py $S/*.a68 tests/c/*.a68    # is the C code always the same?
 ```
 
-### Java methods and the bundled modules
+`--gc` runs the programs with settings of the collector; a small heap makes many
+collections. A runtime built with `-DCMAKE_BUILD_TYPE=Debug` has assertions. The
+workflow `.github/workflows/c-backend.yml` runs these commands on the three
+systems; the Rosetta Code programs are not part of it.
 
-[![java-methods.a68](images/java-methods.svg)](examples/java-methods.a68)
+## The JVM back end
 
-```sh
-java -jar a68j-backend.jar -fnest-java -run java-methods.a68
-3.000 101010
-```
-
-Calls of such procedures go straight to the Java method: no boxing, no
-argument arrays.
-
-Procedures go to Java as objects of functional interfaces, and names of
-rows as arrays that are copied back after the call:
-
-[![java-sort.a68](images/java-sort.svg)](examples/java-sort.a68)
-
-```sh
-java -jar a68j-backend.jar -fnest-java -run java-sort.a68
-Wirth Koster Lindsey van Wijngaarden
-```
-
-Objects of any Java class are used through method references:
-`Class::new` is a constructor, `Class::name` an instance method called on
-the first parameter, or a public field if no method fits. In Algol 68
-such an object is a name, and Java's
-`null` is `nil`:
-
-[![java-objects.a68](images/java-objects.svg)](examples/java-objects.a68)
-
-```sh
-java -jar a68j-backend.jar -fnest-java -run java-objects.a68
-[Koster, Lindsey, Wirth, van Wijngaarden]
-```
-
-The bundled module `Lists` offers growable lists
-(`Intlist`, `Reallist`, `Stringlist`, …). `Hashmaps` offers hash maps for
-`int`, `long int` and `string` keys (`String_int_map`, …). They need no
-option:
-
-[![hashmaps.a68](images/hashmaps.svg)](examples/hashmaps.a68)
-
-```sh
-java -jar a68j-backend.jar -run hashmaps.a68
-to: 2
-be: 2
-or: 1
-not: 1
-```
-
-`Bigints` offers integers of any size (`Bigint`, on top of
-`java.math.BigInteger`) with the operators of an `int`; each operand may
-also be an `int`, `long int` or `long long int`. It needs no option either
-([docs/bigints.md](docs/bigints.md)):
-
-[![bigints.a68](images/bigints.svg)](examples/bigints.a68)
-
-```sh
-java -jar a68j-backend.jar -run bigints.a68
-30! = 265252859812191058636308480000000
-170141183460469231731687303715884105727 is prime
-```
+This repository also has the back end of [a68j](https://github.com/stefan-zobel/a68j),
+which compiles to Java bytecode. It is the reference for the results of the C
+back end, and both use the same front end and the same bundled modules. What it
+has in addition, such as `nest Java` and the modules `Regex`, `Files`, `Times`,
+`Bigints` and `Bigdecimals`, is described in the README of a68j.
 
 ## Editor support
 
-- `editors/vscode-algol68`: a TextMate grammar and a VS Code extension for
-  GNU Algol 68 with SUPPER stropping. It is checked token by token against
-  the scanner over all test programs.
-- `editors/textmate-algol68`: a newer TextMate grammar and VS Code
-  extension (`algol68-0.3.0.vsix`) that handles both SUPPER and UPPER
-  stropping: GNU Algol 68 as above, and the Revised Report, Algol 68 Genie
-  and ga68 with `-fstropping=upper`. It recognizes the regime from the
-  first reserved word of the file, so the original Rosetta Code solutions
-  are colored as well. It replaces the SUPPER-only extension, which must
-  be uninstalled first, since both define the language `algol68`.
-- `editors/a68html`: renders source as highlighted HTML or SVG with the
-  SUPPER grammar (or another one, given with `A68_GRAMMAR`). SVG is the way to show colored Algol 68 in Markdown on
-  GitHub.
+- `editors/textmate-algol68`: a TextMate grammar and VS Code extension
+  (`algol68-0.3.0.vsix`) for SUPPER and UPPER stropping. It recognizes the
+  regime from the first reserved word of the file.
+- `editors/vscode-algol68`: an older extension for SUPPER stropping only. Both
+  define the language `algol68`, so only one of them can be installed.
+- `editors/a68html`: renders source as highlighted HTML or SVG.
 
 ## Repository layout
 
 ```
-src/main/java/a68j/front/   the ported ga68 front end (one class per C file)
-backend/                    code generator (a68j.jvm), runtime (a68j.rt), bundled modules
-tests/extra, java, par,     a68j's own tests, with expected output
-  partial, formats
-tests/rosetta/              Rosetta Code programs prepared for ga68 and a68j
-tools/                      test runners (differential tests against ga68) and generators
-docs/                       documentation
-editors/                    VS Code grammar, HTML/SVG renderer
+src/main/java/a68j/front/           the front end, ported from ga68
+backend/src/main/java/a68j/c/       the generator for C code
+backend/src/main/java/a68j/jvm/     the JVM back end, and the analyses that both back ends use
+backend/lib/                        the standard prelude and the bundled modules
+runtime/                            the runtime of compiled programs, in C++20
+tests/                              the tests
+tools/                              test runners and generators
+docs/                               documentation
+editors/                            VS Code grammars, HTML and SVG renderer
 ```
 
-The detailed documentation is in `docs/`:
-- `docs/BACKEND.md`: the design rules of the back end.
-- `docs/libraries-and-startup.md`: module libraries as jars.
-- `docs/optimizations.md`: optimizations.
-- `docs/java-modules.md`: Java interop and the bundled modules.
-- `docs/nest-c.md`: C functions and variables (a68c only).
-- `docs/genie-transput.md`: the bundled module `Genie_Transput` (`print`, `newline`, ...).
-- `docs/texts.md`: the bundled module `Texts` (string functions).
-- `docs/regex.md`: the bundled module `Regex` (regular expressions, a68j only).
-- `docs/bigints.md`: the bundled module `Bigints` (integers of any size, a68j only).
-- `docs/bigdecimals.md`: the bundled module `Bigdecimals` (decimals of any precision, a68j only).
-- `docs/files.md`: the bundled module `Files` (files and directories, a68j only).
-- `docs/times.md`: the bundled module `Times` (dates, times and durations, a68j only).
-- `docs/math.md`: the bundled module `Math` (the mathematical procedures of Algol 68 Genie, a68j only).
-- `docs/genie-formats.md`: formats (`$...$`, `printf`): the rewrite tool and the bundled module `Genie_Formats`.
-- `docs/TODO-formats.md`: the roadmap for formats in stages.
-- `docs/ga68-bug-reports.md`: defects found in ga68 and libga68.
+Documentation of a68c:
+- `docs/collectors.md`: the variants of the garbage collector.
+- `docs/nest-c.md`: C functions and variables.
+
+Of both back ends:
+- `docs/genie-transput.md`, `docs/genie-formats.md`, `docs/texts.md`,
+  `docs/math.md`: the bundled modules.
+- `docs/java-modules.md`: `Lists` and `Hashmaps`, with a section about the C
+  back end; the rest is about `nest Java`.
 - `docs/par-and-sema.md`: parallel clauses.
+- `docs/ga68-bug-reports.md`: defects found in ga68 and libga68.
 - `docs/editor.md`: grammar and HTML renderer.
 - [`docs/algol68-modern-terms.pdf`](docs/algol68-modern-terms.pdf): the book ***Algol 68 in Modern Terms*** (PDF).
 
-## Testing
-
-The differential runners compile every program with ga68 and with a68j
-and compare output and exit status:
-
-```sh
-S=tests/ga68/execute              # the ga68 test suite (tests/ga68/README.md)
-python3 tools/run_jvm.py --native tests/ga68/expected $S/*.a68 $S/mcgt/*.a68 $S/modules/*.a68
-python3 tools/run_jvm.py --native tests/extra/expected tests/extra/*.a68
-python3 tools/run_native.py --ga68 …/xgcc --libdir …/libga68/.libs --out /tmp/native tests/extra/*.a68
-python3 tools/run_jvm.py --native /tmp/native tests/extra/*.a68
-sh tools/java_tests.sh            # nest Java, Lists, Hashmaps, Regex, Bigints, Bigdecimals, Files, Times, Math
-sh tools/par_tests.sh java 3      # -fpar-threads
-python3 tools/partial_tests.py    # partial parametrization, against Algol 68 Genie
-sh tools/options_tests.sh         # -W options, -fno-assert, -fgenie, -fformats, unknown options, internal compiler errors, -Wframe-scope
-python3 tools/formats_tests.py    # formats: the rewrite tool, Genie_Formats, -fgenie with and without the lowering (--a68g, --ga68)
-```
+Of the JVM back end only:
+- `docs/BACKEND.md`: its design rules, `docs/optimizations.md`: its
+  optimizations, `docs/libraries-and-startup.md`: modules as jars.
+- `docs/regex.md`, `docs/files.md`, `docs/times.md`, `docs/bigints.md`,
+  `docs/bigdecimals.md`: the bundled modules that a68c does not have yet.
 
 ## License
 
-a68j is a derived work of ga68 (GCC) and of Algol 68 Genie and is licensed
-under the **GNU General Public License, version 3 or later** (`COPYING`).
+a68c is based on a68j, a derived work of ga68 (GCC) and of Algol 68 Genie, and
+is licensed under the **GNU General Public License, version 3 or later** (`COPYING`).
 - The runtime, that is the code a compiled program needs at run time
   is licensed under the GPL version 3 or later with the **GCC Runtime Library
   Exception 3.1** (`COPYING.RUNTIME`), as libga68 is, and with an
   additional permission under section 7 of the GPL: a compilation with
-  a68j counts as an Eligible Compilation Process in the sense of that
-  exception. This is meant to let programs compiled with a68j be
+  the compiler that the header of the file names (a68c or a68j) counts as an
+  Eligible Compilation Process in the sense of that
+  exception. This is meant to let programs compiled with a68c be
   distributed together with the runtime under terms of their authors'
   choice; the exact terms are in the header of each file and in
   `COPYING.RUNTIME`. The compiler itself (front end and code generator)
@@ -416,7 +314,7 @@ under the **GNU General Public License, version 3 or later** (`COPYING`).
 ## Acknowledgements
 
 - Jose E. Marchesi and the contributors of ga68 (the GCC Algol 68 front end),
-  which a68j is ported from.
+  which the front end is ported from.
 - Marcel van der Veer, author of Algol 68 Genie, from which much of ga68's
   front end descends.
 - The authors of the Rosetta Code solutions.
