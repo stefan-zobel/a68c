@@ -1,0 +1,84 @@
+{ Assigning operators on elements of rows: every primitive mode, the order of
+  evaluation, slices, fields of structures and the name as the result.
+  Prints what the JVM back end prints. }
+
+begin mode Point = struct (int x, y);
+
+      proc put_int = (int n) void:
+         begin if n < 0
+               then putchar ("-"); put_int (- n)
+               else if n >= 10 then put_int (n % 10) fi;
+                    putchar (REPR (n %* 10 + ABS "0"))
+               fi
+         end;
+      proc put_row = ([]int a) void:
+         begin for i from LWB a to UPB a do puts (" "); put_int (a[i]) od;
+               puts ("'n")
+         end;
+
+      { Voided, and with the new value. }
+      [1:5]int a := (10, 20, 30, 40, 50);
+      a[1] +:= 1; a[2] -:= 2; a[3] *:= 3; a[4] %:= 4; a[5] %*:= 7;
+      put_row (a);
+      int sum = (a[1] +:= 1) + (a[1] *:= 2) + (a[2] -:= 1);
+      put_int (sum); put_row (a);
+
+      { The subscript and the row are evaluated once. }
+      int i := 0, calls := 0;
+      a[i +:= 1] +:= 100;
+      put_int (i); put_row (a);
+      proc row = ref[]int: (calls +:= 1; a);
+      row[2] +:= 5;
+      put_int (calls); put_row (a);
+
+      { The right side may change the element or the subscript. }
+      a[3] +:= (a[3] := 1; 7);
+      a[i] +:= (i := 4; 3);
+      put_row (a);
+      proc fill = (int n) int:
+         begin [1:n]int t; for j to n do t[j] := j od;
+               for j from 2 to n do t[j] +:= t[j - 1] od;
+               t[n]
+         end;
+      for j to 2000 do a[1 + j %* 5] +:= fill (j %* 50 + 1) od;
+      put_row (a);
+
+      { The name of the element is the result. }
+      ref int name = a[2] := 0;
+      ref int same = a[2] +:= 4;
+      same +:= 1;
+      assert (name :=: same);
+      put_int (a[2]); puts ("'n");
+      (a[2] +:= 1) *:= 10;
+      put_int (name); puts ("'n");
+
+      { Two dimensions, slices and rows of fields. }
+      [1:2, 0:2]int m;
+      for k to 2 do for j from 0 to 2 do m[k, j] := k * j od od;
+      for k to 2 do for j from 0 to 2 do m[k, j] +:= 10 * k od od;
+      put_row (m[1, ]); put_row (m[2, ]);
+      ref[]int column = m[, 1];
+      column[2] *:= 3;
+      put_row (m[2, ]);
+      [1:3]Point p := ((1, 2), (3, 4), (5, 6));
+      ref[]int ys = y of p;
+      ys[2] +:= 40; (x of p)[3] -:= 6;
+      put_row (x of p); put_row (y of p);
+
+      { Other modes. }
+      [1:2]long long int big := (LENG LENG 1, LENG LENG 3);
+      to 40 do big[2] *:= LENG LENG 2 od;
+      big[1] +:= big[2] % LENG LENG 1024;
+      put_int (SHORTEN SHORTEN (big[1] % LENG LENG 1000000)); puts ("'n");
+      [1:2]real x := (1.5, 2.5);
+      x[1] *:= 4; x[2] /:= 0.5; x[1] +:= x[2];
+      put_int (ROUND x[1]); puts ("'n");
+      [1:2]long real lx := (LENG 1.5, LENG 2.5);
+      lx[2] -:= lx[1];
+      put_int (ROUND SHORTEN (lx[2] +:= LENG 8.0)); puts ("'n");
+      [1:2]string s := ("a", "b");
+      s[1] +:= "cd"; "<" +=: s[2]; s[2] *:= 3;
+      puts (s[1] + s[2] + "'n");
+      string t := s[1] +:= "!";
+      puts (t + "'n")
+end

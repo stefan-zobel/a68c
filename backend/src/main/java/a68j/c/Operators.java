@@ -278,6 +278,26 @@ final class Operators {
         g.store(x, apply(g.facts.assigningOperator(formula), old, m, b, rm, m, formula), formula);
     }
 
+    /**
+     * a[i] op:= y for an element of a primitive mode, without making the name
+     * of the element; the new value.
+     */
+    String assignElement(Node formula) {
+        Node lhs = formula.sub;
+        Node op = lhs.next;
+        Node rhs = op.next;
+        Moid proc = JType.base(op.tag.type);
+        Moid m = JType.base(proc.pack.type).sub;
+        Moid rm = proc.pack.next.type;
+        JType t = g.type(m, formula);
+        String place = g.rows.place(Facts.strip(lhs), t);
+        String old = g.temp(t, place);
+        String b = g.adjust(g.unit(rhs), Gen.mode(rhs), rm, rhs);
+        String v = apply(g.facts.assigningOperator(formula), old, m, b, rm, m, formula);
+        g.line(place + " = " + v + ";");
+        return v;
+    }
+
     private String apply(String n, String a, Moid am, String b, Moid bm, Moid result, Node at) {
         if (result == am && n.equals("+") && am == g.a68.modes.STRING && at.attribute == Attribute.FORMULA
                 && JType.of(g.a68, JType.base(at.sub.next.tag.type).pack.type) == JType.REF) {

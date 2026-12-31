@@ -222,6 +222,12 @@ final class Rows {
         return g.temp(t, elementPlace(r, index(p, r), t));
     }
 
+    /** The place of the element, of type T, that the SLICE P selects; the row and the index are evaluated here. */
+    String place(Node p, JType t) {
+        String r = row(p.sub, p);
+        return elementPlace(r, index(p, r), t);
+    }
+
     /** a[i] := e without making the name of the element. */
     void assignElement(Node p, Node source, Node at) {
         String r = row(p.sub, p);

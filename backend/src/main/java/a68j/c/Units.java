@@ -304,6 +304,9 @@ final class Units {
             g.operators.assignDirect(s, x);
             return g.load(x, s);
         }
+        if (s.attribute == Attribute.FORMULA && g.facts.isElementAssigning(s)) {
+            return g.operators.assignElement(s);
+        }
         if (s.attribute == Attribute.SELECTION && JType.of(g.a68, Gen.mode(s.sub.next)) == JType.REF) {
             // x OF p for a name p: the field itself, without making its name.
             int i = Facts.fieldIndex(s);
@@ -334,6 +337,8 @@ final class Units {
             }
         } else if (s.attribute == Attribute.FORMULA && x != null && g.facts.assigningOperator(s) != null) {
             g.operators.assignDirect(s, x);
+        } else if (s.attribute == Attribute.FORMULA && g.facts.isElementAssigning(s)) {
+            g.operators.assignElement(s);
         } else {
             g.unit(p.sub);
         }

@@ -157,6 +157,11 @@ public final class Facts {
         return formula.sub == null || formula.sub.next == null ? null : Direct.assigningOperator(g, formula);
     }
 
+    /** Whether the FORMULA a[i] op:= y can do without a name of the element (see Intrinsics#isElementAssigning). */
+    public boolean isElementAssigning(Node formula) {
+        return formula.sub != null && formula.sub.next != null && Intrinsics.isElementAssigning(g, formula);
+    }
+
     /** The value of the plain denotation P (see GenUnits#denotationValue). */
     public Object denotationValue(Node p) {
         return GenUnits.denotationValue(g, p);
