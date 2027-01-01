@@ -51,6 +51,11 @@ typedef a68_obj *a68_ref;
 /* The particular program, defined by the generated code. */
 void a68_program(a68_mut *mut);
 
+/* Runs the particular program with the arguments of the function main, and
+   ends the process.  The function main of the runtime calls it; a program
+   with a function main of its own can call it instead. */
+int a68_main(int argc, char **argv);
+
 /* --- Errors and the end of the program ---------------------------------- */
 
 A68_NORETURN void a68_exit(int status);

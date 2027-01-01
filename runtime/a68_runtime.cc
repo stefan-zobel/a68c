@@ -378,9 +378,7 @@ void a68_assign_struct(a68_mut *mut, a68_obj *to, const a68_obj *from) {
 // Output.
 // ---------------------------------------------------------------------------
 
-}  // extern "C"
-
-int main(int argc, char **argv) {
+int a68_main(int argc, char **argv) {
   a68_set_arguments(argc, argv);
 #ifdef _WIN32
   _setmode(1, _O_BINARY);
@@ -393,3 +391,5 @@ int main(int argc, char **argv) {
   std::fputs("cannot start the program\n", stderr);
   return 2;
 }
+
+}  // extern "C"
