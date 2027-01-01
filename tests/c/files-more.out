@@ -1,0 +1,40 @@
+first
+a exists: no
+first
+first
+empty is regular: yes
+moved: yes
+size: 1
+new: yes
+real: yes
+absolute: yes
+current: yes
+current is directory: yes
+names: 66 120 / 122 120 / 228 120 / 128512 120 / 65313 120 /
+get_directory: 46 / 46 46 / 66 120 / 122 120 / 228 120 / 128512 120 / 65313 120 /
+bytes: 10
+ 228 8364 128512 10
+ 228 8364 128512 10 8364
+ 97 65533 98 65533 99 65533 100 0 101 65533
+lines:
+lines: /
+lines: 97 /
+lines: 97 / / 98 / 99 / / 100 / /
+column: 98 / 100 100 / 102 /
+part: 99 99 / /
+bytes: 2
+last: 6
+no bytes: 0
+test 1: yes
+test 2: yes
+test 3: no
+test 4: no
+test 5: no
+xy
+where: yes
+same: yes
+characters: 208894
+walked: 600
+sum: 792
+/m/1 /m/1/f
+deleted: yes

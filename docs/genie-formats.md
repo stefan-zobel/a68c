@@ -326,9 +326,9 @@ These remain differences to Algol 68 Genie, with or without `-fgenie`:
 - Parts of formats are not supported yet (see "Differences and limits").
 
 The C back end (`a68j.c.Compile`, see the README) has `-fgenie` as well, with
-one difference: the modules `Regex`, `Files` and `Times` use Java and
+one difference: the modules `Regex` and `Times` use Java and
 are not available there, so the program is put into
-`ACCESS GENIE_TRANSPUT, GENIE_FORMATS, MATH ( ... )` only. A program that uses
+`ACCESS GENIE_TRANSPUT, GENIE_FORMATS, FILES, MATH ( ... )` only. A program that uses
 one of their procedures, such as `grep in string` or `local time`, gets the
 error that the tag has not been declared. The fallback `A68J_FORMATS=rewrite` does not
 exist there.

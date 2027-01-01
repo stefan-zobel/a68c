@@ -1,0 +1,40 @@
+{ dg-options "-fpar-threads" }
+{ Units that write, read and list files while others allocate, so that
+  collections happen during the calls of the system. }
+access Files
+begin string dir = make_temp_directory ("a68c-par-");
+      sema busy = LEVEL 0;
+      [4] int sums := (0, 0, 0, 0);
+      int garbage := 0;
+      proc work = (int me) void:
+         begin string own = dir + "/" + whole (me, 0);
+               for round to 30
+               do make_directory (own);
+                  [200] string row;
+                  for i to UPB row do row[i] := "unit " + whole (me, 0) + " line " + whole (i * round, 0) od;
+                  write_lines (own + "/lines", row);
+                  copy_file (own + "/lines", own + "/copy");
+                  [] string back = read_lines (own + "/copy");
+                  for i to UPB back do (back[i] = row[i] | sums[me] := sums[me] + 1) od;
+                  [] string all = walk_directory (own);
+                  for i from UPB all by -1 to 1 do delete_file (all[i]) od;
+                  sums[me] := sums[me] + UPB all;
+                  { the same directory for all of them }
+                  make_directory (dir + "/shared/a/b")
+               od;
+               UP busy
+         end;
+      proc fill = void:
+         while LEVEL busy < 4
+         do [100] string s;
+            for i to UPB s do s[i] := "garbage" + whole (i, 0) od;
+            garbage := UPB s
+         od;
+      par (work (1), work (2), work (3), work (4), fill);
+      for i to 4 do puts (whole (sums[i], 0) + "'n") od;
+      puts (whole (garbage, 0) + "'n");
+      [] string rest = walk_directory (dir);
+      for i from UPB rest by -1 to 1 do delete_file (rest[i]) od;
+      delete_file (dir);
+      puts ((file_exists (dir) | "there" | "deleted") + "'n")
+end

@@ -103,7 +103,7 @@ public final class Compile {
             }
             a68.options().stropping = Stropping.UPPER;
             a68.options().formats = true;
-            a68.options().genieModules = "GENIE_TRANSPUT, GENIE_FORMATS, MATH";
+            a68.options().genieModules = "GENIE_TRANSPUT, GENIE_FORMATS, FILES, MATH";
             a68.sourceFilter = Facts.genieRewrite();
             if (a68.sourceFilter == null) {
                 System.err.println("a68c: error: '-fgenie' is not available: the class a68j.lib.Genierewrite is missing");

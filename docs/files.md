@@ -3,10 +3,9 @@
 The transput of Algol 68 opens, reads and writes files, but it has no test
 whether a file exists, no directory listing, no way to read or write a
 whole file as a string, and no delete, move, copy or creation of
-directories. The module `Files` provides them on top of `java.nio.file`,
+directories. The module `Files` provides them,
 together with the file procedures of Algol 68 Genie under their names. It
-comes with `a68j-backend.jar` and needs no option; as it needs Java, it
-runs with a68j only.
+comes with the compiler and needs no option. ga68 does not have it.
 
 ```
 access Files (
@@ -156,7 +155,8 @@ Algol 68 Genie can call `get directory` and `file is directory` as it is.
 A declaration of the program with the same name hides the one of the
 module: the Rosetta Code solution `check-that-file-exists` declares its
 own `file exists`. The solutions `walk-a-directory-recursively`,
-`walk-a-directory-non-recursively` and `empty-directory` run unchanged.
+`walk-a-directory-non-recursively` and `empty-directory` run unchanged;
+the first two also need `Regex`, which the C back end does not have yet.
 
 ## Inside
 
@@ -167,6 +167,28 @@ the module ([java-modules.md](java-modules.md), section 5), so it needs no
 `-fnest-java`. The Java method turns an `IOException` into the message
 above with `JavaObject.error`. `file_mode` reads the attribute
 `unix:mode` where the file system has it.
+
+## In the C back end
+
+a68c has the module too, with the same Algol 68 source; its procedures
+call the functions in `runtime/a68_files.cc`, which use POSIX or, on
+Windows, the functions of Windows. They do the same as the Java methods,
+with the same messages, except for this:
+
+- `make_temp_directory` uses the directory in the environment variable
+  `TMPDIR`, or `/tmp` without it; on Windows it is the one of the user,
+  as with Java.
+- `file_mode` on Windows has the permissions that the C library of
+  Windows gives: execution only for directories and programs (`.exe`,
+  `.bat`, `.cmd`, `.com`). Java sees it for every file.
+- The reasons that are not in the list above are those of the operating
+  system, and Java words a few of them differently.
+- A surrogate that is encoded in UTF-8, which is an error, is read as
+  three characters U+FFFD, one for each byte. Java reads one.
+- A character 0 in a path, which is invalid, is `?` in the message.
+
+With `-fpar-threads` a unit that reads or writes a file does not delay the
+garbage collector.
 
 ## Tests
 
@@ -184,3 +206,8 @@ above with `JavaObject.error`. `file_mode` reads the attribute
 - `tests/options/genie-files.a68`: `-fgenie` with `get directory`,
   `file is directory`, `write bytes`, `read bytes`, `grep in string` and
   a declaration that hides one of `Files`.
+- `tests/options/genie-directory.a68`: the same without `Regex`.
+- `tests/c/files-more.a68`: files that are replaced, the order of names,
+  bytes that are not UTF-8, parts of rows as arguments, procedures as
+  values, and large files.
+- `tests/c/files-par.a68`: files in the units of a parallel clause.

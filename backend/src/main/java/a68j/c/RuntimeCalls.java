@@ -16,7 +16,7 @@ import a68j.jvm.Gen.Unsupported;
 import a68j.jvm.JType;
 
 /**
- * The bundled modules Lists and Hashmaps bind the Java methods of a68j with
+ * The bundled modules Lists, Hashmaps and Files bind the Java methods of a68j with
  * {@code nest Java "a68j.jlib.CLASS.METHOD"}. For the C back end the runtime
  * has functions {@code a68_jlib_CLASS_METHOD} that do the same. They have the
  * parameters of the Algol 68 procedure and get the position for an error:
@@ -27,7 +27,7 @@ import a68j.jvm.JType;
  * runtime, which compute in double precision as those of Java do.
  */
 final class RuntimeCalls {
-    private static final Pattern METHOD = Pattern.compile("a68j\\.jlib\\.(\\w+(?:List|Map))\\.(\\w+)");
+    private static final Pattern METHOD = Pattern.compile("a68j\\.jlib\\.(\\w+(?:List|Map)|Filesystem)\\.(\\w+)");
 
     private static final Map<String, String> MATH = Map.ofEntries(
             Map.entry("java.lang.Math.atan2", "atan2"),

@@ -161,7 +161,8 @@ class Compiler:
                 try:
                     c = os.path.join(self.work, "module-" + name.lower() + ".c")
                     opts = {"STANDARD": ["-fbuilding-libga68"], "LISTS": ["-fnest-java"],
-                            "HASHMAPS": ["-fnest-java"], "MATH": ["-fnest-java"]}.get(name, [])
+                            "HASHMAPS": ["-fnest-java"], "MATH": ["-fnest-java"],
+                            "FILES": ["-fnest-java"]}.get(name, [])
                     p = self.to_c("lib/" + name.lower() + ".a68", c, opts, os.path.join(ROOT, "backend"))
                     if p.returncode:
                         raise frontend_failure("", p)
@@ -261,10 +262,12 @@ def main():
         env["HOME"] = "/home/test"
         if sys.platform == "win32":
             env["TMPDIR"] = work  # there is no /tmp
+        # Those of tests/java use the directory tests/java/demo.
+        cwd = ROOT if os.path.dirname(f) == os.path.join(ROOT, "tests", "java") else work
         source = os.path.splitext(f)[0] + ".in"
         with open(source if os.path.exists(source) else os.devnull, "rb") as stdin:
-            return subprocess.run([os.path.basename(exe)], executable=exe, env=env, stdin=stdin,
-                                  timeout=a.timeout, cwd=work, **kw)
+            return subprocess.run([os.path.basename(exe)], executable=os.path.abspath(exe), env=env, stdin=stdin,
+                                  timeout=a.timeout, cwd=cwd, **kw)
 
     if a.run:
         exe, status, reason = build(os.path.abspath(a.files[0]))

@@ -1,0 +1,19 @@
+{ a68j-options: -fgenie }
+# -fgenie: the file procedures of Algol 68 Genie come from the module Files, without an access clause.  The program declares its own file exists, which hides the one of Files. #
+PROC file exists = (STRING name) BOOL: name = "mine";
+print ((file exists ("mine"), file exists ("tests"), newline));
+STRING tmp = make temp directory ("a68c-genie-directory-");
+write bytes (tmp + "/b.bin", (0, 255, 10));
+[] INT b = read bytes (tmp + "/b.bin");
+print ((UPB b, b[1], b[2], b[3], newline));
+make directory (tmp + "/sub/below");
+print ((file is directory (tmp + "/sub"), file is regular (tmp + "/sub"), file is regular (tmp + "/b.bin"), file is link (tmp), newline));
+print ((ABS (file mode (tmp) AND 8r170000), " ", file is block device (tmp), file is char device (tmp), file is fifo (tmp), newline));
+print ((file mode (tmp + "/none") = 8r0, " ", real path (tmp + "/none") = "", " ", real path (tmp + "/sub/..") = real path (tmp), " ", UPB get pwd > 0, newline));
+[] STRING names = get directory (tmp);
+FOR i TO UPB names DO print ((names[i], newline)) OD;
+[] STRING all = walk directory (tmp);
+FOR i FROM UPB all BY -1 TO 1 DO delete file (all[i]) OD;
+delete file (tmp);
+print ((file is directory (tmp), newline));
+get directory (tmp)

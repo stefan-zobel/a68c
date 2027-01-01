@@ -32,7 +32,7 @@ final class Modules {
      * The modules whose public procedures and operators get the position of
      * their call, for the errors that the functions of the runtime report.
      */
-    private static final Set<String> WITH_POSITION = Set.of("LISTS", "HASHMAPS");
+    private static final Set<String> WITH_POSITION = Set.of("LISTS", "HASHMAPS", "FILES");
 
     private final CGen g;
     private final Set<String> used = new TreeSet<>();
@@ -186,8 +186,11 @@ final class Modules {
         boolean position = r != null && takesPosition(r);
         Node hole = g.facts.javaProc(t);
         String math = hole == null ? null : g.runtimeCalls.mathCaller(hole);
+        String runtime = hole == null || math != null ? null : g.runtimeCalls.function(hole);
         if (math != null) {
             sb.append("return a68_proc(mut, (void *)").append(math).append(", 0);\n}\n");
+        } else if (runtime != null) {
+            sb.append("return a68_proc(mut, (void *)").append(name(t, module)).append("_f, 0);\n}\n");
         } else if (r != null) {
             sb.append("return a68_proc(mut, (void *)").append(CGen.function(r)).append(position ? "_v" : "")
                     .append(", module(mut));\n}\n");
@@ -215,10 +218,16 @@ final class Modules {
                     + (result == JType.VOID ? "" : "return ") + f + "(mut, env" + values + ", " + g.where(text) + ");\n}\n");
             values.append(", file, line");
         }
+        if (runtime != null) {
+            sb.insert(0, "\nstatic " + CGen.declarator(result, name(t, module) + "_f") + "(a68_mut *mut, a68_obj *env" + parameters + ") {\n  "
+                    + (result == JType.VOID ? "" : "return ") + runtime + "(mut" + values + ", " + g.where(hole) + ");\n}\n");
+        }
         sb.append('\n').append(signature(t, module, at)).append(" {\n");
         String call;
         if (math != null) {
             call = math + "(mut, 0" + values + ")";
+        } else if (runtime != null) {
+            call = runtime + "(mut" + values + (takesPosition(module) ? ", file, line)" : ", " + g.where(hole) + ")");
         } else if (r != null) {
             call = CGen.function(r) + "(mut, module(mut)" + values + ")";
         } else {

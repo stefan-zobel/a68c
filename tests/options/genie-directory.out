@@ -1,0 +1,12 @@
+TF
+         +3         +0       +255        +10
+TFTF
+     +16384 FFF
+T T T T
+.
+..
+b.bin
+sub
+F
+tests/options/genie-directory.a68:19: runtime error: file access error, no such file or directory
+exit 134

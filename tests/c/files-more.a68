@@ -1,0 +1,122 @@
+{ The module Files: files that are replaced, names and text that are not
+  ASCII, parts of rows as arguments, procedures as values, and many
+  collections in between. }
+access Files
+begin string dir = make_temp_directory ("a68c-files");
+      proc p = (string name) string: dir + "/" + name;
+      proc show = (string what, bool b) void:
+         puts (what + ": " + (b | "yes" | "no") + "'n");
+      proc number = (string what, int n) void:
+         puts (what + ": " + whole (n, 0) + "'n");
+      proc codes = (string s) string:
+         begin string t := "";
+               for i from LWB s to UPB s do t +:= " " + whole (ABS s[i], 0) od;
+               t
+         end;
+      proc names = (string what, [] string row) void:
+         begin puts (what + ":");
+               for i from LWB row to UPB row do puts (codes (row[i]) + " /") od;
+               puts ("'n")
+         end;
+
+      { move_file and copy_file replace the target }
+      write_file (p ("a"), "first");
+      write_file (p ("b"), "the second");
+      move_file (p ("a"), p ("b"));
+      puts (read_file (p ("b")) + "'n");
+      show ("a exists", file_exists (p ("a")));
+      write_file (p ("c"), "a longer text that is replaced");
+      copy_file (p ("b"), p ("c"));
+      puts (read_file (p ("c")) + "'n");
+      copy_file (p ("b"), p ("b"));
+      move_file (p ("b"), dir + "/./b");
+      puts (read_file (p ("b")) + "'n");
+      make_directory (p ("empty"));
+      copy_file (p ("b"), p ("empty"));
+      show ("empty is regular", file_is_regular (p ("empty")));
+      make_directory (p ("x/y/z"));
+      make_directory (p ("x/y/z/"));
+      make_directory (p ("empty2"));
+      move_file (p ("x"), p ("empty2"));
+      show ("moved", file_is_directory (p ("empty2/y/z")));
+      write_file (p ("with blank in it"), "1");
+      number ("size", SHORTEN file_size (p ("with blank in it")));
+      show ("new", file_time (p ("b")) > long 1700000000);
+      show ("real", real_path (p ("empty2/../b")) = real_path (p ("b")));
+      show ("absolute", absolute_path (p ("q/.././b")) = p ("b"));
+      show ("current", absolute_path ("") = current_directory);
+      show ("current is directory", file_is_directory (""));
+
+      { the order of names is that of UTF-16 }
+      make_directory (p ("names"));
+      [] int points = (128512, 65313, 228, 122, 66);
+      for i to UPB points do write_file (p ("names/" + REPR points[i] + "x"), "") od;
+      names ("names", list_directory (p ("names")));
+      names ("get_directory", get_directory (p ("names")));
+
+      { text }
+      string wide = "'(u00e4,u20ac,U0001f600)";
+      write_file (p ("t"), wide + "'n");
+      number ("bytes", SHORTEN file_size (p ("t")));
+      puts (codes (read_file (p ("t"))) + "'n");
+      append_file (p ("t"), wide[2:2]);
+      append_file (p ("t"), "");
+      puts (codes (read_file (p ("t"))) + "'n");
+      write_bytes (p ("bad"), (97, 128, 98, 195, 99, 240, 159, 152, 100, 0, 101, 226, 130));
+      puts (codes (read_file (p ("bad"))) + "'n");
+      proc lines = (string s) void:
+         begin write_file (p ("l"), s); names ("lines", read_lines (p ("l"))) end;
+      lines (""); lines ("'n"); lines ("a"); lines ("a'n'nb'r'nc'r'rd'n'r");
+
+      { parts of rows }
+      [3, 2] string two := (("a", "b"), ("cc", "dd"), ("", "f"));
+      write_lines (p ("l"), two[, 2]);
+      names ("column", read_lines (p ("l")));
+      write_lines (p ("l"), two[2:3, 1]);
+      names ("part", read_lines (p ("l")));
+      [2, 3] int table := ((1, 2, 3), (4, 5, 6));
+      write_bytes (p ("bad"), table[, 3]);
+      [] int back = read_bytes (p ("bad"));
+      number ("bytes", UPB back); number ("last", back[2]);
+      number ("no bytes", UPB (write_file (p ("bad"), ""); read_bytes (p ("bad"))));
+
+      { procedures as values }
+      [] proc (string) bool tests = (file_exists, file_is_directory, file_is_regular, file_is_link, file_is_fifo);
+      for i to UPB tests do show ("test " + whole (i, 0), tests[i] (dir)) od;
+      proc (string, string) void put = (UPB tests > 3 | append_file | write_file);
+      put (p ("new"), "x"); put (p ("new"), "y");
+      proc string where = current_directory;
+      puts (read_file (p ("new")) + "'n");
+      show ("where", where = get_pwd);
+
+      { a large file, and many rows that become garbage }
+      begin [20000] string many;
+            for i to UPB many do many[i] := "line " + whole (i, 0) od;
+            write_lines (p ("large"), many);
+            bool same := true;
+            to 10
+            do [] string again = read_lines (p ("large"));
+               same := same AND UPB again = UPB many;
+               for i to UPB again do same := same AND again[i] = many[i] od
+            od;
+            show ("same", same);
+            string all = read_file (p ("large"));
+            number ("characters", ELEMS all)
+      end;
+      for i to 300
+      do string d = p ("m/" + whole (i, 0));
+         make_directory (d);
+         write_file (d + "/f", whole (i, 0))
+      od;
+      int sum := 0;
+      [] string deep = walk_directory (p ("m"));
+      for i to UPB deep
+      do (file_is_regular (deep[i]) | sum +:= SHORTEN file_size (deep[i])) od;
+      number ("walked", UPB deep); number ("sum", sum);
+      puts (deep[1][UPB dir + 1:] + " " + deep[2][UPB dir + 1:] + "'n");
+
+      [] string rest = walk_directory (dir);
+      for i from UPB rest by -1 to 1 do delete_file (rest[i]) od;
+      delete_file (dir);
+      show ("deleted", NOT file_exists (dir))
+end

@@ -26,6 +26,7 @@
 
 #include "a68.h"
 #include "a68_io.h"
+#include "a68_text.h"
 #include "a68_threads.h"
 
 #include <cerrno>
@@ -48,6 +49,8 @@
 #else
 #include <unistd.h>
 #endif
+
+using namespace a68;
 
 namespace {
 
@@ -93,153 +96,6 @@ void note_error() {
     if (e.system == errno)
       last_error = e.number;
 }
-
-// ---------------------------------------------------------------------------
-// Text.
-// ---------------------------------------------------------------------------
-
-constexpr int32_t kReplacement = 0xfffd;
-
-bool is_character(int32_t c) {
-  return c >= 0 && c <= 0x10ffff && !(c >= 0xd800 && c < 0xe000);
-}
-
-// Write C in UTF-8 to TO; the number of bytes.
-size_t encode(int32_t c, char *to) {
-  auto u = static_cast<uint32_t>(c);
-  if (u < 0x80) {
-    to[0] = static_cast<char>(u);
-    return 1;
-  }
-  size_t n = u < 0x800 ? 2 : u < 0x10000 ? 3 : 4;
-  for (size_t i = n - 1; i > 0; i--, u >>= 6)
-    to[i] = static_cast<char>(0x80 | (u & 0x3f));
-  to[0] = static_cast<char>((n == 2 ? 0xc0 : n == 3 ? 0xe0 : 0xf0) | u);
-  return n;
-}
-
-// Decode one character.  NEXT yields the next byte or -1 at the end, and
-// KEEP gets a byte that does not belong to the character.  Every maximal
-// part of an invalid sequence gives one replacement character.  The result
-// is -1 at the end.
-template <typename Next, typename Keep>
-int32_t decode(Next next, Keep keep) {
-  int c = next();
-  if (c < 0x80)
-    return c;
-  int more, low = 0x80, high = 0xbf;
-  int32_t result;
-  if (c >= 0xc2 && c <= 0xdf) {
-    more = 1;
-    result = c & 0x1f;
-  } else if (c >= 0xe0 && c <= 0xef) {
-    more = 2;
-    result = c & 0x0f;
-    if (c == 0xe0)
-      low = 0xa0;
-    else if (c == 0xed)
-      high = 0x9f;
-  } else if (c >= 0xf0 && c <= 0xf4) {
-    more = 3;
-    result = c & 0x07;
-    if (c == 0xf0)
-      low = 0x90;
-    else if (c == 0xf4)
-      high = 0x8f;
-  } else {
-    return kReplacement;
-  }
-  for (; more > 0; more--) {
-    int d = next();
-    if (d < 0)
-      return kReplacement;
-    if (d < low || d > high) {
-      keep(d);
-      return kReplacement;
-    }
-    result = result << 6 | (d & 0x3f);
-    low = 0x80;
-    high = 0xbf;
-  }
-  return result;
-}
-
-template <typename T>
-T *grow(T *items, size_t count) {
-  auto p = static_cast<T *>(std::realloc(items, count * sizeof(T)));
-  if (!p) {
-    a68_flush_output();
-    a68_write_all(2, "Virtual memory exhausted\n", 25);
-    std::_Exit(128 + 6);
-  }
-  return p;
-}
-
-// A string of the program in UTF-8.  TEXT is null if it has a character
-// without an encoding.
-class Utf8 {
- public:
-  explicit Utf8(a68_obj *string) {
-    auto row = reinterpret_cast<a68_row *>(string);
-    int64_t n = a68_elems(string), stride = row->dim[0].stride;
-    if (static_cast<size_t>(n) * 4 + 1 > sizeof fixed_)
-      text = heap_ = grow<char>(nullptr, static_cast<size_t>(n) * 4 + 1);
-    else
-      text = fixed_;
-    for (int64_t i = 0; i < n; i++) {
-      int32_t c =
-          *static_cast<int32_t *>(a68_elem_at(string, i * stride, 4));
-      if (!is_character(c)) {
-        text = nullptr;
-        return;
-      }
-      length += encode(c, text + length);
-    }
-    text[length] = 0;
-  }
-  ~Utf8() { std::free(heap_); }
-  Utf8(const Utf8 &) = delete;
-  Utf8 &operator=(const Utf8 &) = delete;
-
-  char *text;
-  size_t length = 0;
-
- private:
-  char *heap_ = nullptr;
-  char fixed_[1024];
-};
-
-a68_obj *string_of(a68_mut *mut, const char *text) {
-  auto at = reinterpret_cast<const unsigned char *>(text);
-  int32_t *characters = grow<int32_t>(nullptr, std::strlen(text) + 1);
-  int64_t n = 0;
-  for (;;) {
-    int32_t c = decode([&] { return *at ? *at++ : -1; }, [&](int) { at--; });
-    if (c < 0)
-      break;
-    characters[n++] = c;
-  }
-  a68_obj *result = a68_string(mut, characters, n);
-  std::free(characters);
-  return result;
-}
-
-#ifdef _WIN32
-wchar_t *wide(const char *text) {
-  int n = MultiByteToWideChar(CP_UTF8, 0, text, -1, nullptr, 0);
-  wchar_t *result = grow<wchar_t>(nullptr, static_cast<size_t>(n) + 1);
-  MultiByteToWideChar(CP_UTF8, 0, text, -1, result, n);
-  return result;
-}
-
-char *narrow(const wchar_t *text) {
-  int n = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr,
-                              nullptr);
-  char *result = grow<char>(nullptr, static_cast<size_t>(n) + 1);
-  WideCharToMultiByte(CP_UTF8, 0, text, -1, result, n, nullptr, nullptr);
-  return result;
-}
-#endif
 
 // ---------------------------------------------------------------------------
 // Files.
