@@ -5,7 +5,7 @@ Algol 68 Genie.
 
 Usage: formats_tests.py [--java JAVA] [--jar JAR] [--no-java]
                         [--a68g A68G] [--ga68 XGCC --libdir LIBGA68]
-                        [--c-build BUILD [--classpath CLASSPATH] [--a68c A68C]]
+                        [--c-build BUILD [--a68c A68C | --java-compiler]]
                         [-j JOBS] [--record] [NAME ...]
 
 Three kinds of tests.  The systems are:
@@ -24,7 +24,9 @@ Three kinds of tests.  The systems are:
   ga68          --ga68 XGCC --libdir LIBGA68: ga68, with the modules
                 Genie_Transput and Genie_Formats compiled from backend/lib;
   a68c          --c-build BUILD, the build directory of its runtime: the C
-                back end, for the program tests.  The tool prepares the
+                back end, for the program tests, with the compiler --a68c
+                (default: as in run_c.py) or, with --java-compiler, the one
+                in Java.  The tool, compiled by the same compiler, prepares the
                 program with --ga68 --keep-formats, and the compiler parses
                 the format texts (-fformats);
   a68c -fgenie  the same, compiling the original program with -fgenie.
@@ -103,6 +105,7 @@ GENIE_TESTS = os.path.join(TESTS, "genie")
 LIB = os.path.join(ROOT, "backend", "lib")
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "book", "tools"))
+import run_c
 import run_jvm
 import supper_to_upper
 
@@ -245,23 +248,27 @@ class A68c:
     """The C back end."""
     name = "a68c"
 
-    def __init__(self, java, jar, classpath, build, work, a68c=None):
-        import run_c
+    def __init__(self, java, jar, build, work, a68c):
+        """A68C is None for the compiler in Java."""
         self.failure = run_c.Failure
-        self.compiler = run_c.Compiler(argparse.Namespace(java=java, classpath=classpath, build=build, a68c=a68c))
+        self.compiler = run_c.Compiler(argparse.Namespace(java=java, classpath=jar, build=build, a68c=a68c))
         self.compiler.work = self.work = os.path.join(work, "a68c")
         os.makedirs(self.work, exist_ok=True)
-        self.tool = A68j(java, jar, work)
+        self.tool = os.path.join(self.work, "rewrite-tool")
+        r = self.compile(os.path.join(TOOL, "rewrite-a68j.a68"), self.tool, ["-fstropping=upper", "-I" + TOOL])
+        if r:
+            sys.exit("a68c cannot compile the tool:\n" + r.err.decode("utf-8", "replace"))
 
     def run_program(self, name, path, data, stdin):
-        r = self.tool.rewrite(["--ga68", "--keep-formats"], data)
+        r = run([self.tool + ".exe", "--ga68", "--keep-formats"], data)
         if r.status != 0:
             return r
         base = os.path.join(self.work, name)
         open(base + ".a68", "wb").write(r.out)
         return self.compile_and_run(base + ".a68", base, ["-fstropping=upper", "-fformats"], stdin)
 
-    def compile_and_run(self, path, base, options, stdin):
+    def compile(self, path, base, options):
+        """Make the program BASE.exe; the result is None, or that of the compiler that failed."""
         p = self.compiler.to_c(path, base + ".c", options)
         if p.returncode == 0:
             try:
@@ -270,7 +277,11 @@ class A68c:
                 return Result(1, b"", " ".join(e.args).encode("utf-8"))
         if p.returncode != 0:
             return Result(p.returncode, b"", p.stderr)
-        return run([base + ".exe"], stdin, cwd=fresh_dir(os.path.dirname(base)))
+        return None
+
+    def compile_and_run(self, path, base, options, stdin):
+        r = self.compile(path, base, options)
+        return r or run([base + ".exe"], stdin, cwd=fresh_dir(os.path.dirname(base)))
 
 
 class A68cGenie:
@@ -489,14 +500,16 @@ def main():
     ap.add_argument("--ga68")
     ap.add_argument("--libdir")
     ap.add_argument("--c-build", help="the build directory of the runtime of the C back end")
-    ap.add_argument("--classpath", help="the classes of the C back end (default: the jar)")
-    ap.add_argument("--a68c", help="the compiler in C++ for the C back end, used instead of the one in Java")
+    ap.add_argument("--a68c", help="the compiler for --c-build (default: as in run_c.py)")
+    ap.add_argument("--java-compiler", action="store_true", help="use the compiler in Java for --c-build instead")
     ap.add_argument("-j", type=int, default=os.cpu_count(), help="the number of tests at the same time")
     ap.add_argument("--record", action="store_true")
     ap.add_argument("names", nargs="*")
     a = ap.parse_args()
     if a.ga68 and not a.libdir:
         ap.error("--ga68 needs --libdir")
+    if a.java_compiler and a.a68c:
+        ap.error("--a68c and --java-compiler exclude each other")
 
     work = tempfile.mkdtemp(prefix="a68-formats-")
     systems = []
@@ -509,8 +522,8 @@ def main():
     if a.ga68:
         systems.append(Ga68(a.ga68, os.path.abspath(a.libdir), work))
     if a.c_build:
-        jar = os.path.abspath(a.jar)
-        systems.append(A68c(a.java, jar, a.classpath or jar, a.c_build, work, a.a68c))
+        a68c = None if a.java_compiler else run_c.find_a68c(a.a68c)
+        systems.append(A68c(a.java, os.path.abspath(a.jar), a.c_build, work, a68c))
         systems.append(A68cGenie(systems[-1], work))
     if not systems:
         ap.error("no system to run the tests on")

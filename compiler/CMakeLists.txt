@@ -1,7 +1,7 @@
 # The a68c compiler: it translates an Algol 68 program to C.
 #
-#   cmake -S compiler -B build-compiler -DCMAKE_BUILD_TYPE=Release
-#   cmake --build build-compiler
+#   cmake -S compiler -B build-a68c -DCMAKE_BUILD_TYPE=Release
+#   cmake --build build-a68c
 #
 # GCC or Clang is needed; on Windows either MinGW-w64 or the Clang of Visual
 # Studio (clang-cl).

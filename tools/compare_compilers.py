@@ -3,7 +3,7 @@
 Java: both must give the same output, the same messages and the same exit
 status for every program.
 
-  python tools/compare_compilers.py --a68c build-compiler/a68c --ref /tmp/ref \\
+  python tools/compare_compilers.py --a68c build-a68c/a68c --ref /tmp/ref \\
       --stage tokens tests/extra/*.a68
 
 The stages are the token list (tokens), the syntax tree (syntax), the tree
@@ -130,7 +130,7 @@ def relative(f):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--a68c", help="the compiler in C++")
+    ap.add_argument("--a68c", help="the compiler in C++ (default: as in run_c.py)")
     ap.add_argument("--java", default="java")
     ap.add_argument("--classpath", help="the jars of the compiler in Java, needed for results that --ref lacks")
     ap.add_argument("--ref", required=True, help="the directory with the results of the compiler in Java")
@@ -141,10 +141,8 @@ def main():
     ap.add_argument("-v", action="store_true", help="show every difference, not only the first ten")
     ap.add_argument("files", nargs="+")
     a = ap.parse_args()
-    if a.a68c:
-        a.a68c = os.path.abspath(a.a68c)
-    elif not a.reference_only:
-        sys.exit("give --a68c or --reference-only")
+    if not a.reference_only:
+        a.a68c = run_c.find_a68c(a.a68c)
     a.ref = os.path.join(os.path.abspath(a.ref), a.variant or "default")
     names = []
     for f in a.files:

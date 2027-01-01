@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile Algol 68 programs with the C back end (a68j.c.Compile), run them, and
+"""Compile Algol 68 programs with a68c, run them, and
 compare the results with those of native ga68, as run_jvm.py does for the JVM
 back end.  Programs without a native result are compared with the file
 NAME.out next to them, the output of the JVM back end (tests/c).  A file
@@ -7,11 +7,16 @@ NAME.in next to a program is its standard input, and a file NAME.c has the C
 functions that it uses (nest C).  The modules that a program needs are compiled
 too: those in backend/lib and those named in its { dg-modules } mark.
 
-First build the compiler (backend/build.sh) and the runtime (see
-runtime/CMakeLists.txt).  Then, for example:
+First build the compiler (compiler/CMakeLists.txt) and the runtime
+(runtime/CMakeLists.txt).  Then, for example:
 
   tools/run_c.py --build build --native tests/ga68/expected -j4 tests/ga68/execute/*.a68
   tools/run_c.py --build build --run examples/binary-trees.a68
+
+The compiler is the program given with --a68c, else the one that the environment
+variable A68C names, else the one in the directory build-a68c, else a68c in the
+search path.  --java-compiler uses the compiler in Java (backend/build.sh), the
+class a68j.c.Compile, instead.
 
 --gc gives the settings of the garbage collector (the environment variable
 A68_GC of a compiled program), such as heap-size-policy=fixed,heap-size=2000000.
@@ -26,6 +31,7 @@ import glob
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -93,12 +99,55 @@ def frontend_failure(what, p):
     return Failure(status, what + reason)
 
 
+def find_a68c(path=None):
+    """The compiler: PATH, or else the place where it is by default."""
+    def program(name):
+        return next((p for p in (name, name + ".exe") if os.path.isfile(p)), None)
+
+    path = path or os.environ.get("A68C")
+    if path:
+        found = program(os.path.abspath(path))
+        if not found:
+            sys.exit(f"there is no compiler {path}")
+        return found
+    build = os.path.join(ROOT, "build-a68c")
+    found = (program(os.path.join(build, "a68c")) or program(os.path.join(build, "Release", "a68c"))
+             or shutil.which("a68c"))
+    if not found:
+        sys.exit("the compiler a68c is not in build-a68c; build it (see README.md) or give --a68c")
+    return os.path.abspath(found)
+
+
+def add_compiler_options(ap):
+    """The options that select the compiler."""
+    ap.add_argument("--a68c", help="the compiler (default: $A68C, else build-a68c/a68c, else a68c in the search path)")
+    ap.add_argument("--java-compiler", action="store_true", help="use the compiler in Java instead")
+    ap.add_argument("--java", help="the command java for --java-compiler (default: $JDK25/bin/java, else java)")
+    ap.add_argument("--classpath", help="the compiler in Java (default: backend/a68j-backend.jar)")
+
+
+def check_compiler_options(ap, a):
+    """Complete the options of add_compiler_options."""
+    if a.java_compiler:
+        if a.a68c:
+            ap.error("--a68c and --java-compiler exclude each other")
+        a.java = a.java or (os.path.join(os.environ["JDK25"], "bin", "java") if "JDK25" in os.environ else "java")
+        a.classpath = a.classpath or os.path.join(ROOT, "backend", "a68j-backend.jar")
+        # The compiler also runs in other directories.
+        a.classpath = os.pathsep.join(os.path.abspath(p) for p in a.classpath.split(os.pathsep))
+    else:
+        if a.java or a.classpath:
+            ap.error("--java and --classpath need --java-compiler")
+        a.a68c = find_a68c(a.a68c)
+
+
 class Compiler:
+    """The compiler, the C compiler and the linker.  A has the compiler in
+    a68c, or that in Java in java and classpath, and the directory build."""
+
     def __init__(self, a):
         self.work, self.modules, self.lock = None, {}, threading.RLock()
-        self.java, self.classes, self.build = a.java, a.classpath, os.path.abspath(a.build)
-        # The compiler in C++, if it is used instead of the one in Java.
-        self.a68c = os.path.abspath(a.a68c) if getattr(a, "a68c", None) else None
+        self.a68c, self.java, self.classes, self.build = a.a68c, a.java, a.classpath, os.path.abspath(a.build)
         with open(os.path.join(self.build, "config.json"), encoding="utf-8") as f:
             self.config = json.load(f)
         # The runtime must come before the collector that it uses.
@@ -212,10 +261,7 @@ class Compiler:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build", required=True, help="the build directory of the runtime")
-    ap.add_argument("--java", default=os.path.join(os.environ["JDK25"], "bin", "java") if "JDK25" in os.environ
-                    else "java")
-    ap.add_argument("--classpath", default=os.path.join(ROOT, "backend", "a68j-backend.jar"))
-    ap.add_argument("--a68c", help="the compiler in C++ (compiler/), used instead of the one in Java")
+    add_compiler_options(ap)
     ap.add_argument("--native", default=os.path.join(ROOT, "tests", "ga68", "expected"))
     ap.add_argument("--run", action="store_true", help="run one program and show its output")
     ap.add_argument("--gc", action="append", default=[], help="run with these settings; can be repeated")
@@ -230,6 +276,7 @@ def main():
     ap.add_argument("-v", action="store_true", help="print the unsupported programs too")
     ap.add_argument("files", nargs="+")
     a = ap.parse_args()
+    check_compiler_options(ap, a)
     run_jvm.DEFAULT_OPTS[:] = a.default_opts.split()
     compiler = Compiler(a)
     tmp = None if a.keep else tempfile.TemporaryDirectory(prefix="a68c-")

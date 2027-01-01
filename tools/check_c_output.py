@@ -3,9 +3,10 @@
 
   python tools/check_c_output.py tests/ga68/execute/*.a68 tests/c/*.a68
 
-compiles every program twice, with different identity hash codes in the Java
-virtual machine, and compares the C files, the messages and the exit statuses.
-The digest of all results at the end must be the same on every computer.
+compiles every program twice and compares the C files, the messages and the
+exit statuses.  The digest of all results at the end must be the same on every
+computer.  The compiler is selected as in run_c.py; with --java-compiler the two
+runs have different identity hash codes in the Java virtual machine.
 
 The programs are named relative to the root of the repository, since the C
 files contain the names of the source files.
@@ -19,6 +20,7 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
+import run_c
 import run_jvm
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -30,21 +32,20 @@ HASH_CODES = (5, 3)
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--java", default=os.path.join(os.environ["JDK25"], "bin", "java") if "JDK25" in os.environ
-                    else "java")
-    ap.add_argument("--classpath", default=os.path.join(ROOT, "backend", "a68j-backend.jar"))
+    run_c.add_compiler_options(ap)
     ap.add_argument("--list", help="write the digest of every program to this file")
     ap.add_argument("-j", type=int, default=os.cpu_count())
     ap.add_argument("files", nargs="+")
     a = ap.parse_args()
-    classpath = os.pathsep.join(os.path.abspath(p) for p in a.classpath.split(os.pathsep))
+    run_c.check_compiler_options(ap, a)
 
     def generate(source, out, hash_code):
         """The C code, the messages and the status for SOURCE."""
-        p = subprocess.run([a.java, "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC",
-                            "-XX:+UnlockExperimentalVMOptions", f"-XX:hashCode={hash_code}", "-cp", classpath,
-                            "a68j.c.Compile"] + run_jvm.opts_for(os.path.join(ROOT, source))
-                           + [source, "-o", out], capture_output=True, cwd=ROOT)
+        compiler = [a.a68c] if a.a68c else [
+            a.java, "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-XX:+UnlockExperimentalVMOptions",
+            f"-XX:hashCode={hash_code}", "-cp", a.classpath, "a68j.c.Compile"]
+        p = subprocess.run(compiler + run_jvm.opts_for(os.path.join(ROOT, source)) + [source, "-o", out],
+                           capture_output=True, cwd=ROOT)
         code = b""
         if p.returncode == 0:
             with open(out, "rb") as f:

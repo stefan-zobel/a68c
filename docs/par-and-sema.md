@@ -156,7 +156,7 @@ tests.
 
 ## The C back end
 
-The C back end of a68c has the same option (`a68j.c.Compile -fpar-threads`) and
+The C back end of a68c has the same option (`a68c -fpar-threads`) and
 the same behavior; its tests are run by `tools/par_c_tests.py` and are in
 `tests/c/par-*.a68`. The implementation is in `runtime/a68_par.cc`:
 

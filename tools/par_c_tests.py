@@ -24,16 +24,13 @@ ROOT = run_c.ROOT
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build", required=True, help="the build directory of the runtime")
-    ap.add_argument("--java", default=os.path.join(os.environ["JDK25"], "bin", "java") if "JDK25" in os.environ
-                    else "java")
-    ap.add_argument("--classpath", default=os.path.join(ROOT, "backend", "a68j-backend.jar"))
-    ap.add_argument("--a68c", help="the compiler in C++ (compiler/), used instead of the one in Java")
+    run_c.add_compiler_options(ap)
     ap.add_argument("--gc", action="append", default=[], help="run with these settings; can be repeated")
     ap.add_argument("--repeat", type=int, default=20)
     ap.add_argument("--timeout", type=float, default=60)
     ap.add_argument("-j", type=int, default=os.cpu_count())
     a = ap.parse_args()
-    a.classpath = os.pathsep.join(os.path.abspath(p) for p in a.classpath.split(os.pathsep))
+    run_c.check_compiler_options(ap, a)
     compiler = run_c.Compiler(a)
 
     def text(p):

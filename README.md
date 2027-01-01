@@ -44,18 +44,21 @@ This is an experiment and not complete:
 
 ## Build
 
-It needs JDK 25, CMake 3.21, Python 3 and GCC or Clang; on Windows either
+It needs CMake 3.21, Python 3 and GCC or Clang; on Windows either
 MinGW-w64 or the Clang of Visual Studio 2022 (then add `-T ClangCL` to the
-first command of CMake and `--config Release` to the second one).
+commands of CMake that have `-S`, and `--config Release` to the others).
 
 ```
 git clone -b windows_macos https://github.com/stefan-zobel/whippet.git
-JDK25=/path/to/jdk-25 sh backend/build.sh
+cmake -S compiler -B build-a68c -DCMAKE_BUILD_TYPE=Release -DWHIPPET_DIR=whippet
+cmake --build build-a68c
 cmake -S runtime -B build -DCMAKE_BUILD_TYPE=Release -DWHIPPET_DIR=whippet
 cmake --build build
 ```
 
-`-DA68_COLLECTOR=...` selects the variant of the collector:
+The first two commands build the compiler `a68c`, the other two the runtime of
+compiled programs. For the runtime, `-DA68_COLLECTOR=...` selects the variant of
+the collector:
 
 | Collector | |
 |---|---|
@@ -70,25 +73,10 @@ references), the `heap-conservative` ones (not needed, because the runtime
 knows the layout of all objects), and `semi`, `pcc` and `bdw`. More about the
 variants and their settings: [docs/collectors.md](docs/collectors.md).
 
-### The compiler in C++
+### The compiler
 
-The directory `compiler/` has the same compiler in C++20: the front end and
-the generator for C code, translated from the Java sources class by class. It
-needs no Java. The Java compiler is still the one that the tools use by
-default.
-
-```
-cmake -S compiler -B build-a68c -DCMAKE_BUILD_TYPE=Release -DWHIPPET_DIR=whippet
-cmake --build build-a68c
-build-a68c/a68c examples/hello.a68 -o hello.c
-```
-
-It takes the same options and gives the same C code, the same messages and the
-same exit status as the Java compiler; `tools/compare_compilers.py` checks
-this for every test program. The test runners use it with the option
-`--a68c build-a68c/a68c`.
-
-The build writes the export data of the bundled modules into the directory
+The compiler is written in C++20 and is in the directory `compiler/`. The
+build writes the export data of the bundled modules into the directory
 `lib` next to the program, where the compiler looks for it (or in the
 directory named by the environment variable `A68C_LIB`). The option `-fgenie`
 uses a tool that is written in Algol 68, so the build first makes a compiler
@@ -99,21 +87,32 @@ out; such a compiler has no `-fgenie` and does not need Whippet.
 Not translated yet: reading the export data of a module from an object file or
 a library (`a68j.front.ElfSection`); export data in `.m68` files works.
 
+The front end and the generator for C code are translated from Java sources,
+class by class. These are still in the repository, as the reference for
+`tools/compare_compilers.py`: both compilers must give the same C code, the same
+messages and the same exit status for every test program. Only this compiler in
+Java needs a JDK (25):
+
+```
+JDK25=/path/to/jdk-25 sh backend/build.sh
+java -cp backend/a68j-backend.jar a68j.c.Compile examples/hello.a68 -o hello.c
+```
+
 ## Usage
 
 There is no single command yet that makes a program of a source file.
 `tools/run_c.py` calls the compiler, the C compiler and the linker. It finds
-Java with the variable `JDK25` or the option `--java`:
+the compiler in the directory `build-a68c`, or with the variable `A68C` or the
+option `--a68c`:
 
 ```sh
-export JDK25=/path/to/jdk-25
 python3 tools/run_c.py --build build --run examples/hello.a68
 Hello, world!
 ```
 
 `--keep DIR` keeps the C file and the program, here `bin/hello.c` and
-`bin/hello.exe` (with this name on every system). The program needs neither
-Java nor files of a68c:
+`bin/hello.exe` (with this name on every system). The program needs no files
+of a68c:
 
 ```sh
 python3 tools/run_c.py --build build --keep bin --run examples/hello.a68
@@ -123,12 +122,12 @@ bin/hello.exe
 The compiler alone writes the C file:
 
 ```sh
-java -cp backend/a68j-backend.jar a68j.c.Compile examples/hello.a68 -o hello.c
+build-a68c/a68c examples/hello.a68 -o hello.c
 ```
 
 ### Options
 
-| Option of `a68j.c.Compile` | Meaning |
+| Option of `a68c` | Meaning |
 |---|---|
 | `-o file.c` | the C file |
 | `-fstropping=supper` / `-fstropping=upper` | stropping regime (default: SUPPER) |
@@ -263,17 +262,18 @@ python3 tools/par_c_tests.py --build build
 python3 tools/check_c_output.py $S/*.a68 tests/c/*.a68    # is the C code always the same?
 ```
 
-`--gc` runs the programs with settings of the collector; a small heap makes many
-collections. A runtime built with `-DCMAKE_BUILD_TYPE=Debug` has assertions. The
-workflow `.github/workflows/c-backend.yml` runs these commands on the three
-systems; the Rosetta Code programs are not part of it.
+The runners use `a68c`, or the compiler in Java with the option
+`--java-compiler`. `--gc` runs the programs with settings of the collector; a
+small heap makes many collections. A runtime built with `-DCMAKE_BUILD_TYPE=Debug`
+has assertions. The workflow `.github/workflows/c-backend.yml` runs these commands
+on the three systems; the Rosetta Code programs are not part of it.
 
 ## The JVM back end
 
 This repository also has the back end of [a68j](https://github.com/stefan-zobel/a68j),
 which compiles to Java bytecode. It is the reference for the results of the C
-back end, and both use the same front end and the same bundled modules. What it
-has in addition is described in the repository of a68j:
+back end, and it has the same front end, in Java, and the same bundled modules.
+What it has in addition is described in the repository of a68j:
 
 - [`nest Java`](https://github.com/stefan-zobel/a68j/blob/master/docs/java-modules.md): Java methods, objects and functional interfaces
 - the modules [`Times`](https://github.com/stefan-zobel/a68j/blob/master/docs/times.md), [`Bigints`](https://github.com/stefan-zobel/a68j/blob/master/docs/bigints.md) and [`Bigdecimals`](https://github.com/stefan-zobel/a68j/blob/master/docs/bigdecimals.md)
@@ -292,10 +292,10 @@ has in addition is described in the repository of a68j:
 ## Repository layout
 
 ```
-src/main/java/a68j/front/           the front end, ported from ga68
-backend/src/main/java/a68j/c/       the generator for C code
-backend/src/main/java/a68j/jvm/     the JVM back end, and the analyses that both back ends use
 compiler/                           the compiler in C++20: front/, mid/ (the analyses), cgen/ (the generator)
+src/main/java/a68j/front/           the front end in Java, ported from ga68
+backend/src/main/java/a68j/c/       the generator for C code in Java
+backend/src/main/java/a68j/jvm/     the JVM back end, and the analyses that both back ends use
 backend/lib/                        the standard prelude and the bundled modules
 runtime/                            the runtime of compiled programs, in C++20
 tests/                              the tests

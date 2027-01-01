@@ -325,7 +325,7 @@ These remain differences to Algol 68 Genie, with or without `-fgenie`:
 - There is no QUOTE stropping.
 - Parts of formats are not supported yet (see "Differences and limits").
 
-The C back end (`a68j.c.Compile`, see the README) has `-fgenie` as well, with
+The C back end (`a68c`, see the README) has `-fgenie` as well, with
 the same modules. Of `Times` there are only the procedures of Algol 68 Genie
 ([times.md](times.md#the-c-back-end)), and the regular expressions have no
 back-references ([regex.md](regex.md#the-c-back-end)). The fallback
