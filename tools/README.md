@@ -35,6 +35,7 @@ and first runtime error line on the JVM as the native ga68 executable.
 | `ga68-token-dump.patch` | patch for ga68 that writes the dumps `compare.py` compares (enabled by environment variables); the a68j side is `a68j.tools.TokenDump` and `a68j.tools.SyntaxDump` |
 | `mutate.py` | writes mutated copies of programs (random byte insertions, deletions, case flips, truncations) to test the error paths of the scanner against ga68 |
 | `mutate_tokens.py` | the same at the token level (words and symbols deleted, duplicated, swapped or replaced), so that the mutants scan but no longer parse; tests the error paths of the parser |
+| `generate_programs.py SEED COUNT OUTDIR [SIZE [ROUNDS]]` | writes random valid programs that mix modes, declarations, clauses, formulas and coercions; every compiler must accept them, and the output must be the same with the JVM back end and the C back end |
 
 Example, the extra tests, with the results of ga68 kept in the repository
 or recorded again:
