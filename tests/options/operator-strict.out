@@ -1,0 +1,3 @@
+tests/options/operator-strict.a68:4:12: error: monadic operator ! BOOL has not been declared
+tests/options/operator-strict.a68:5:12: error: monadic operator - CHAR has not been declared
+exit 1

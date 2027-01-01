@@ -79,7 +79,7 @@ OPTIONS = ("-fassert", "-fformats", "-fgenie", "-fno-assert", "-fstropping=upper
 def options(f):
     """The options of the program F: those of { dg-options } or of { a68j-options }."""
     with open(f, encoding="latin-1") as x:
-        m = re.match(r"\{ a68j-options: (.*) \}", x.readline())
+        m = re.match(r"[{#] a68j-options: (.*) [}#]", x.readline())
     own = [o for o in m.group(1).split() if o in OPTIONS] if m else []
     return run_jvm.opts_for(f) + own
 

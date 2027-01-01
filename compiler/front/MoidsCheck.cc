@@ -870,7 +870,10 @@ static Tag *findOperator(A68 &a68, Table *s, String n, Moid *x, Moid *y) {
         // dropped (or overwritten below) and NO_TAG returned.
         z = searchTableForOperator(a68, a68.standenv->operators, n, a68.modes.LONG_LONG_COMPLEX, nullptr);
       }
-      if (MoidsMisc::isCoercible(a68, x, a68.modes.WORD_COMPLEX, STRONG, SAFE_DEFLEXING)) {
+      // There is no such mode in the strict language, and every mode is
+      // coercible to a missing one.
+      if (a68.modes.WORD_COMPLEX != nullptr &&
+          MoidsMisc::isCoercible(a68, x, a68.modes.WORD_COMPLEX, STRONG, SAFE_DEFLEXING)) {
         z = searchTableForOperator(a68, a68.standenv->operators, n, a68.modes.WORD_COMPLEX, nullptr);
         if (z != nullptr) {
           return z;

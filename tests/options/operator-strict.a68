@@ -1,0 +1,7 @@
+# a68j-options: -std=algol68 -fstropping=upper #
+BEGIN # Undeclared monadic operators in the strict language. #
+   OP ! = (INT i) INT: i;
+   INT i = ! TRUE;
+   INT j = - "a";
+   SKIP
+END
