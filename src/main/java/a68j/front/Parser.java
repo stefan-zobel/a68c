@@ -120,8 +120,11 @@ public final class Parser {
         };
     }
 
-    /** a68_is_loop_keyword */
+    /** a68_is_loop_keyword; P is null after the last symbol of a clause. */
     public static boolean isLoopKeyword(A68 a68, Node p) {
+        if (p == null) {
+            return false;
+        }
         return switch (p.attribute) {
             case FOR_SYMBOL, FROM_SYMBOL, BY_SYMBOL, TO_SYMBOL, WHILE_SYMBOL, DO_SYMBOL -> true;
             default -> false;

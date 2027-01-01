@@ -1,0 +1,4 @@
+{ A declarer after a loop keyword as the last symbol of an enquiry clause. }
+begin
+   if to int then skip fi
+end

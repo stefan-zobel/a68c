@@ -232,6 +232,10 @@ public final class TopDown {
 
     /** Whether in cast or formula with loop clause. */
     private static int isLoopCastFormula(A68 a68, Node p) {
+        // After the last symbol of a clause.
+        if (p == null) {
+            return 0;
+        }
         // Accept declarers that can appear in such casts but not much more.
         if (p.is(VOID_SYMBOL)) {
             return 1;

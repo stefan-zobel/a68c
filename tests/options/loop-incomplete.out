@@ -1,0 +1,2 @@
+tests/options/loop-incomplete.a68:3:14: error: check for missing or unmatched keyword in clause starting at TO
+exit 1

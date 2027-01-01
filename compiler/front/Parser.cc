@@ -154,8 +154,11 @@ bool isUnitTerminator(A68 &a68, Node *p) {
   }
 }
 
-// a68_is_loop_keyword
+// a68_is_loop_keyword; P is null after the last symbol of a clause.
 bool isLoopKeyword(A68 &a68, Node *p) {
+  if (p == nullptr) {
+    return false;
+  }
   switch (p->attribute) {
     case FOR_SYMBOL:
     case FROM_SYMBOL:

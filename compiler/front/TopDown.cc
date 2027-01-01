@@ -224,6 +224,10 @@ static void tokensExhausted(A68 &a68, Node *p, Node *q) {
 
 // Whether in cast or formula with loop clause.
 static int isLoopCastFormula(A68 &a68, Node *p) {
+  // After the last symbol of a clause.
+  if (p == nullptr) {
+    return 0;
+  }
   // Accept declarers that can appear in such casts but not much more.
   if (p->is(VOID_SYMBOL)) {
     return 1;

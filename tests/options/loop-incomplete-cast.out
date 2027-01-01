@@ -1,0 +1,2 @@
+tests/options/loop-incomplete-cast.a68:3:7: error: check for missing or unmatched keyword in clause starting at TO
+exit 1

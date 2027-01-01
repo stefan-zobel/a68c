@@ -1,0 +1,4 @@
+{ A loop keyword as the last symbol of an enquiry clause. }
+begin
+   if true = to then skip fi
+end
