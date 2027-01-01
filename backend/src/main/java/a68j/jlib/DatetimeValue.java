@@ -29,7 +29,7 @@ import java.time.format.DateTimeParseException;
  * The Java side of the mode Datetime of the Algol 68 module Times
  * (backend/lib/times.a68): a date with a time of day to the nanosecond,
  * without a time zone, a java.time.LocalDateTime. Immutable; only static
- * methods, as they are called through formal holes (nest Java).
+ * methods, as they are called through formal holes (nest Runtime).
  */
 public final class DatetimeValue extends JavaObject {
     final LocalDateTime v;

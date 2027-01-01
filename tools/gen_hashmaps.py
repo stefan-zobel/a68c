@@ -71,7 +71,7 @@ import java.util.Arrays;
  * marked dead and stays in the index table as a tombstone, until the next
  * rebuild drops it; so the order of the live entries never changes.
  *
- * <p>Only static methods, as they are called through formal holes (nest Java).
+ * <p>Only static methods, as they are called through formal holes (nest Runtime).
  */
 public final class {cls} extends JavaObject {{
     private int[] index;
@@ -441,7 +441,7 @@ def live_loop(body):
             "        }\n")
 
 
-ALGOL_HEAD = '''{ dg-options "-fstropping=supper -fnest-java" }
+ALGOL_HEAD = '''{ dg-options "-fstropping=supper" }
 
 { Copyright (C) 2026 The a68j authors
   SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
@@ -471,12 +471,12 @@ ALGOL_HEAD = '''{ dg-options "-fstropping=supper -fnest-java" }
   As in all bold words, the underscores do not matter: Stringintmap is
   String_int_map.
 
-  Keys and values are kept unboxed in Java arrays (a68j.jlib.IntIntMap ...);
+  Keys and values are kept unboxed in arrays of the runtime (IntIntMap ...);
   string keys and values are copied.  KEYS and VALUES give the entries in
   the order in which their keys were first inserted (after a removal, a
   key is new again), so a program prints the same on every run.
 
-  A map is a Java object: a name that refers to no Algol 68 value.  It can
+  A map is a runtime object: a name that refers to no Algol 68 value.  It can
   be passed around, compared with IS, ISNT and NIL and given to the
   operators and procedures below, but not dereferenced or assigned to.
   For a map m of mode M from K to V:
@@ -517,8 +517,8 @@ ALGOL_HEAD = '''{ dg-options "-fstropping=supper -fnest-java" }
           od
       )
 
-  Bundled with a68j-backend.jar; a program needs -fnest-java only to
-  declare formal holes of its own, not to access this module. }
+  Bundled with the compiler; its formal holes name functions of the
+  runtime (nest Runtime). }
 
 module Hashmaps =
 access pub Lists
@@ -526,21 +526,21 @@ def
 
 '''
 
-ALGOL_KIND = '''    {{ {mode}: a map from {kalg} to {valg} (a68j.jlib.{cls}). }}
+ALGOL_KIND = '''    {{ {mode}: a map from {kalg} to {valg} ({cls}). }}
 
     pub mode {mode} = ref {mode}_object;
-    pub mode {mode}_object = struct (int {lower}_java_object);
+    pub mode {mode}_object = struct (int {lower}_runtime_object);
 
-    proc {mode} {p}_create = nest Java "a68j.jlib.{cls}.create";
-    proc (int) {mode} {p}_with_capacity = nest Java "a68j.jlib.{cls}.withCapacity";
-    proc ({mode}, {kalg}) ref {valg} {p}_at = nest Java "a68j.jlib.{cls}.at";
-    proc ({mode}, {kalg}) {valg} {p}_get = nest Java "a68j.jlib.{cls}.get";
-    proc ({mode}, {kalg}) bool {p}_contains = nest Java "a68j.jlib.{cls}.contains";
-    proc ({mode}, {kalg}) bool {p}_remove = nest Java "a68j.jlib.{cls}.remove";
-    proc ({mode}) int {p}_size = nest Java "a68j.jlib.{cls}.size";
-    proc ({mode}) void {p}_clear = nest Java "a68j.jlib.{cls}.clear";
-    proc ({mode}) [] {kalg} {p}_keys = nest Java "a68j.jlib.{cls}.keys";
-    proc ({mode}) [] {valg} {p}_values = nest Java "a68j.jlib.{cls}.values";
+    proc {mode} {p}_create = nest Runtime "{cls}.create";
+    proc (int) {mode} {p}_with_capacity = nest Runtime "{cls}.withCapacity";
+    proc ({mode}, {kalg}) ref {valg} {p}_at = nest Runtime "{cls}.at";
+    proc ({mode}, {kalg}) {valg} {p}_get = nest Runtime "{cls}.get";
+    proc ({mode}, {kalg}) bool {p}_contains = nest Runtime "{cls}.contains";
+    proc ({mode}, {kalg}) bool {p}_remove = nest Runtime "{cls}.remove";
+    proc ({mode}) int {p}_size = nest Runtime "{cls}.size";
+    proc ({mode}) void {p}_clear = nest Runtime "{cls}.clear";
+    proc ({mode}) [] {kalg} {p}_keys = nest Runtime "{cls}.keys";
+    proc ({mode}) [] {valg} {p}_values = nest Runtime "{cls}.values";
 
     pub proc new_{lower} = {mode}: {p}_create;
     pub proc new_{lower}_with_capacity = (int capacity) {mode}: {p}_with_capacity (capacity);

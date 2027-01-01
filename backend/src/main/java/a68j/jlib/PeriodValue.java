@@ -24,7 +24,7 @@ import java.time.Period;
  * (backend/lib/times.a68): years, months and days of the calendar, a
  * java.time.Period. Unlike a Duration, its length depends on the date it is
  * added to: a month is 28 to 31 days. Immutable; only static methods, as
- * they are called through formal holes (nest Java).
+ * they are called through formal holes (nest Runtime).
  */
 public final class PeriodValue extends JavaObject {
     final Period v;

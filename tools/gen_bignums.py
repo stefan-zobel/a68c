@@ -51,7 +51,7 @@ POWER = ["**", "UP", "^"]
 # The Java methods with a second operand, in the three forms of BigInt.java.
 DYADIC_JAVA = ["add", "subtract", "multiply", "divide", "mod", "compare"]
 
-HEAD = '''{ dg-options "-fstropping=supper -fnest-java" }
+HEAD = '''{ dg-options "-fstropping=supper" }
 
 { Copyright (C) 2026 The a68j authors
   SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
@@ -119,21 +119,21 @@ HEAD = '''{ dg-options "-fstropping=supper -fnest-java" }
           puts (big_whole (f, 0) + "'n")
       )
 
-  Bundled with a68j-backend.jar; a program needs -fnest-java only to
-  declare formal holes of its own, not to access this module. }
+  Bundled with the compiler; its formal holes name functions of the
+  runtime (nest Runtime). }
 
 module Bigints =
 def
     pub mode Bigint = ref Bigint_object;
-    pub mode Bigint_object = struct (int bigint_java_object);
+    pub mode Bigint_object = struct (int bigint_runtime_object);
 
 '''
 
-J = "a68j.jlib.BigInt"
+J = "BigInt"
 
 
 def hole(mode, name, method):
-    return '    proc %s j_%s = nest Java "%s.%s";\n' % (mode, name, J, method)
+    return '    proc %s j_%s = nest Runtime "%s.%s";\n' % (mode, name, J, method)
 
 
 def holes():
@@ -313,22 +313,22 @@ DEC_HEAD = HEAD.split("{ bigints.a68")[0] + '''{ bigdecimals.a68 - the module Bi
           puts (bigdec_text (bigdec_sqrt (DEC 2)) + "'n")
       )
 
-  Bundled with a68j-backend.jar; a program needs -fnest-java only to
-  declare formal holes of its own, not to access this module. }
+  Bundled with the compiler; its formal holes name functions of the
+  runtime (nest Runtime). }
 
 module Bigdecimals =
 access pub Bigints
 def
     pub mode Bigdecimal = ref Bigdecimal_object;
-    pub mode Bigdecimal_object = struct (int bigdecimal_java_object);
+    pub mode Bigdecimal_object = struct (int bigdecimal_runtime_object);
 
 '''
 
-JD = "a68j.jlib.BigDec"
+JD = "BigDec"
 
 
 def dec_hole(mode, name, method):
-    return '    proc %s j_%s = nest Java "%s.%s";\n' % (mode, name, JD, method)
+    return '    proc %s j_%s = nest Runtime "%s.%s";\n' % (mode, name, JD, method)
 
 
 def dec_holes():

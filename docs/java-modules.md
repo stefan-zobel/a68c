@@ -593,7 +593,7 @@ refers to nothing** for it:
 
 ```
 mode Intlist = ref Intlist_object;
-mode Intlist_object = struct (int intlist_java_object);
+mode Intlist_object = struct (int intlist_runtime_object);
 ```
 
 At run time such a value is a Java object whose class extends
@@ -609,7 +609,7 @@ names works:
 Objects of other Java classes, such as those of the JDK, are wrapped in an
 `a68j.rt.JavaHandle` (section 1b).
 
-The structure with the field `intlist_java_object` is never made. It only
+The structure with the field `intlist_runtime_object` is never made. It only
 makes the mode unique: two modes that differ only in the name of a field
 are different modes in Algol 68, and operators can be overloaded for them
 separately.
@@ -698,7 +698,7 @@ instead of 0.32 s without the start of the JVM; the same with
 All six modes come from **one template**: `tools/gen_lists.py` generates
 `backend/lib/lists.a68` and the Java classes
 `backend/src/main/java/a68j/jlib/*List.java`. `backend/build.sh` compiles
-the module with `-fnest-java` into the class `a68j.lib.Lists` and puts its
+the module into the class `a68j.lib.Lists` and puts its
 export data into the jar as `a68j/lib/lists.m68`. The compiler finds them
 like those of libga68, so `access Lists` works without `-I`
 (`Intrinsics.BUNDLED_MODULES`, `Compile.bundledLibDir`).
@@ -899,6 +899,26 @@ section 2). A program calls it without boxing, as it calls a public
 procedure with a routine text. The procedure value of the hole is still
 a procedure value over the bridge method. `tests/java/modules/jholes.a68` is
 such a module.
+
+### The bundled modules: `nest Runtime`
+
+The modules that come with the compiler do not say `nest Java`. Their
+formal holes name functions of the runtime, whatever language it is
+written in:
+
+```
+proc (string) string read_file = nest Runtime "Filesystem.readFile";
+```
+
+- With the JVM back end this is the method `readFile` of the class
+  `a68j.jlib.Filesystem`; `Math` is `java.lang.Math`.
+- With the C back end it is the function `a68_jlib_Filesystem_readFile`
+  of the C runtime, or a function of the C library for `Math`.
+
+`nest Runtime` needs no option. It is meant for the bundled modules: the
+functions are not a stable interface, and only those that a bundled
+module uses are there. Programs use `nest Java` or, with the C back end,
+[`nest C`](nest-c.md).
 
 ## 6. Tests
 

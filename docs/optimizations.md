@@ -45,9 +45,10 @@ no frame.
 
 Since version 0.5.0 this also holds for two more kinds of calls.
 
-**Java methods** (`nest Java`, `-fnest-java`). An identifier or operator
-declared with a formal hole cannot change either. Examples:
-- `proc (Intlist, int) void j_add = nest Java "a68j.jlib.IntList.add"`
+**Java methods** (`nest Java`, `-fnest-java`; `nest Runtime`). An
+identifier or operator declared with a formal hole cannot change either.
+Examples:
+- `proc (Intlist, int) void j_add = nest Runtime "IntList.add"`
 - `op (int, int) int MAXJ = nest Java "java.lang.Math.max"`
 
 A call of it is therefore an `invokestatic` of the Java method itself.

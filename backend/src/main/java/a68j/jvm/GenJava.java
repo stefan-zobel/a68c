@@ -99,7 +99,7 @@ final class GenJava {
     }
 
     static void formalHole(Gen g, Node p) {
-        if (!g.a68.options().nestJava || !MoidsCheck.isJavaHole(p)) {
+        if (!MoidsCheck.isJavaHole(p)) {
             throw new Gen.Unsupported(p, "formal hole");
         }
         Moid m = JType.base(p.type);
@@ -330,6 +330,17 @@ final class GenJava {
 
     /** The string of the formal hole P. */
     static String denotation(Node p) {
+        String text = text(p);
+        if (!MoidsCheck.isRuntimeHole(p)) {
+            return text;
+        }
+        // nest Runtime "Class.method" of the bundled modules: a class of
+        // a68j.jlib; Math is that of Java.
+        return (text.startsWith("Math.") ? "java.lang." : "a68j.jlib.") + text;
+    }
+
+    /** The text of the string denotation of the formal hole P. */
+    static String text(Node p) {
         Node q = p.sub;
         while (q != null && q.attribute != Attribute.TERTIARY) {
             q = q.next;

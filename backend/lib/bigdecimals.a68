@@ -1,4 +1,4 @@
-{ dg-options "-fstropping=supper -fnest-java" }
+{ dg-options "-fstropping=supper" }
 
 { Copyright (C) 2026 The a68j authors
   SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
@@ -84,52 +84,52 @@
           puts (bigdec_text (bigdec_sqrt (DEC 2)) + "'n")
       )
 
-  Bundled with a68j-backend.jar; a program needs -fnest-java only to
-  declare formal holes of its own, not to access this module. }
+  Bundled with the compiler; its formal holes name functions of the
+  runtime (nest Runtime). }
 
 module Bigdecimals =
 access pub Bigints
 def
     pub mode Bigdecimal = ref Bigdecimal_object;
-    pub mode Bigdecimal_object = struct (int bigdecimal_java_object);
+    pub mode Bigdecimal_object = struct (int bigdecimal_runtime_object);
 
-    proc (int) Bigdecimal j_of_int = nest Java "a68j.jlib.BigDec.ofLong";
-    proc (long int) Bigdecimal j_of_long_int = nest Java "a68j.jlib.BigDec.ofLong";
-    proc (long long int) Bigdecimal j_of_long_long_int = nest Java "a68j.jlib.BigDec.ofLong";
-    proc (real) Bigdecimal j_of_real = nest Java "a68j.jlib.BigDec.ofFloat";
-    proc (long real) Bigdecimal j_of_long_real = nest Java "a68j.jlib.BigDec.ofDouble";
-    proc (long long real) Bigdecimal j_of_long_long_real = nest Java "a68j.jlib.BigDec.ofDouble";
-    proc (Bigint) Bigdecimal j_of_bigint = nest Java "a68j.jlib.BigDec.ofBigint";
-    proc (int) Bigdecimal j_exact_int = nest Java "a68j.jlib.BigDec.exactLong";
-    proc (long int) Bigdecimal j_exact_long_int = nest Java "a68j.jlib.BigDec.exactLong";
-    proc (long long int) Bigdecimal j_exact_long_long_int = nest Java "a68j.jlib.BigDec.exactLong";
-    proc (real) Bigdecimal j_exact_real = nest Java "a68j.jlib.BigDec.exactFloat";
-    proc (long real) Bigdecimal j_exact_long_real = nest Java "a68j.jlib.BigDec.exactDouble";
-    proc (long long real) Bigdecimal j_exact_long_long_real = nest Java "a68j.jlib.BigDec.exactDouble";
-    proc (Bigint) Bigdecimal j_exact_bigint = nest Java "a68j.jlib.BigDec.exactBigint";
-    proc (string) Bigdecimal j_parse = nest Java "a68j.jlib.BigDec.parse";
-    proc (Bigdecimal) real j_to_real = nest Java "a68j.jlib.BigDec.toFloat";
-    proc (Bigdecimal) long real j_to_long_real = nest Java "a68j.jlib.BigDec.toDouble";
-    proc (Bigdecimal) Bigint j_round = nest Java "a68j.jlib.BigDec.round";
-    proc (Bigdecimal) Bigint j_entier = nest Java "a68j.jlib.BigDec.entier";
-    proc (Bigdecimal) Bigdecimal j_plus = nest Java "a68j.jlib.BigDec.plus";
-    proc (Bigdecimal) Bigdecimal j_negate = nest Java "a68j.jlib.BigDec.negate";
-    proc (Bigdecimal) Bigdecimal j_abs = nest Java "a68j.jlib.BigDec.abs";
-    proc (Bigdecimal) int j_sign = nest Java "a68j.jlib.BigDec.sign";
-    proc (Bigdecimal, Bigdecimal) Bigdecimal j_add = nest Java "a68j.jlib.BigDec.add";
-    proc (Bigdecimal, Bigdecimal) Bigdecimal j_subtract = nest Java "a68j.jlib.BigDec.subtract";
-    proc (Bigdecimal, Bigdecimal) Bigdecimal j_multiply = nest Java "a68j.jlib.BigDec.multiply";
-    proc (Bigdecimal, Bigdecimal) Bigdecimal j_divide = nest Java "a68j.jlib.BigDec.divide";
-    proc (Bigint, Bigint) Bigdecimal j_divide_bigints = nest Java "a68j.jlib.BigDec.divideBigints";
-    proc (Bigdecimal, Bigdecimal) int j_compare = nest Java "a68j.jlib.BigDec.compare";
-    proc (Bigdecimal, int) Bigdecimal j_pow = nest Java "a68j.jlib.BigDec.pow";
-    proc (int) void j_set_precision = nest Java "a68j.jlib.BigDec.setPrecision";
-    proc int j_precision = nest Java "a68j.jlib.BigDec.precision";
-    proc (Bigdecimal) Bigdecimal j_sqrt = nest Java "a68j.jlib.BigDec.sqrt";
-    proc (Bigdecimal, int) string j_whole = nest Java "a68j.jlib.BigDec.whole";
-    proc (Bigdecimal, int, int) string j_fixed = nest Java "a68j.jlib.BigDec.fixed";
-    proc (Bigdecimal, int, int, int) string j_float = nest Java "a68j.jlib.BigDec.floating";
-    proc (Bigdecimal) string j_text = nest Java "a68j.jlib.BigDec.text";
+    proc (int) Bigdecimal j_of_int = nest Runtime "BigDec.ofLong";
+    proc (long int) Bigdecimal j_of_long_int = nest Runtime "BigDec.ofLong";
+    proc (long long int) Bigdecimal j_of_long_long_int = nest Runtime "BigDec.ofLong";
+    proc (real) Bigdecimal j_of_real = nest Runtime "BigDec.ofFloat";
+    proc (long real) Bigdecimal j_of_long_real = nest Runtime "BigDec.ofDouble";
+    proc (long long real) Bigdecimal j_of_long_long_real = nest Runtime "BigDec.ofDouble";
+    proc (Bigint) Bigdecimal j_of_bigint = nest Runtime "BigDec.ofBigint";
+    proc (int) Bigdecimal j_exact_int = nest Runtime "BigDec.exactLong";
+    proc (long int) Bigdecimal j_exact_long_int = nest Runtime "BigDec.exactLong";
+    proc (long long int) Bigdecimal j_exact_long_long_int = nest Runtime "BigDec.exactLong";
+    proc (real) Bigdecimal j_exact_real = nest Runtime "BigDec.exactFloat";
+    proc (long real) Bigdecimal j_exact_long_real = nest Runtime "BigDec.exactDouble";
+    proc (long long real) Bigdecimal j_exact_long_long_real = nest Runtime "BigDec.exactDouble";
+    proc (Bigint) Bigdecimal j_exact_bigint = nest Runtime "BigDec.exactBigint";
+    proc (string) Bigdecimal j_parse = nest Runtime "BigDec.parse";
+    proc (Bigdecimal) real j_to_real = nest Runtime "BigDec.toFloat";
+    proc (Bigdecimal) long real j_to_long_real = nest Runtime "BigDec.toDouble";
+    proc (Bigdecimal) Bigint j_round = nest Runtime "BigDec.round";
+    proc (Bigdecimal) Bigint j_entier = nest Runtime "BigDec.entier";
+    proc (Bigdecimal) Bigdecimal j_plus = nest Runtime "BigDec.plus";
+    proc (Bigdecimal) Bigdecimal j_negate = nest Runtime "BigDec.negate";
+    proc (Bigdecimal) Bigdecimal j_abs = nest Runtime "BigDec.abs";
+    proc (Bigdecimal) int j_sign = nest Runtime "BigDec.sign";
+    proc (Bigdecimal, Bigdecimal) Bigdecimal j_add = nest Runtime "BigDec.add";
+    proc (Bigdecimal, Bigdecimal) Bigdecimal j_subtract = nest Runtime "BigDec.subtract";
+    proc (Bigdecimal, Bigdecimal) Bigdecimal j_multiply = nest Runtime "BigDec.multiply";
+    proc (Bigdecimal, Bigdecimal) Bigdecimal j_divide = nest Runtime "BigDec.divide";
+    proc (Bigint, Bigint) Bigdecimal j_divide_bigints = nest Runtime "BigDec.divideBigints";
+    proc (Bigdecimal, Bigdecimal) int j_compare = nest Runtime "BigDec.compare";
+    proc (Bigdecimal, int) Bigdecimal j_pow = nest Runtime "BigDec.pow";
+    proc (int) void j_set_precision = nest Runtime "BigDec.setPrecision";
+    proc int j_precision = nest Runtime "BigDec.precision";
+    proc (Bigdecimal) Bigdecimal j_sqrt = nest Runtime "BigDec.sqrt";
+    proc (Bigdecimal, int) string j_whole = nest Runtime "BigDec.whole";
+    proc (Bigdecimal, int, int) string j_fixed = nest Runtime "BigDec.fixed";
+    proc (Bigdecimal, int, int, int) string j_float = nest Runtime "BigDec.floating";
+    proc (Bigdecimal) string j_text = nest Runtime "BigDec.text";
 
     { Conversions. }
 

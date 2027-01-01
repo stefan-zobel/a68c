@@ -33,7 +33,7 @@ import java.util.Arrays;
  * marked dead and stays in the index table as a tombstone, until the next
  * rebuild drops it; so the order of the live entries never changes.
  *
- * <p>Only static methods, as they are called through formal holes (nest Java).
+ * <p>Only static methods, as they are called through formal holes (nest Runtime).
  */
 public final class LongIntLongRealMap extends JavaObject {
     private int[] index;

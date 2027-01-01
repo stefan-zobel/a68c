@@ -27,7 +27,7 @@ import java.util.Arrays;
  * (backend/lib/lists.a68): a list of STRING that grows like
  * java.util.ArrayList (amortised O(1) per append) and holds copies of the strings.
  * Indices are Algol 68 style, 1 to the number of elements. Only static
- * methods, as they are called through formal holes (nest Java).
+ * methods, as they are called through formal holes (nest Runtime).
  */
 public final class StringList extends JavaObject {
     private Row[] a;

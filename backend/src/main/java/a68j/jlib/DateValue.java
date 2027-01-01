@@ -27,7 +27,7 @@ import java.time.temporal.ChronoUnit;
  * The Java side of the mode Date of the Algol 68 module Times
  * (backend/lib/times.a68): a date without a time of day and without a time
  * zone, a java.time.LocalDate. Immutable; only static methods, as they are
- * called through formal holes (nest Java). Errors are runtime errors at the
+ * called through formal holes (nest Runtime). Errors are runtime errors at the
  * position of the program that called the procedure or operator.
  */
 public final class DateValue extends JavaObject {

@@ -23,7 +23,7 @@ import java.time.Duration;
  * The Java side of the mode Duration of the Algol 68 module Times
  * (backend/lib/times.a68): an amount of time in seconds and nanoseconds, a
  * java.time.Duration. Immutable; only static methods, as they are called
- * through formal holes (nest Java).
+ * through formal holes (nest Runtime).
  */
 public final class DurationValue extends JavaObject {
     final Duration v;

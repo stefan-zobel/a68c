@@ -1,4 +1,4 @@
-{ dg-options "-fstropping=supper -fnest-java" }
+{ dg-options "-fstropping=supper" }
 
 { Copyright (C) 2026 The a68j authors
   SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
@@ -42,14 +42,14 @@
   the first that fits is taken, not the longest match; patterns that only
   Java accepts work (\d, lazy quantifiers, look-ahead).
 
-  Bundled with a68j-backend.jar; a program needs no -fnest-java to access
-  this module.  It runs with a68j only, as it needs Java. }
+  Bundled with the compiler; its formal holes name functions of the
+  runtime (nest Runtime). }
 
 module Regex =
 def
     { The first match: (first << 32) | end, counted from 0 with the end
       exclusive, or -1 (no match) or -2 (invalid pattern). }
-    proc (string, string, bool) long int j_grep = nest Java "a68j.jlib.PosixRegex.grep";
+    proc (string, string, bool) long int j_grep = nest Runtime "PosixRegex.grep";
 
     proc grep = (string pattern, s, bool not_bol, ref int first, last) int:
        begin long int r = j_grep (pattern, s, not_bol);

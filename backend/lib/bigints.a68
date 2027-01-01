@@ -1,4 +1,4 @@
-{ dg-options "-fstropping=supper -fnest-java" }
+{ dg-options "-fstropping=supper" }
 
 { Copyright (C) 2026 The a68j authors
   SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
@@ -66,74 +66,74 @@
           puts (big_whole (f, 0) + "'n")
       )
 
-  Bundled with a68j-backend.jar; a program needs -fnest-java only to
-  declare formal holes of its own, not to access this module. }
+  Bundled with the compiler; its formal holes name functions of the
+  runtime (nest Runtime). }
 
 module Bigints =
 def
     pub mode Bigint = ref Bigint_object;
-    pub mode Bigint_object = struct (int bigint_java_object);
+    pub mode Bigint_object = struct (int bigint_runtime_object);
 
-    proc (int) Bigint j_of_int = nest Java "a68j.jlib.BigInt.of";
-    proc (long int) Bigint j_of_long_int = nest Java "a68j.jlib.BigInt.of";
-    proc (long long int) Bigint j_of_long_long_int = nest Java "a68j.jlib.BigInt.of";
-    proc (string) Bigint j_parse = nest Java "a68j.jlib.BigInt.parse";
-    proc (string, int) Bigint j_parse_radix = nest Java "a68j.jlib.BigInt.parseRadix";
-    proc (Bigint) int j_to_int = nest Java "a68j.jlib.BigInt.toInt";
-    proc (Bigint) long int j_to_long_int = nest Java "a68j.jlib.BigInt.toLong";
-    proc (Bigint, int) string j_whole = nest Java "a68j.jlib.BigInt.whole";
-    proc (Bigint, int) string j_text = nest Java "a68j.jlib.BigInt.text";
-    proc (Bigint) Bigint j_negate = nest Java "a68j.jlib.BigInt.negate";
-    proc (Bigint) Bigint j_abs = nest Java "a68j.jlib.BigInt.abs";
-    proc (Bigint) int j_sign = nest Java "a68j.jlib.BigInt.sign";
-    proc (Bigint) bool j_odd = nest Java "a68j.jlib.BigInt.odd";
-    proc (Bigint, int) Bigint j_pow = nest Java "a68j.jlib.BigInt.pow";
-    proc (Bigint, Bigint) Bigint j_gcd = nest Java "a68j.jlib.BigInt.gcd";
-    proc (Bigint) Bigint j_sqrt = nest Java "a68j.jlib.BigInt.sqrt";
-    proc (Bigint, Bigint, Bigint) Bigint j_mod_pow = nest Java "a68j.jlib.BigInt.modPow";
-    proc (Bigint) bool j_probable_prime = nest Java "a68j.jlib.BigInt.probablePrime";
-    proc (Bigint, Bigint) Bigint j_add = nest Java "a68j.jlib.BigInt.add";
-    proc (Bigint, int) Bigint j_add_int = nest Java "a68j.jlib.BigInt.add";
-    proc (int, Bigint) Bigint j_int_add = nest Java "a68j.jlib.BigInt.add";
-    proc (Bigint, long int) Bigint j_add_long_int = nest Java "a68j.jlib.BigInt.add";
-    proc (long int, Bigint) Bigint j_long_int_add = nest Java "a68j.jlib.BigInt.add";
-    proc (Bigint, long long int) Bigint j_add_long_long_int = nest Java "a68j.jlib.BigInt.add";
-    proc (long long int, Bigint) Bigint j_long_long_int_add = nest Java "a68j.jlib.BigInt.add";
-    proc (Bigint, Bigint) Bigint j_subtract = nest Java "a68j.jlib.BigInt.subtract";
-    proc (Bigint, int) Bigint j_subtract_int = nest Java "a68j.jlib.BigInt.subtract";
-    proc (int, Bigint) Bigint j_int_subtract = nest Java "a68j.jlib.BigInt.subtract";
-    proc (Bigint, long int) Bigint j_subtract_long_int = nest Java "a68j.jlib.BigInt.subtract";
-    proc (long int, Bigint) Bigint j_long_int_subtract = nest Java "a68j.jlib.BigInt.subtract";
-    proc (Bigint, long long int) Bigint j_subtract_long_long_int = nest Java "a68j.jlib.BigInt.subtract";
-    proc (long long int, Bigint) Bigint j_long_long_int_subtract = nest Java "a68j.jlib.BigInt.subtract";
-    proc (Bigint, Bigint) Bigint j_multiply = nest Java "a68j.jlib.BigInt.multiply";
-    proc (Bigint, int) Bigint j_multiply_int = nest Java "a68j.jlib.BigInt.multiply";
-    proc (int, Bigint) Bigint j_int_multiply = nest Java "a68j.jlib.BigInt.multiply";
-    proc (Bigint, long int) Bigint j_multiply_long_int = nest Java "a68j.jlib.BigInt.multiply";
-    proc (long int, Bigint) Bigint j_long_int_multiply = nest Java "a68j.jlib.BigInt.multiply";
-    proc (Bigint, long long int) Bigint j_multiply_long_long_int = nest Java "a68j.jlib.BigInt.multiply";
-    proc (long long int, Bigint) Bigint j_long_long_int_multiply = nest Java "a68j.jlib.BigInt.multiply";
-    proc (Bigint, Bigint) Bigint j_divide = nest Java "a68j.jlib.BigInt.divide";
-    proc (Bigint, int) Bigint j_divide_int = nest Java "a68j.jlib.BigInt.divide";
-    proc (int, Bigint) Bigint j_int_divide = nest Java "a68j.jlib.BigInt.divide";
-    proc (Bigint, long int) Bigint j_divide_long_int = nest Java "a68j.jlib.BigInt.divide";
-    proc (long int, Bigint) Bigint j_long_int_divide = nest Java "a68j.jlib.BigInt.divide";
-    proc (Bigint, long long int) Bigint j_divide_long_long_int = nest Java "a68j.jlib.BigInt.divide";
-    proc (long long int, Bigint) Bigint j_long_long_int_divide = nest Java "a68j.jlib.BigInt.divide";
-    proc (Bigint, Bigint) Bigint j_mod = nest Java "a68j.jlib.BigInt.mod";
-    proc (Bigint, int) Bigint j_mod_int = nest Java "a68j.jlib.BigInt.mod";
-    proc (int, Bigint) Bigint j_int_mod = nest Java "a68j.jlib.BigInt.mod";
-    proc (Bigint, long int) Bigint j_mod_long_int = nest Java "a68j.jlib.BigInt.mod";
-    proc (long int, Bigint) Bigint j_long_int_mod = nest Java "a68j.jlib.BigInt.mod";
-    proc (Bigint, long long int) Bigint j_mod_long_long_int = nest Java "a68j.jlib.BigInt.mod";
-    proc (long long int, Bigint) Bigint j_long_long_int_mod = nest Java "a68j.jlib.BigInt.mod";
-    proc (Bigint, Bigint) int j_compare = nest Java "a68j.jlib.BigInt.compare";
-    proc (Bigint, int) int j_compare_int = nest Java "a68j.jlib.BigInt.compare";
-    proc (int, Bigint) int j_int_compare = nest Java "a68j.jlib.BigInt.compare";
-    proc (Bigint, long int) int j_compare_long_int = nest Java "a68j.jlib.BigInt.compare";
-    proc (long int, Bigint) int j_long_int_compare = nest Java "a68j.jlib.BigInt.compare";
-    proc (Bigint, long long int) int j_compare_long_long_int = nest Java "a68j.jlib.BigInt.compare";
-    proc (long long int, Bigint) int j_long_long_int_compare = nest Java "a68j.jlib.BigInt.compare";
+    proc (int) Bigint j_of_int = nest Runtime "BigInt.of";
+    proc (long int) Bigint j_of_long_int = nest Runtime "BigInt.of";
+    proc (long long int) Bigint j_of_long_long_int = nest Runtime "BigInt.of";
+    proc (string) Bigint j_parse = nest Runtime "BigInt.parse";
+    proc (string, int) Bigint j_parse_radix = nest Runtime "BigInt.parseRadix";
+    proc (Bigint) int j_to_int = nest Runtime "BigInt.toInt";
+    proc (Bigint) long int j_to_long_int = nest Runtime "BigInt.toLong";
+    proc (Bigint, int) string j_whole = nest Runtime "BigInt.whole";
+    proc (Bigint, int) string j_text = nest Runtime "BigInt.text";
+    proc (Bigint) Bigint j_negate = nest Runtime "BigInt.negate";
+    proc (Bigint) Bigint j_abs = nest Runtime "BigInt.abs";
+    proc (Bigint) int j_sign = nest Runtime "BigInt.sign";
+    proc (Bigint) bool j_odd = nest Runtime "BigInt.odd";
+    proc (Bigint, int) Bigint j_pow = nest Runtime "BigInt.pow";
+    proc (Bigint, Bigint) Bigint j_gcd = nest Runtime "BigInt.gcd";
+    proc (Bigint) Bigint j_sqrt = nest Runtime "BigInt.sqrt";
+    proc (Bigint, Bigint, Bigint) Bigint j_mod_pow = nest Runtime "BigInt.modPow";
+    proc (Bigint) bool j_probable_prime = nest Runtime "BigInt.probablePrime";
+    proc (Bigint, Bigint) Bigint j_add = nest Runtime "BigInt.add";
+    proc (Bigint, int) Bigint j_add_int = nest Runtime "BigInt.add";
+    proc (int, Bigint) Bigint j_int_add = nest Runtime "BigInt.add";
+    proc (Bigint, long int) Bigint j_add_long_int = nest Runtime "BigInt.add";
+    proc (long int, Bigint) Bigint j_long_int_add = nest Runtime "BigInt.add";
+    proc (Bigint, long long int) Bigint j_add_long_long_int = nest Runtime "BigInt.add";
+    proc (long long int, Bigint) Bigint j_long_long_int_add = nest Runtime "BigInt.add";
+    proc (Bigint, Bigint) Bigint j_subtract = nest Runtime "BigInt.subtract";
+    proc (Bigint, int) Bigint j_subtract_int = nest Runtime "BigInt.subtract";
+    proc (int, Bigint) Bigint j_int_subtract = nest Runtime "BigInt.subtract";
+    proc (Bigint, long int) Bigint j_subtract_long_int = nest Runtime "BigInt.subtract";
+    proc (long int, Bigint) Bigint j_long_int_subtract = nest Runtime "BigInt.subtract";
+    proc (Bigint, long long int) Bigint j_subtract_long_long_int = nest Runtime "BigInt.subtract";
+    proc (long long int, Bigint) Bigint j_long_long_int_subtract = nest Runtime "BigInt.subtract";
+    proc (Bigint, Bigint) Bigint j_multiply = nest Runtime "BigInt.multiply";
+    proc (Bigint, int) Bigint j_multiply_int = nest Runtime "BigInt.multiply";
+    proc (int, Bigint) Bigint j_int_multiply = nest Runtime "BigInt.multiply";
+    proc (Bigint, long int) Bigint j_multiply_long_int = nest Runtime "BigInt.multiply";
+    proc (long int, Bigint) Bigint j_long_int_multiply = nest Runtime "BigInt.multiply";
+    proc (Bigint, long long int) Bigint j_multiply_long_long_int = nest Runtime "BigInt.multiply";
+    proc (long long int, Bigint) Bigint j_long_long_int_multiply = nest Runtime "BigInt.multiply";
+    proc (Bigint, Bigint) Bigint j_divide = nest Runtime "BigInt.divide";
+    proc (Bigint, int) Bigint j_divide_int = nest Runtime "BigInt.divide";
+    proc (int, Bigint) Bigint j_int_divide = nest Runtime "BigInt.divide";
+    proc (Bigint, long int) Bigint j_divide_long_int = nest Runtime "BigInt.divide";
+    proc (long int, Bigint) Bigint j_long_int_divide = nest Runtime "BigInt.divide";
+    proc (Bigint, long long int) Bigint j_divide_long_long_int = nest Runtime "BigInt.divide";
+    proc (long long int, Bigint) Bigint j_long_long_int_divide = nest Runtime "BigInt.divide";
+    proc (Bigint, Bigint) Bigint j_mod = nest Runtime "BigInt.mod";
+    proc (Bigint, int) Bigint j_mod_int = nest Runtime "BigInt.mod";
+    proc (int, Bigint) Bigint j_int_mod = nest Runtime "BigInt.mod";
+    proc (Bigint, long int) Bigint j_mod_long_int = nest Runtime "BigInt.mod";
+    proc (long int, Bigint) Bigint j_long_int_mod = nest Runtime "BigInt.mod";
+    proc (Bigint, long long int) Bigint j_mod_long_long_int = nest Runtime "BigInt.mod";
+    proc (long long int, Bigint) Bigint j_long_long_int_mod = nest Runtime "BigInt.mod";
+    proc (Bigint, Bigint) int j_compare = nest Runtime "BigInt.compare";
+    proc (Bigint, int) int j_compare_int = nest Runtime "BigInt.compare";
+    proc (int, Bigint) int j_int_compare = nest Runtime "BigInt.compare";
+    proc (Bigint, long int) int j_compare_long_int = nest Runtime "BigInt.compare";
+    proc (long int, Bigint) int j_long_int_compare = nest Runtime "BigInt.compare";
+    proc (Bigint, long long int) int j_compare_long_long_int = nest Runtime "BigInt.compare";
+    proc (long long int, Bigint) int j_long_long_int_compare = nest Runtime "BigInt.compare";
 
     { Conversions and output. }
 

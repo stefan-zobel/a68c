@@ -12,36 +12,38 @@ import a68j.front.Moid;
 import a68j.front.Node;
 import a68j.front.Pack;
 import a68j.jvm.Facts;
+import a68j.jvm.Gen.Fatal;
 import a68j.jvm.Gen.Unsupported;
 import a68j.jvm.JType;
 
 /**
- * The bundled modules Lists, Hashmaps and Files bind the Java methods of a68j with
- * {@code nest Java "a68j.jlib.CLASS.METHOD"}. For the C back end the runtime
- * has functions {@code a68_jlib_CLASS_METHOD} that do the same. They have the
- * parameters of the Algol 68 procedure and get the position for an error:
- * that of the call of the module's procedure ({@link Modules#takesPosition}).
+ * The bundled modules Lists, Hashmaps and Files bind functions of the runtime
+ * with {@code nest Runtime "GROUP.NAME"}. In the C runtime these are the
+ * functions {@code a68_jlib_GROUP_NAME}; for the JVM back end they are methods
+ * of the classes in a68j.jlib. They have the parameters of the Algol 68
+ * procedure and get the position for an error: that of the call of the
+ * module's procedure ({@link Modules#takesPosition}).
  *
- * <p>The module Math binds methods of java.lang.Math and of
- * a68j.jlib.MathFunctions; they are functions of the C library and of the
- * runtime, which compute in double precision as those of Java do.
+ * <p>The functions of the module Math, in the groups Math and MathFunctions,
+ * are those of the C library and of the runtime, which compute in double
+ * precision as those of Java do.
  */
 final class RuntimeCalls {
-    private static final Pattern METHOD = Pattern.compile("a68j\\.jlib\\.(\\w+(?:List|Map)|Filesystem)\\.(\\w+)");
+    private static final Pattern METHOD = Pattern.compile("(\\w+(?:List|Map)|Filesystem)\\.(\\w+)");
 
     private static final Map<String, String> MATH = Map.ofEntries(
-            Map.entry("java.lang.Math.atan2", "atan2"),
-            Map.entry("java.lang.Math.cbrt", "cbrt"),
-            Map.entry("java.lang.Math.cosh", "cosh"),
-            Map.entry("java.lang.Math.hypot", "hypot"),
-            Map.entry("java.lang.Math.sinh", "sinh"),
-            Map.entry("java.lang.Math.tanh", "tanh"),
-            Map.entry("a68j.jlib.MathFunctions.acosh", "a68_math_acosh"),
-            Map.entry("a68j.jlib.MathFunctions.asinh", "a68_math_asinh"),
-            Map.entry("a68j.jlib.MathFunctions.atanh", "a68_math_atanh"),
-            Map.entry("a68j.jlib.MathFunctions.gamma", "a68_math_gamma"),
-            Map.entry("a68j.jlib.MathFunctions.lgamma", "a68_math_lgamma"),
-            Map.entry("a68j.jlib.MathFunctions.lnGamma", "a68_math_ln_gamma"));
+            Map.entry("Math.atan2", "atan2"),
+            Map.entry("Math.cbrt", "cbrt"),
+            Map.entry("Math.cosh", "cosh"),
+            Map.entry("Math.hypot", "hypot"),
+            Map.entry("Math.sinh", "sinh"),
+            Map.entry("Math.tanh", "tanh"),
+            Map.entry("MathFunctions.acosh", "a68_math_acosh"),
+            Map.entry("MathFunctions.asinh", "a68_math_asinh"),
+            Map.entry("MathFunctions.atanh", "a68_math_atanh"),
+            Map.entry("MathFunctions.gamma", "a68_math_gamma"),
+            Map.entry("MathFunctions.lgamma", "a68_math_lgamma"),
+            Map.entry("MathFunctions.lnGamma", "a68_math_ln_gamma"));
 
     private final CGen g;
 
@@ -72,7 +74,7 @@ final class RuntimeCalls {
             values.append(i == 0 ? "" : ", ").append("(double)x").append(i);
         }
         if (i != (function.equals("atan2") || function.equals("hypot") ? 2 : 1)) {
-            throw new Unsupported(p, "nest Java");
+            throw new Unsupported(p, "nest Runtime");
         }
         g.define(name.toString(), CGen.declarator(result, name.toString()) + "(a68_mut *mut, a68_obj *env" + parameters + ") {\n  return ("
                 + CGen.ctype(result) + ")" + function + "(" + values + ");\n}\n");
@@ -82,7 +84,7 @@ final class RuntimeCalls {
     private JType real(Moid m, Node p) {
         JType t = g.type(m, p);
         if (t != JType.FLOAT && t != JType.DOUBLE) {
-            throw new Unsupported(p, "nest Java");
+            throw new Unsupported(p, "nest Runtime");
         }
         return t;
     }
@@ -91,7 +93,7 @@ final class RuntimeCalls {
     String function(Node p) {
         Matcher m = METHOD.matcher(Facts.holeText(p));
         if (!m.matches()) {
-            throw new Unsupported(p, "nest Java");
+            throw new Fatal(p, "the runtime has no function '" + Facts.holeText(p) + "'");
         }
         String name = "a68_jlib_" + m.group(1) + "_" + m.group(2);
         Moid mode = JType.base(p.type);
@@ -106,13 +108,13 @@ final class RuntimeCalls {
 
     /**
      * Whether M is the mode that the names of lists and maps seem to refer to:
-     * a structure with the only field ..._java_object. Those objects are no
+     * a structure with the only field ..._runtime_object. Those objects are no
      * structures of the program.
      */
     boolean isOpaque(Moid m) {
         Moid s = JType.base(m);
         return s != null && s.attribute == Attribute.STRUCT_SYMBOL && s.pack != null && s.pack.next == null && s.pack.text != null
-                && s.pack.text.replace("_", "").toLowerCase(java.util.Locale.ROOT).endsWith("javaobject");
+                && s.pack.text.replace("_", "").toLowerCase(java.util.Locale.ROOT).endsWith("runtimeobject");
     }
 
     /** The error for the attempt to use the object that a list or map is at P. */

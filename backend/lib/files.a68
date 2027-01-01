@@ -1,4 +1,4 @@
-{ dg-options "-fstropping=supper -fnest-java" }
+{ dg-options "-fstropping=supper" }
 
 { Copyright (C) 2026 The a68j authors
   SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
@@ -15,7 +15,7 @@
   Runtime Library Exception, version 3.1. }
 
 { files.a68 - the module Files of a68j: files and directories, on top of
-  java.nio.file (a68j.jlib.Filesystem).
+  functions of the runtime (Filesystem).
 
       access Files (
           write_file ("greeting.txt", "hello'nworld'n");
@@ -68,49 +68,49 @@
   Apart from the queries, a failure is a runtime error, such as
   cannot read "data.txt": no such file or directory (docs/files.md).
 
-  Bundled with a68j-backend.jar; a program needs no -fnest-java to access
-  this module.  It runs with a68j only, as it needs Java. }
+  Bundled with the compiler; its formal holes name functions of the
+  runtime (nest Runtime). }
 
 module Files =
 def
     { The procedures of Algol 68 Genie. }
-    pub proc (string) [] string get_directory = nest Java "a68j.jlib.Filesystem.directory";
-    pub proc (string) bool file_is_directory = nest Java "a68j.jlib.Filesystem.isDirectory";
-    pub proc (string) bool file_is_regular = nest Java "a68j.jlib.Filesystem.isRegular";
-    pub proc (string) bool file_is_link = nest Java "a68j.jlib.Filesystem.isLink";
-    pub proc (string) bool file_is_block_device = nest Java "a68j.jlib.Filesystem.isBlockDevice";
-    pub proc (string) bool file_is_char_device = nest Java "a68j.jlib.Filesystem.isCharDevice";
-    pub proc (string) bool file_is_fifo = nest Java "a68j.jlib.Filesystem.isFifo";
-    pub proc (string) bits file_mode = nest Java "a68j.jlib.Filesystem.mode";
-    pub proc string get_pwd = nest Java "a68j.jlib.Filesystem.currentDirectory";
-    pub proc (string) string real_path = nest Java "a68j.jlib.Filesystem.realPath";
+    pub proc (string) [] string get_directory = nest Runtime "Filesystem.directory";
+    pub proc (string) bool file_is_directory = nest Runtime "Filesystem.isDirectory";
+    pub proc (string) bool file_is_regular = nest Runtime "Filesystem.isRegular";
+    pub proc (string) bool file_is_link = nest Runtime "Filesystem.isLink";
+    pub proc (string) bool file_is_block_device = nest Runtime "Filesystem.isBlockDevice";
+    pub proc (string) bool file_is_char_device = nest Runtime "Filesystem.isCharDevice";
+    pub proc (string) bool file_is_fifo = nest Runtime "Filesystem.isFifo";
+    pub proc (string) bits file_mode = nest Runtime "Filesystem.mode";
+    pub proc string get_pwd = nest Runtime "Filesystem.currentDirectory";
+    pub proc (string) string real_path = nest Runtime "Filesystem.realPath";
 
     { Queries. }
-    pub proc (string) bool file_exists = nest Java "a68j.jlib.Filesystem.exists";
-    pub proc (string) long int file_size = nest Java "a68j.jlib.Filesystem.size";
-    pub proc (string) long int file_time = nest Java "a68j.jlib.Filesystem.time";
-    pub proc string current_directory = nest Java "a68j.jlib.Filesystem.currentDirectory";
-    pub proc (string) string absolute_path = nest Java "a68j.jlib.Filesystem.absolutePath";
+    pub proc (string) bool file_exists = nest Runtime "Filesystem.exists";
+    pub proc (string) long int file_size = nest Runtime "Filesystem.size";
+    pub proc (string) long int file_time = nest Runtime "Filesystem.time";
+    pub proc string current_directory = nest Runtime "Filesystem.currentDirectory";
+    pub proc (string) string absolute_path = nest Runtime "Filesystem.absolutePath";
 
     { Reading and writing. }
-    pub proc (string) string read_file = nest Java "a68j.jlib.Filesystem.readFile";
-    pub proc (string) [] string read_lines = nest Java "a68j.jlib.Filesystem.readLines";
-    pub proc (string, string) void write_file = nest Java "a68j.jlib.Filesystem.writeFile";
-    pub proc (string, string) void append_file = nest Java "a68j.jlib.Filesystem.appendFile";
-    pub proc (string, [] string) void write_lines = nest Java "a68j.jlib.Filesystem.writeLines";
-    pub proc (string) [] int read_bytes = nest Java "a68j.jlib.Filesystem.readBytes";
-    pub proc (string, [] int) void write_bytes = nest Java "a68j.jlib.Filesystem.writeBytes";
+    pub proc (string) string read_file = nest Runtime "Filesystem.readFile";
+    pub proc (string) [] string read_lines = nest Runtime "Filesystem.readLines";
+    pub proc (string, string) void write_file = nest Runtime "Filesystem.writeFile";
+    pub proc (string, string) void append_file = nest Runtime "Filesystem.appendFile";
+    pub proc (string, [] string) void write_lines = nest Runtime "Filesystem.writeLines";
+    pub proc (string) [] int read_bytes = nest Runtime "Filesystem.readBytes";
+    pub proc (string, [] int) void write_bytes = nest Runtime "Filesystem.writeBytes";
 
     { Directories. }
-    pub proc (string) [] string list_directory = nest Java "a68j.jlib.Filesystem.list";
-    pub proc (string) [] string walk_directory = nest Java "a68j.jlib.Filesystem.walk";
-    pub proc (string) void make_directory = nest Java "a68j.jlib.Filesystem.makeDirectory";
-    pub proc (string) string make_temp_directory = nest Java "a68j.jlib.Filesystem.makeTempDirectory";
+    pub proc (string) [] string list_directory = nest Runtime "Filesystem.list";
+    pub proc (string) [] string walk_directory = nest Runtime "Filesystem.walk";
+    pub proc (string) void make_directory = nest Runtime "Filesystem.makeDirectory";
+    pub proc (string) string make_temp_directory = nest Runtime "Filesystem.makeTempDirectory";
 
     { Delete, move, copy. }
-    pub proc (string) void delete_file = nest Java "a68j.jlib.Filesystem.delete";
-    pub proc (string, string) void move_file = nest Java "a68j.jlib.Filesystem.move";
-    pub proc (string, string) void copy_file = nest Java "a68j.jlib.Filesystem.copy";
+    pub proc (string) void delete_file = nest Runtime "Filesystem.delete";
+    pub proc (string, string) void move_file = nest Runtime "Filesystem.move";
+    pub proc (string, string) void copy_file = nest Runtime "Filesystem.copy";
 
     skip
 fed

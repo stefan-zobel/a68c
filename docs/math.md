@@ -81,10 +81,11 @@ module: some Rosetta Code solutions declare their own `sinh` or `gamma`.
 ## Inside
 
 `backend/lib/math.a68` declares the procedures of `real` as formal holes
-of `java.lang.Math` (`atan2`, `sinh`, `cosh`, `tanh`, `cbrt`) and of
+(`nest Runtime`). With the JVM back end they are those of
+`java.lang.Math` (`atan2`, `sinh`, `cosh`, `tanh`, `cbrt`) and of
 `a68j.jlib.MathFunctions`, which has what `java.lang.Math` lacks: the
-inverse hyperbolic functions, and the gamma function after Lanczos
-(g = 7, nine coefficients) with the reflection formula below 1/2. The
+inverse hyperbolic functions, and the gamma function after Lanczos (g =
+7, nine coefficients) with the reflection formula below 1/2. The
 functions of a `compl` are written in Algol 68 in the module, with the
 usual formulas in `long real`:
 

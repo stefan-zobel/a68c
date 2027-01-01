@@ -25,7 +25,7 @@ import java.util.regex.PatternSyntaxException;
  * The Java side of the Algol 68 module Regex (backend/lib/regex.a68): the
  * regular expressions of Algol 68 Genie (grep in string, grep in
  * substring, sub in string) on top of java.util.regex. Only static
- * methods, as they are called through a formal hole (nest Java).
+ * methods, as they are called through a formal hole (nest Runtime).
  *
  * <p>Algol 68 Genie passes the pattern to the POSIX regcomp with
  * REG_EXTENDED and REG_NEWLINE. A pattern is translated before it is

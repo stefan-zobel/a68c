@@ -788,7 +788,7 @@ public final class CGen {
             case FORMAT_TEXT -> formatTexts.formatText(p);
             case FORMAL_HOLE -> {
                 if (MoidsCheck.isJavaHole(p)) {
-                    throw new Unsupported(p, "nest Java");
+                    throw new Unsupported(p, "nest Runtime");
                 }
                 yield foreignC.hole(p);
             }

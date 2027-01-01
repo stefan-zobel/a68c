@@ -1797,8 +1797,9 @@ public final class MoidsCheck {
             Parser.gccAssert(str.is(ROW_CHAR_DENOTATION));
 
             if (x.sort == STRONG && isJavaHole(p)) {
-                // a68j: nest Java "..." (-fnest-java). The mode is checked
-                // against the Java method or field by the backend.
+                // a68j: nest Java "..." (-fnest-java) or nest Runtime "...".
+                // The mode is checked against the Java method or field, or
+                // the function of the runtime, by the backend.
                 if (!MoidsMisc.isJavaMode(a68, x.type)) {
                     Fmt m = Fmt.moid(a68, x.type);
                     a68.diagnostics.error(p, "formal hole cannot be of mode %e", m);
@@ -1835,14 +1836,28 @@ public final class MoidsCheck {
         p.type = y.type;
     }
 
-    /** Whether the formal hole P names the language Java (a68j, -fnest-java). */
+    /**
+     * Whether the formal hole P names something in Java (a68j, -fnest-java) or
+     * in the runtime, which the JVM back end has in Java too.
+     */
     public static boolean isJavaHole(Node p) {
+        String language = holeLanguage(p);
+        return language != null && Extractor.isJavaLanguage(language) || isRuntimeHole(p);
+    }
+
+    /** Whether the formal hole P names a function of the runtime (nest Runtime). */
+    public static boolean isRuntimeHole(Node p) {
+        String language = holeLanguage(p);
+        return language != null && Extractor.isRuntimeLanguage(language);
+    }
+
+    private static String holeLanguage(Node p) {
         for (Node q = p.sub; q != null; q = q.next) {
             if (q.is(LANGUAGE_INDICANT)) {
-                return Extractor.isJavaLanguage(q.info.symbol);
+                return q.info.symbol;
             }
         }
-        return false;
+        return null;
     }
 
     /** Mode check a module text (mode_check_module_text). */

@@ -229,7 +229,7 @@ and `PeriodValue`, one for each mode, hold the `java.time` value, and
 `Times` has the procedures of Algol 68 Genie, the zones and the patterns.
 The procedures are public formal holes that a program calls directly,
 through the typed entry of the module ([java-modules.md](java-modules.md),
-section 5), so it needs no `-fnest-java`; the operators call private
+section 5); the operators call private
 holes. The formatters of the patterns are kept in a small cache (the 64
 used last).
 

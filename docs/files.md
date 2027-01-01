@@ -160,13 +160,14 @@ the first two also need `Regex`, which the C back end does not have yet.
 
 ## Inside
 
-`backend/lib/files.a68` declares each procedure as a public formal hole of
-the class `a68j.jlib.Filesystem`, which works on `java.nio.file.Path` and
-`Files`. A program calls such a hole directly, through the typed entry of
-the module ([java-modules.md](java-modules.md), section 5), so it needs no
-`-fnest-java`. The Java method turns an `IOException` into the message
-above with `JavaObject.error`. `file_mode` reads the attribute
-`unix:mode` where the file system has it.
+`backend/lib/files.a68` declares each procedure as a public formal hole,
+`nest Runtime "Filesystem.…"` ([java-modules.md](java-modules.md),
+section 5). With the JVM back end it names a method of the class
+`a68j.jlib.Filesystem`, which works on `java.nio.file.Path` and `Files`.
+A program calls such a hole directly, through the typed entry of the
+module. The Java method turns an `IOException` into the message above
+with `JavaObject.error`. `file_mode` reads the attribute `unix:mode`
+where the file system has it.
 
 ## In the C back end
 

@@ -145,6 +145,15 @@ public final class Extractor {
     }
 
     /**
+     * Whether S is the language indication Runtime: RUNTIME in UPPER stropping.
+     * The formal holes of the bundled modules name functions of the runtime
+     * with it, whatever language the runtime is written in.
+     */
+    public static boolean isRuntimeLanguage(String s) {
+        return s.equals("Runtime") || s.equals("RUNTIME");
+    }
+
+    /**
      * a68_elaborate_bold_tags: Fill in whether bold tag is operator, indicant,
      * module indicant or language indicant.
      */
@@ -153,7 +162,7 @@ public final class Extractor {
             if (q.is(BOLD_TAG)) {
                 if (q.previous != null
                         && q.previous.is(FORMAL_NEST_SYMBOL)) {
-                    if (!q.info.symbol.equals("C")
+                    if (!q.info.symbol.equals("C") && !isRuntimeLanguage(q.info.symbol)
                             && !(a68.options().nestJava && isJavaLanguage(q.info.symbol))) {
                         Fmt s = Fmt.symbol(q);
                         a68.diagnostics.error(q, "%e is not a valid language indication", s);

@@ -136,7 +136,7 @@ public final class Facts {
 
     /** What the formal hole P names. */
     public static String holeText(Node p) {
-        return GenJava.denotation(p);
+        return GenJava.text(p);
     }
 
     /** Whether the variable T gets its location when its range is entered. */

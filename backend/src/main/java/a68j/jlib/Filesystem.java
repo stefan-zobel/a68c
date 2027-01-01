@@ -42,7 +42,7 @@ import java.util.concurrent.TimeUnit;
  * and directories on top of java.nio.file, with the procedures of Algol 68
  * Genie (get directory, file is directory, file mode, ...) and the everyday
  * operations (read and write a whole file, list, walk, delete, move, copy).
- * Only static methods, as they are called through formal holes (nest Java).
+ * Only static methods, as they are called through formal holes (nest Runtime).
  *
  * <p>Paths are strings. A path that this class returns uses "/" on every
  * system (Windows accepts it too). Text is UTF-8; bytes that are not UTF-8

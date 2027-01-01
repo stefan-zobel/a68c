@@ -1,4 +1,4 @@
-{ dg-options "-fstropping=supper -fnest-java" }
+{ dg-options "-fstropping=supper" }
 
 { Copyright (C) 2026 The a68j authors
   SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
@@ -16,7 +16,7 @@
 
 { math.a68 - the module Math of a68j: the mathematical procedures of
   Algol 68 Genie that the standard prelude of ga68 does not have, on top of
-  java.lang.Math (a68j.jlib.MathFunctions).
+  functions of the runtime (Math, MathFunctions).
 
       access Math (
           puts (fixed (arctan2 (1, 1), 0, 4) + " " + fixed (gamma (5), 0, 1) + "'n")
@@ -48,8 +48,8 @@
   the domain gives NaN and a pole an infinity, as with arccos and ln of the
   prelude, where Algol 68 Genie stops with a runtime error (docs/math.md).
 
-  Bundled with a68j-backend.jar; a program needs no -fnest-java to access
-  this module.  It runs with a68j only, as it needs Java. }
+  Bundled with the compiler; its formal holes name functions of the
+  runtime (nest Runtime). }
 
 module Math =
 def
@@ -59,30 +59,30 @@ def
     pub proc atan = (real x) real: arctan (x);
 
     { Angles and hyperbolic functions. }
-    pub proc (real, real) real arctan2 = nest Java "java.lang.Math.atan2";
-    pub proc (real, real) real atan2 = nest Java "java.lang.Math.atan2";
-    pub proc (real) real sinh = nest Java "java.lang.Math.sinh";
-    pub proc (real) real cosh = nest Java "java.lang.Math.cosh";
-    pub proc (real) real tanh = nest Java "java.lang.Math.tanh";
-    pub proc (real) real arcsinh = nest Java "a68j.jlib.MathFunctions.asinh";
-    pub proc (real) real asinh = nest Java "a68j.jlib.MathFunctions.asinh";
-    pub proc (real) real arccosh = nest Java "a68j.jlib.MathFunctions.acosh";
-    pub proc (real) real acosh = nest Java "a68j.jlib.MathFunctions.acosh";
-    pub proc (real) real arctanh = nest Java "a68j.jlib.MathFunctions.atanh";
-    pub proc (real) real atanh = nest Java "a68j.jlib.MathFunctions.atanh";
-    pub proc (real) real cbrt = nest Java "java.lang.Math.cbrt";
+    pub proc (real, real) real arctan2 = nest Runtime "Math.atan2";
+    pub proc (real, real) real atan2 = nest Runtime "Math.atan2";
+    pub proc (real) real sinh = nest Runtime "Math.sinh";
+    pub proc (real) real cosh = nest Runtime "Math.cosh";
+    pub proc (real) real tanh = nest Runtime "Math.tanh";
+    pub proc (real) real arcsinh = nest Runtime "MathFunctions.asinh";
+    pub proc (real) real asinh = nest Runtime "MathFunctions.asinh";
+    pub proc (real) real arccosh = nest Runtime "MathFunctions.acosh";
+    pub proc (real) real acosh = nest Runtime "MathFunctions.acosh";
+    pub proc (real) real arctanh = nest Runtime "MathFunctions.atanh";
+    pub proc (real) real atanh = nest Runtime "MathFunctions.atanh";
+    pub proc (real) real cbrt = nest Runtime "Math.cbrt";
 
     { The gamma function. }
-    pub proc (real) real gamma = nest Java "a68j.jlib.MathFunctions.gamma";
-    pub proc (real) real lgamma = nest Java "a68j.jlib.MathFunctions.lgamma";
-    pub proc (real) real ln_gamma = nest Java "a68j.jlib.MathFunctions.lnGamma";
+    pub proc (real) real gamma = nest Runtime "MathFunctions.gamma";
+    pub proc (real) real lgamma = nest Runtime "MathFunctions.lgamma";
+    pub proc (real) real ln_gamma = nest Runtime "MathFunctions.lnGamma";
 
     { Helpers in double precision for the functions of a compl, which
       follow them. }
-    proc (long real) long real d_sinh = nest Java "java.lang.Math.sinh";
-    proc (long real) long real d_cosh = nest Java "java.lang.Math.cosh";
-    proc (long real, long real) long real d_hypot = nest Java "java.lang.Math.hypot";
-    proc (long real, long real) long real d_atan2 = nest Java "java.lang.Math.atan2";
+    proc (long real) long real d_sinh = nest Runtime "Math.sinh";
+    proc (long real) long real d_cosh = nest Runtime "Math.cosh";
+    proc (long real, long real) long real d_hypot = nest Runtime "Math.hypot";
+    proc (long real, long real) long real d_atan2 = nest Runtime "Math.atan2";
 
     proc c = (long real x, y) compl: SHORTEN x I SHORTEN y;
     long real zero = LENG 0, one = LENG 1, two = LENG 2, four = LENG 4,

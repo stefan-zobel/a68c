@@ -160,9 +160,7 @@ class Compiler:
             if name not in self.modules:
                 try:
                     c = os.path.join(self.work, "module-" + name.lower() + ".c")
-                    opts = {"STANDARD": ["-fbuilding-libga68"], "LISTS": ["-fnest-java"],
-                            "HASHMAPS": ["-fnest-java"], "MATH": ["-fnest-java"],
-                            "FILES": ["-fnest-java"]}.get(name, [])
+                    opts = ["-fbuilding-libga68"] if name == "STANDARD" else []
                     p = self.to_c("lib/" + name.lower() + ".a68", c, opts, os.path.join(ROOT, "backend"))
                     if p.returncode:
                         raise frontend_failure("", p)

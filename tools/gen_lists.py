@@ -51,7 +51,7 @@ import java.util.Arrays;
  * (backend/lib/lists.a68): a list of {desc} that grows like
  * java.util.ArrayList (amortised O(1) per append){storage}.
  * Indices are Algol 68 style, 1 to the number of elements. Only static
- * methods, as they are called through formal holes (nest Java).
+ * methods, as they are called through formal holes (nest Runtime).
  */
 public final class {cls} extends JavaObject {{
     private {elem}[] a;
@@ -243,7 +243,7 @@ def java_class(mode, amode, cls, elem, rowtype, desc):
         equal="l.a[i] == x")
 
 
-ALGOL_HEAD = '''{ dg-options "-fstropping=supper -fnest-java" }
+ALGOL_HEAD = '''{ dg-options "-fstropping=supper" }
 
 { Copyright (C) 2026 The a68j authors
   SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
@@ -270,10 +270,10 @@ ALGOL_HEAD = '''{ dg-options "-fstropping=supper -fnest-java" }
       Reallist      real         Longreallist   long real
       Boollist      bool         Stringlist     string
 
-  The values are kept unboxed in a Java array (a68j.jlib.IntList ...); a
+  The values are kept unboxed in an array of the runtime (IntList ...); a
   Stringlist keeps copies of the strings.
 
-  A list is a Java object: a name that refers to no Algol 68 value.  It can
+  A list is a runtime object: a name that refers to no Algol 68 value.  It can
   be passed around, compared with IS, ISNT and NIL and given to the
   operators and procedures below, but not dereferenced or assigned to.
   Indices go from 1 to UPB l.  For a list l of mode M with elements of
@@ -311,8 +311,8 @@ ALGOL_HEAD = '''{ dg-options "-fstropping=supper -fnest-java" }
           puts (whole (UPB l, 0) + " " + whole (5 ELEM l, 0) + "'n")
       )
 
-  Bundled with a68j-backend.jar; a program needs -fnest-java only to
-  declare formal holes of its own, not to access this module. }
+  Bundled with the compiler; its formal holes name functions of the
+  runtime (nest Runtime). }
 
 module Lists =
 def
@@ -323,24 +323,24 @@ def
 
 '''
 
-ALGOL_KIND = '''    {{ {mode}: a list of {amode} (a68j.jlib.{cls}). }}
+ALGOL_KIND = '''    {{ {mode}: a list of {amode} ({cls}). }}
 
     pub mode {mode} = ref {mode}_object;
-    pub mode {mode}_object = struct (int {lower}_java_object);
+    pub mode {mode}_object = struct (int {lower}_runtime_object);
 
-    proc {mode} {p}_create = nest Java "a68j.jlib.{cls}.create";
-    proc (int) {mode} {p}_with_capacity = nest Java "a68j.jlib.{cls}.withCapacity";
-    proc ([] {amode}) {mode} {p}_of_array = nest Java "a68j.jlib.{cls}.ofArray";
-    proc ({mode}, {amode}) void {p}_add = nest Java "a68j.jlib.{cls}.add";
-    proc ({mode}) int {p}_size = nest Java "a68j.jlib.{cls}.size";
-    proc ({mode}, int) {amode} {p}_get = nest Java "a68j.jlib.{cls}.get";
-    proc ({mode}, int) ref {amode} {p}_at = nest Java "a68j.jlib.{cls}.at";
-    proc ({mode}) {amode} {p}_remove_last = nest Java "a68j.jlib.{cls}.removeLast";
-    proc ({mode}, int) {amode} {p}_remove_at = nest Java "a68j.jlib.{cls}.removeAt";
-    proc ({mode}) void {p}_clear = nest Java "a68j.jlib.{cls}.clear";
-    proc ({mode}) [] {amode} {p}_to_array = nest Java "a68j.jlib.{cls}.toArray";
-    proc ({mode}) void {p}_sort = nest Java "a68j.jlib.{cls}.sort";
-    proc ({mode}, {amode}) int {p}_index_of = nest Java "a68j.jlib.{cls}.indexOf";
+    proc {mode} {p}_create = nest Runtime "{cls}.create";
+    proc (int) {mode} {p}_with_capacity = nest Runtime "{cls}.withCapacity";
+    proc ([] {amode}) {mode} {p}_of_array = nest Runtime "{cls}.ofArray";
+    proc ({mode}, {amode}) void {p}_add = nest Runtime "{cls}.add";
+    proc ({mode}) int {p}_size = nest Runtime "{cls}.size";
+    proc ({mode}, int) {amode} {p}_get = nest Runtime "{cls}.get";
+    proc ({mode}, int) ref {amode} {p}_at = nest Runtime "{cls}.at";
+    proc ({mode}) {amode} {p}_remove_last = nest Runtime "{cls}.removeLast";
+    proc ({mode}, int) {amode} {p}_remove_at = nest Runtime "{cls}.removeAt";
+    proc ({mode}) void {p}_clear = nest Runtime "{cls}.clear";
+    proc ({mode}) [] {amode} {p}_to_array = nest Runtime "{cls}.toArray";
+    proc ({mode}) void {p}_sort = nest Runtime "{cls}.sort";
+    proc ({mode}, {amode}) int {p}_index_of = nest Runtime "{cls}.indexOf";
 
     pub proc new_{lower} = {mode}: {p}_create;
     pub proc new_{lower}_with_capacity = (int capacity) {mode}: {p}_with_capacity (capacity);
