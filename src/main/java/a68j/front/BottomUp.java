@@ -1777,7 +1777,9 @@ public final class BottomUp {
 
         q = p.next;
         if (q == null) {
-            throw Parser.gccUnreachable();
+            // An identity relation without operands was reported and reduced to a
+            // unit together with the brackets.
+            return;
         }
         reduce(a68, q, null, null, GENERIC_ARGUMENT_LIST, UNIT);
         reduce(a68, q, null, null, GENERIC_ARGUMENT_LIST, TRIMMER);

@@ -1641,7 +1641,9 @@ static void reduceGenericArguments(A68 &a68, Node *p) {
 
   q = p->next;
   if (q == nullptr) {
-    throw Parser::gccUnreachable();
+    // An identity relation without operands was reported and reduced to a
+    // unit together with the brackets.
+    return;
   }
   reduce(a68, q, nullptr, nullptr, GENERIC_ARGUMENT_LIST, UNIT);
   reduce(a68, q, nullptr, nullptr, GENERIC_ARGUMENT_LIST, TRIMMER);

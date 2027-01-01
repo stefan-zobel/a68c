@@ -1,0 +1,8 @@
+{ Identity relations without operands as generic arguments. }
+begin
+   [3] int r;
+   proc f = (int i) int: i;
+   int i = f (is);
+   int j = r[:=:];
+   skip
+end

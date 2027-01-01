@@ -1,0 +1,5 @@
+tests/options/identity-empty.a68:5:15: error: expected tertiary
+tests/options/identity-empty.a68:6:14: error: expected tertiary
+tests/options/identity-empty.a68:5:14: error: possibly a missing or erroneous separator nearby
+tests/options/identity-empty.a68:6:13: error: possibly a missing or erroneous separator nearby
+exit 1
