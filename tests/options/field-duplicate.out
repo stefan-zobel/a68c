@@ -1,0 +1,3 @@
+tests/options/field-duplicate.a68:3:28: error: multiple declaration of field next
+tests/options/field-duplicate.a68:4:28: error: multiple declaration of field a
+exit 1

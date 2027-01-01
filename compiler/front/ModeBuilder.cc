@@ -11,6 +11,8 @@
 
 #include "front/All.h"
 
+#include <set>
+
 namespace a68c {
 
 using enum Attribute;
@@ -1047,7 +1049,9 @@ static void computeDerivedModes(A68 &a68, Job &mod) {
   }
 
   // Check on fields in structured modes f.i. STRUCT (REAL x, INT n, REAL x) is
-  // wrong.
+  // wrong.  Derived modes share the nodes of the fields but have no node of
+  // their own, so the field is reported, and only once.
+  std::set<Node *> reported;
   for (z = mod.topMoid; z != nullptr; z = z->next) {
     if (z->attribute == STRUCT_SYMBOL && z->equivalentMode == nullptr) {
       Pack *s = z->pack;
@@ -1058,8 +1062,11 @@ static void computeDerivedModes(A68 &a68, Job &mod) {
         for (Pack *t = s->next; t != nullptr && x; t = t->next) {
           // TEXTs are interned token texts: pointer comparison as in C.
           if (s->text.same(t->text)) {
-            Fmt zs = Fmt::symbol(z->node);
-            a68.diagnostics->error(z->node, "multiple declaration of field %e", zs);
+            Node *field = s->node != nullptr ? s->node : z->node;
+            if (field != nullptr && reported.insert(field).second) {
+              Fmt zs = Fmt::symbol(field);
+              a68.diagnostics->error(field, "multiple declaration of field %e", zs);
+            }
             while (s->next != nullptr && s->next->text.same(t->text)) {
               s = s->next;
             }

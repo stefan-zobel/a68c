@@ -1,0 +1,7 @@
+{ A field declared twice in modes that have derived modes. }
+begin
+   mode Node = struct (int next, ref Node next);
+   mode Pair = struct (int a, b, real a);
+   ref Pair p = heap Pair;
+   skip
+end

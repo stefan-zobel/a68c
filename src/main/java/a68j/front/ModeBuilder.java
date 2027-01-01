@@ -9,6 +9,10 @@ package a68j.front;
 
 import static a68j.front.Attribute.*;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+
 /**
  * Mode collection, equivalencing and derived modes (a68-parser-modes.cc).
  *
@@ -1054,7 +1058,9 @@ public final class ModeBuilder {
         }
 
         // Check on fields in structured modes f.i. STRUCT (REAL x, INT n, REAL x) is
-        // wrong.
+        // wrong.  Derived modes share the nodes of the fields but have no node of
+        // their own, so the field is reported, and only once.
+        Set<Node> reported = Collections.newSetFromMap(new IdentityHashMap<>());
         for (z = mod.topMoid; z != null; z = z.next) {
             if (z.attribute == STRUCT_SYMBOL && z.equivalentMode == null) {
                 Pack s = z.pack;
@@ -1065,8 +1071,11 @@ public final class ModeBuilder {
                     for (Pack t = s.next; t != null && x; t = t.next) {
                         // TEXTs are interned token texts: pointer comparison as in C.
                         if (s.text == t.text) {
-                            Fmt zs = Fmt.symbol(z.node);
-                            a68.diagnostics.error(z.node, "multiple declaration of field %e", zs);
+                            Node field = s.node != null ? s.node : z.node;
+                            if (field != null && reported.add(field)) {
+                                Fmt zs = Fmt.symbol(field);
+                                a68.diagnostics.error(field, "multiple declaration of field %e", zs);
+                            }
                             while (s.next != null && s.next.text == t.text) {
                                 s = s.next;
                             }
