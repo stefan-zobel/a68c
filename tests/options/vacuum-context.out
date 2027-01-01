@@ -1,0 +1,4 @@
+tests/options/vacuum-context.a68:5:8: error: a vacuum cannot be used in a firm context
+tests/options/vacuum-context.a68:6:13: error: a vacuum cannot be used in a firm context
+tests/options/vacuum-context.a68:7:12: error: a vacuum cannot be used in a weak context
+exit 1

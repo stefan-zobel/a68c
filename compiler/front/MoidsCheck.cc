@@ -622,7 +622,11 @@ void modeCheckCollateral(A68 &a68, Node *p, Soid *x, Soid *y) {
         MoidsMisc::makeSoid(a68, y, STRONG, a68.modes.ERROR, STOP);
       }
     } else {
-      MoidsMisc::makeSoid(a68, y, STRONG, a68.modes.UNDEFINED, STOP);
+      // Without this message an operand or a primary () would reach the
+      // code generator with an undefined mode.
+      Fmt s = Fmt::sort(x->sort);
+      a68.diagnostics->error(p, "a vacuum cannot be used in %e context", s);
+      MoidsMisc::makeSoid(a68, y, STRONG, a68.modes.ERROR, STOP);
     }
   } else {
     if (p->is(UNIT_LIST)) {

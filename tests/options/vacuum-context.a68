@@ -1,0 +1,9 @@
+{ A vacuum is allowed in strong contexts only. }
+begin
+   int i;
+   [] int none = ();
+   i = ();
+   int j = -();
+   int k = ()(1());
+   skip
+end
