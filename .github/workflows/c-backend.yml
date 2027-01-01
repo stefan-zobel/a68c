@@ -67,7 +67,8 @@ jobs:
           cmake -S compiler -B build/a68c $GENERATOR -DCMAKE_BUILD_TYPE=Release \
             -DWHIPPET_DIR=whippet
           cmake --build build/a68c --config Release --parallel 4
-          a68c=$(ls build/a68c/a68c build/a68c/Release/a68c.exe 2>/dev/null | head -1)
+          a68c=build/a68c/a68c
+          if [ -f build/a68c/Release/a68c.exe ]; then a68c=build/a68c/Release/a68c.exe; fi
           echo "A68C=$a68c" >> "$GITHUB_ENV"
       - name: Test
         run: python tools/run_c.py --build build/release tests/ga68/execute/*.a68 tests/ga68/execute/modules/*.a68 tests/c/*.a68
