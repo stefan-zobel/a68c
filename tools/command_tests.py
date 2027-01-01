@@ -234,6 +234,39 @@ def errors(t):
         t.check(f.read() == HELLO, "the source is changed")
 
 
+# Formal holes for C with modes that the compiler does not accept, and a part of its message.
+HOLES = (
+    ('ref Point r = nest C "&v"', "the name of a structure as a C variable or as the result of a C function"),
+    ('ref Point r = nest C "v"', "the name of a structure as a C variable or as the result of a C function"),
+    ('proc ref Point f = nest C "f"', "the name of a structure as a C variable or as the result of a C function"),
+    ('proc (ref ref Point) void f = nest C "f"', "a name of this mode in a formal hole for C"),
+    ('proc (struct (ref int r)) void f = nest C "f"', "a field that is a name in a structure for C"),
+    ('proc (ref struct (Point p, ref Point q)) void f = nest C "f"', "a field that is a name in a structure for C"),
+    ('proc (struct (proc void p)) void f = nest C "f"', "a field that is a procedure in a structure for C"),
+    ('proc (proc (int) int) void f = nest C "f"', "a procedure as a parameter or as the result of a C function"),
+    ('proc proc int f = nest C "f"', "a procedure as a parameter or as the result of a C function"),
+    ('proc (struct (string s)) void f = nest C "f"', "formal hole cannot be of mode"),
+    ('proc (struct ([] int s)) void f = nest C "f"', "formal hole cannot be of mode"),
+    ('proc (union (int, real)) void f = nest C "f"', "formal hole cannot be of mode"),
+    ('proc (ref [] int) void f = nest C "f"', "formal hole cannot be of mode"),
+    ('proc (flex [] int) void f = nest C "f"', "formal hole cannot be of mode"),
+    ('proc ([, ] int) void f = nest C "f"', "formal hole cannot be of mode"),
+    ('proc ([] ref int) void f = nest C "f"', "formal hole cannot be of mode"),
+    ('proc ([] string) void f = nest C "f"', "formal hole cannot be of mode"),
+    ('proc [] [] int f = nest C "f"', "formal hole cannot be of mode"),
+    ('[] int v = nest C "v"', "formal hole cannot be of mode"),
+)
+
+
+def holes(t):
+    for i, (declaration, message) in enumerate(HOLES):
+        t.write(f"hole{i}.a68", f"begin mode Point = struct (int x, y); {declaration}; skip end\n")
+        # The front end reports an error; what the back end lacks has its own status.
+        status = 1 if message.startswith("formal hole") else 3
+        t.compile(f"hole{i}.a68", "-o", f"hole{i}.c", status=status, error=message)
+        t.check(not os.path.exists(os.path.join(t.dir, f"hole{i}.c")), f"C code for '{declaration}'")
+
+
 def moved(t):
     """The compiler and its directory lib in another place."""
     place = os.path.join(t.dir, "my tools")
@@ -266,7 +299,7 @@ def environment(cc):
 
 
 TESTS = (program, levels, c_code, c_files, own_module, collectors, nested_module, bundled_modules, genie, par_threads, errors,
-         moved, help_text)
+         holes, moved, help_text)
 
 
 def main():

@@ -26,6 +26,8 @@ class ForeignC {
   // The C functions for the formal holes of procedure modes.
   Map<Node *, String> callers;
   int symbols = 0;
+  // The numbers of the C structures for the modes of structures.
+  Map<Moid *, String> structures;
   ForeignC(CGen *g);
   // The value of the formal hole P.
   String hole(Node *p);
@@ -46,6 +48,12 @@ class ForeignC {
   int size(Moid *m, Node *at);
   // The C type for values of the mode M, which is neither a name nor a string.
   String ctype(Moid *m, Node *at);
+  // Whether M is the mode of a structure.
+  static bool isStructure(Moid *m);
+  // The number N of the C structure c_struct_N for the structures of mode
+  // M. It is declared if it is not yet, together with the functions
+  // foreign_pack_N and foreign_unpack_N that copy the fields.
+  String structure(Moid *m, Node *at);
 };
 
 }  // namespace a68c

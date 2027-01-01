@@ -151,7 +151,9 @@ def main():
                 names += [n for n in x.read().splitlines() if n]
         else:
             names.append(f)
-    files = [relative(f) for f in names]
+    # What only the compiler in C++ has is left out.
+    only = [f for f in names if os.path.basename(f) in run_c.NOT_IN_JAVA]
+    files = [relative(f) for f in names if f not in only]
     same, crashes, missing, different = 0, [], [], []
     with ThreadPoolExecutor(a.j) as pool:
         for f, result in pool.map(lambda f: compare(a, f), files):
@@ -170,6 +172,8 @@ def main():
     if missing:
         print(f"{len(missing)} programs have no result of the compiler in Java (give --classpath): "
               + " ".join(missing[:5]))
+    if only:
+        print(f"{len(only)} programs are left out, the compiler in Java does not have what they use")
     print(f"{same} of {len(files)} the same, {len(different)} different")
     sys.exit(1 if different else 0)
 

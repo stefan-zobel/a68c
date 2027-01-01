@@ -1,0 +1,98 @@
+{ Formal holes for C with structures: functions and variables of
+  nest-c-structs.c. }
+begin
+   proc line = (string s) void: puts (s + "'n");
+   proc num = (int i) string: whole (i, 0);
+
+   mode Point = struct (int x, y);
+   mode Mixed = struct (short int a, bool b, long real c, int d, short short int e, real f, long int g,
+                        bits h, short short bits i, long bits j, short bits k, char l);
+   mode Segment = struct (Point first, long real weight, Point second);
+   mode Nested = struct (short short int tag, Segment s, bool last);
+   proc show = (Point p) string: "(" + num (x of p) + ", " + num (y of p) + ")";
+
+   { Structures as values: parameters and results. }
+   proc (Point) Point swap = nest C "ns_swap";
+   proc (Point, int, Point) int area = nest C "ns_area";
+   Point p := (3, 4);
+   line ("swap " + show (swap (p)) + " " + show (swap (swap (p))) + " " + show (swap ((1, 2))));
+   line ("area " + num (area ((1, 1), 2, p)));
+
+   { Fields of all plain modes. }
+   proc (Mixed) long real sum = nest C "ns_sum";
+   proc (int) Mixed make = nest C "ns_make";
+   Mixed m := make (3);
+   line ("fields " + num (LENG a of m) + " " + (b of m | "T" | "F") + " " + fixed (c of m, 0, 2) + " "
+         + num (d of m) + " " + num (LENG LENG e of m) + " " + fixed (f of m, 0, 2) + " "
+         + whole (g of m, 0));
+   line ("bits " + whole (ABS (NOT h of m), 0) + " " + num (ABS LENG LENG i of m) + " "
+         + (j of m = NOT long 2r11 | "ok" | "wrong") + " " + num (ABS LENG k of m) + " " + l of m);
+   Mixed small = (SHORTEN 1, true, long 0.5, 2, SHORTEN SHORTEN 3, 4.0, long 5, 16r6, SHORTEN SHORTEN 16r7,
+                  long 16r8, SHORTEN 16r9, REPR 10);
+   line ("sum " + fixed (sum (small), 0, 2) + " " + (sum (m) = sum (make (3)) | "same" | "other"));
+
+   { Structures in structures. }
+   proc (Segment) long real length = nest C "ns_length";
+   proc (Segment, int) Nested wrap = nest C "ns_nest";
+   Segment s := ((1, 2), long 2.5, (4, 6));
+   line ("length " + fixed (length (s), 0, 2) + " " + fixed (length (((0, 0), long 1.0, p)), 0, 1));
+   Nested n = wrap (s, 5);
+   line ("nested " + num (LENG LENG tag of n) + " " + show (first of s of n) + " " + fixed (weight of s of n, 0, 1)
+         + " " + show (second of s of n) + " " + (last of n | "T" | "F") + (last of wrap (s, -1) | "T" | "F"));
+
+   { Names of structures: C changes the fields. }
+   proc (ref Point, int) void scale = nest C "ns_scale";
+   proc (ref Point) bool is_null = nest C "ns_is_null";
+   proc (ref Mixed) int bump = nest C "ns_bump";
+   proc (ref Segment, ref int) ref int turn = nest C "ns_turn";
+   proc (ref Point) string text = nest C "ns_text";
+   proc (ref Point, Point) Point move = nest C "ns_move";
+   scale (p, 10);
+   line ("scale " + show (p) + " " + (is_null (nil) | "T" | "F") + (is_null (p) | "T" | "F"));
+   scale (nil, 2);
+   line ("bump " + num (bump (m)) + " " + num (LENG a of m) + " " + (b of m | "T" | "F") + " "
+         + fixed (c of m, 0, 1) + " " + num (LENG LENG e of m) + " " + whole (g of m, 0) + " " + l of m);
+   int turns := 0;
+   ref int t = turn (s, turns);
+   t +:= 10;
+   line ("turn " + show (first of s) + " " + fixed (weight of s, 0, 1) + " " + show (second of s) + " "
+         + num (turns));
+   scale (first of s, 2);
+   [1:3] Point ps := ((1, 2), (3, 4), (5, 6));
+   scale (ps[2], 3);
+   ref Point h = heap Point := (2, 5);
+   scale (h, 7);
+   line ("parts " + show (first of s) + " " + show (ps[1]) + show (ps[2]) + show (ps[3]) + " " + show (h));
+   Point digits := (4, 2);
+   line ("text " + text (digits) + " " + show (digits));
+   Point before = move (p, (1, 2));
+   line ("move " + show (before) + " " + show (p));
+
+   { C variables: the value they have when the declaration is elaborated. }
+   Point origin = nest C "ns_origin";
+   Segment unit = nest C "ns_unit";
+   line ("variables " + show (origin) + " " + show (first of unit) + " " + fixed (weight of unit, 0, 1) + " "
+         + show (second of unit));
+
+   { Operators and procedures as values. }
+   op (Point) Point SWAP = nest C "ns_swap";
+   proc twice = (proc (Point) Point f, Point q) Point: f (f (q));
+   proc (Point) Point f := swap;
+   line ("values " + show (SWAP origin) + " " + show (twice (swap, origin)) + " " + show (f (origin)) + " "
+         + show (twice (nest C "ns_swap", (8, 9))));
+
+   { Structures while the collector works. }
+   mode Node = struct (Point p, ref Node next);
+   ref Node list := nil;
+   for k to 20000 do
+      Point q := swap ((k, -k));
+      scale (q, 2);
+      list := heap Node := (move (q, (1, 1)), (k MOD 1000 = 1 | nil | list));
+      if x of q /= 1 - 2 * k OR y of q /= 2 * k + 1 then line ("wrong move") fi;
+      Nested deep = wrap (((k, 1), long 1.0, (2, k)), k);
+      if x of second of s of deep /= k OR y of first of s of deep /= k then line ("wrong nest") fi
+   od;
+   int total := 0;
+   while ref Node (list) isnt nil do total +:= x of p of list - y of p of list; list := next of list od;
+   line ("list " + num (total))
+end

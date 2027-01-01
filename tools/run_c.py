@@ -42,6 +42,8 @@ import modtest
 import run_jvm
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# These use what only the compiler in C++ has: structures in formal holes for C.
+NOT_IN_JAVA = ("nest-c-structs.a68",)
 
 
 def accept_rounding(f, out, platform=sys.platform):
@@ -346,6 +348,8 @@ def main():
             return None
         if sys.platform == "win32" and os.path.basename(f) in run_jvm.NOT_ON_WINDOWS:
             return f, "skipped", "not on Windows"
+        if compiler.java and os.path.basename(f) in NOT_IN_JAVA:
+            return f, "skipped", "not with the compiler in Java"
         exe, status, reason = build(f)
         if native.get("messages") and f in rejected:
             rc, err = rejected[f]

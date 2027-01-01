@@ -45,6 +45,8 @@ A hole of a procedure mode is a C function with these types:
 | `ref` to `int`, `bits`, `char`, `real` or a longer one of them | a pointer to the C type; `nil` is a null pointer |
 | `string` (parameter) | three parameters: `uint32_t *s, size_t length, size_t stride` |
 | `string` (result) | two parameters at the end: `uint32_t **result, size_t *length` |
+| `struct (...)` | the C structure with the same fields in the same order, passed and returned by value |
+| `ref struct (...)` (parameter) | a pointer to such a C structure; `nil` is a null pointer |
 
 `long int` has 64 bits on every system. The C type `long` has only 32 bits on
 Windows, so write `int64_t` or `long long` in C.
@@ -61,10 +63,34 @@ from `malloc` stays allocated unless the C code frees it later.
 A procedure or operator that is declared with a hole is called directly,
 without a procedure value. It can also be used as a value.
 
+## Structures
+
+```
+mode Point = struct (int x, y);
+proc (Point) Point mirror = nest C "mirror";
+proc (ref Point, int) void scale = nest C "scale";
+```
+
+```c
+struct point { int x, y; };
+struct point mirror(struct point p);
+void scale(struct point *p, int factor);
+```
+
+The fields can have the modes of the first rows of the table, from `bool` to
+`long real`, and can be structures of such fields themselves. The C structure
+must declare the same fields in the same order; the C compiler then lays it out
+as it does for the C code, with the same gaps between the fields.
+
+A structure is always copied, because a68c stores it in another way than C
+does. For a parameter of a mode `ref struct (...)` the C function gets a
+pointer to a copy, and when it returns all fields are copied back to the
+structure that the name refers to. The pointer is not valid after that.
+
 ## Variables
 
 - `int n = nest C "n"` is the value that the C variable has when the
-  declaration is elaborated.
+  declaration is elaborated. This also works for a structure.
 - `ref int n = nest C "&n"` is the name of the variable: it can be assigned to,
   and it sees what C stores there.
 - `ref int p = nest C "p"` is the name of what the C pointer `p` points to when
@@ -81,7 +107,14 @@ without a procedure value. It can also be used as a value.
 
 ## Not supported
 
-The compiler reports these: procedures as parameters or results, structures,
-`string` in other places than the ones above, and `ref` to `bool`, to the short
-modes, to structures and to names. Rows are not possible, as ga68 allows no
-such formal holes.
+The compiler reports these:
+
+- procedures as parameters or results;
+- `ref` to `bool`, to the short modes and to names;
+- a name of a structure as a result or as a C variable (`nest C "&v"` with a
+  mode `ref struct (...)`);
+- fields that are names, procedures, strings, rows or united values;
+- `string` in other places than the ones above;
+- united modes.
+
+Rows are not possible yet. ga68 passes structures in the same way.
