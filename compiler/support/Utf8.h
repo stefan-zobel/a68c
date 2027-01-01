@@ -23,6 +23,9 @@ void encode(int c, std::string &out);
 // The characters TEXT in UTF-8.
 String encode(const List<int> &text);
 
+// The text S, whose bytes are characters (ISO-8859-1), in UTF-8.
+String fromLatin1(const String &s);
+
 }  // namespace Utf8
 
 }  // namespace a68c

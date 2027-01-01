@@ -19,8 +19,22 @@ namespace a68c {
 // generated.
 class Facts {
  public:
-  Gen *g;
-  Routine *programRoutine;
+  // The parts of a format text (see GenFormats): the text for the module
+  // Genie_Formats, and its dynamic parts, which yield INT and FORMAT.
+  struct FormatParts {
+    String text_;
+    List<Node *> ints_;
+    List<Node *> formats_;
+
+    // The text, in UTF-8.
+    String text() const { return text_; }
+    const List<Node *> &ints() const { return ints_; }
+    const List<Node *> &formats() const { return formats_; }
+    bool isDynamic() const { return !ints_.isEmpty() || !formats_.isEmpty(); }
+  };
+
+  Gen *g = nullptr;
+  Routine *programRoutine = nullptr;
   // Analyse the particular program or the module of A68, which was parsed without errors.
   Facts(A68 &a68, String sourceFile);
   Routine *program();
@@ -85,15 +99,15 @@ class Facts {
   // The rewrite of each source file of a program for Algol 68 Genie (-fgenie),
   // which leaves the format texts to the front end, or null if the class of the
   static Node *strip(Node *p);
-  static void arguments(Node *p, List<Node *> &out);
+  static void arguments(Node *p, const List<Node *> &out);
   // The arguments of a call in their order, null for one that is left out.
-  static void argumentSlots(Node *p, List<Node *> &out);
+  static void argumentSlots(Node *p, const List<Node *> &out);
   static List<Tag *> parameters(Node *routineText);
-  static void phrases(Node *p, List<Node *> &out);
+  static void phrases(Node *p, const List<Node *> &out);
   // The labels in the LABEL subtree P.
   static List<Tag *> labels(Node *p);
   static bool isDeclaration(Node *p);
-  static void definitions(Node *p, List<Node *> &out);
+  static void definitions(Node *p, const List<Node *> &out);
   // Whether the value of P is new, or held by an identity, so that it need not be copied.
   bool needsNoCopy(Node *p);
   // Whether the value of P is new, so that nothing else can hold it.
@@ -103,27 +117,13 @@ class Facts {
   // Whether the SLICE P selects one element.
   bool isElement(Node *p);
   // The subscripts of an indexer P; false if there are trimmers.
-  static bool subscripts(Node *p, List<Node *> &out);
+  static bool subscripts(Node *p, const List<Node *> &out);
   // The subscripts (UNIT) and trimmers (TRIMMER) of an indexer.
-  static void indexerItems(Node *p, List<Node *> &out);
+  static void indexerItems(Node *p, const List<Node *> &out);
   // The number of the mode M in united values.
   int unionTag(Moid *m);
   // The pairs {SPECIFIER, UNIT} of a conformity clause below P.
-  static void specifiedUnits(Node *p, List<List<Node *>> &out);
-  // The parts of a format text (see GenFormats): the text for the module
-  // Genie_Formats, and its dynamic parts, which yield INT and FORMAT.
-  struct FormatParts {
-    String text_;
-    List<Node *> ints_;
-    List<Node *> formats_;
-
-    // The text, in UTF-8.
-    String text() const { return text_; }
-    const List<Node *> &ints() const { return ints_; }
-    const List<Node *> &formats() const { return formats_; }
-    bool isDynamic() const { return !ints_.isEmpty() || !formats_.isEmpty(); }
-  };
-
+  static void specifiedUnits(Node *p, const List<List<Node *>> &out);
   FormatParts *formatParts(Node *formatText);
   // The procedure of Genie_Formats that makes a format of PARTS, or null without access to the module.
   static Tag *formatProcedure(Node *formatText, FormatParts *parts);

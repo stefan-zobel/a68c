@@ -200,12 +200,12 @@ Node *Facts::strip(Node *p) {
   return GenUnits::strip(p);
 }
 
-void Facts::arguments(Node *p, List<Node *> &out) {
+void Facts::arguments(Node *p, const List<Node *> &out) {
   GenUnits::collectArguments(p, out);
 }
 
 // The arguments of a call in their order, null for one that is left out.
-void Facts::argumentSlots(Node *p, List<Node *> &out) {
+void Facts::argumentSlots(Node *p, const List<Node *> &out) {
   GenUnits::collectArgumentSlots(p, out);
 }
 
@@ -213,7 +213,7 @@ List<Tag *> Facts::parameters(Node *routineText) {
   return GenUnits::parameters(routineText);
 }
 
-void Facts::phrases(Node *p, List<Node *> &out) {
+void Facts::phrases(Node *p, const List<Node *> &out) {
   GenClauses::phrases(p, out);
 }
 
@@ -227,7 +227,7 @@ bool Facts::isDeclaration(Node *p) {
   return GenClauses::isDeclaration(p);
 }
 
-void Facts::definitions(Node *p, List<Node *> &out) {
+void Facts::definitions(Node *p, const List<Node *> &out) {
   GenDecls::definitions(p, out);
 }
 
@@ -252,12 +252,12 @@ bool Facts::isElement(Node *p) {
 }
 
 // The subscripts of an indexer P; false if there are trimmers.
-bool Facts::subscripts(Node *p, List<Node *> &out) {
+bool Facts::subscripts(Node *p, const List<Node *> &out) {
   return GenRows::subscripts(p, out);
 }
 
 // The subscripts (UNIT) and trimmers (TRIMMER) of an indexer.
-void Facts::indexerItems(Node *p, List<Node *> &out) {
+void Facts::indexerItems(Node *p, const List<Node *> &out) {
   GenRows::indexerItems(p, out);
 }
 
@@ -267,7 +267,7 @@ int Facts::unionTag(Moid *m) {
 }
 
 // The pairs {SPECIFIER, UNIT} of a conformity clause below P.
-void Facts::specifiedUnits(Node *p, List<List<Node *>> &out) {
+void Facts::specifiedUnits(Node *p, const List<List<Node *>> &out) {
   GenClauses::specifiedUnits(p, out);
 }
 

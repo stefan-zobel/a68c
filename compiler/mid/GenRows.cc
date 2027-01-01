@@ -131,8 +131,8 @@ const List<BoundPair *> *declarerBounds(Gen *g, Node *declarer, Moid *m) {
   int expected = pairs(g, m, 0);
   if (bounds->size() != expected) {
     if (check()) {
-      throw InternalError(String("generator: ") + bounds->size() + " bounds pairs collected, " + expected +
-                          " expected");
+      throw InternalError(String("generator: ")
+                          << bounds->size() << " bounds pairs collected, " << expected << " expected");
     }
     return nullptr;
   }
@@ -153,7 +153,7 @@ bool isElementAccess(Gen *g, Node *p) {
   return subs.size() == rowMode->dim;
 }
 
-void indexerItems(Node *p, List<Node *> &out) {
+void indexerItems(Node *p, const List<Node *> &out) {
   for (Node *q = p->sub; q != nullptr; q = q->next) {
     switch (q->attribute) {
       case Attribute::UNIT:
@@ -165,7 +165,7 @@ void indexerItems(Node *p, List<Node *> &out) {
   }
 }
 
-bool subscripts(Node *p, List<Node *> &out) {
+bool subscripts(Node *p, const List<Node *> &out) {
   for (Node *q = p->sub; q != nullptr; q = q->next) {
     switch (q->attribute) {
       case Attribute::UNIT: out.add(q); break;

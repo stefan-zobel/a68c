@@ -16,10 +16,10 @@ using enum JType::Kind;
 
 namespace Capture {
 
-static void walk(Gen *g, Node *p, Routine *cur, List<Use *> &uses, bool top);
-static void valueUnits(Gen *g, const List<Node *> &units, Moid *want, Routine *in, List<Use *> &uses);
-static void declarerUses(Tag *t, Routine *in, List<Use *> &uses, Set<Tag *> &visiting);
-static void tagsIn(Node *p, Routine *in, List<Use *> &uses, Set<Tag *> &visiting);
+static void walk(Gen *g, Node *p, Routine *cur, const List<Use *> &uses, bool top);
+static void valueUnits(Gen *g, const List<Node *> &units, Moid *want, Routine *in, const List<Use *> &uses);
+static void declarerUses(Tag *t, Routine *in, const List<Use *> &uses, const Set<Tag *> &visiting);
+static void tagsIn(Node *p, Routine *in, const List<Use *> &uses, const Set<Tag *> &visiting);
 static bool keepsTop(Node *p, bool top);
 static void addValueConst(Gen *g, Tag *t);
 
@@ -40,7 +40,7 @@ void analyse(Gen *g, Node *top, Routine *program) {
 // because its jump handler starts with an empty stack (docs/BACKEND.md section
 // 8). A serial clause with labels in another position is compiled as a
 // separate method without parameters (a pseudo-routine) and called there.
-static void walk(Gen *g, Node *p, Routine *cur, List<Use *> &uses, bool top) {
+static void walk(Gen *g, Node *p, Routine *cur, const List<Use *> &uses, bool top) {
   for (; p != nullptr; p = p->next) {
     Routine *in = cur;
     if (p->attribute == Attribute::POSTLUDE_PART && p->sub != nullptr && p->sub->next != nullptr) {
@@ -49,7 +49,7 @@ static void walk(Gen *g, Node *p, Routine *cur, List<Use *> &uses, bool top) {
       // part: a method of its own, called with the frame of the
       // module (Gen#emitModuleAccess).
       Node *serial = p->sub->next;
-      Routine *r = new Gen::Routine(g->routines.size(), serial, cur, String("r") + g->routines.size());
+      Routine *r = new Gen::Routine(g->routines.size(), serial, cur, String("r") << g->routines.size());
       r->want = g->a68.modes.VOID;
       g->routines.add(r);
       g->routineOf.put(serial, r);
@@ -60,7 +60,7 @@ static void walk(Gen *g, Node *p, Routine *cur, List<Use *> &uses, bool top) {
       continue;
     }
     if (!top && p->attribute == Attribute::SERIAL_CLAUSE && hasLabels(p)) {
-      in = new Gen::Routine(g->routines.size(), p, cur, String("r") + g->routines.size());
+      in = new Gen::Routine(g->routines.size(), p, cur, String("r") << g->routines.size());
       g->routines.add(in);
       g->routineOf.put(p, in);
       if (p->symbolTable != nullptr) {
@@ -84,7 +84,7 @@ static void walk(Gen *g, Node *p, Routine *cur, List<Use *> &uses, bool top) {
       }
     }
     if (p->tag != nullptr) {
-      uses.add(new Use(p->tag, in));
+      uses.add(new Use{p->tag, in});
     }
     if (p->attribute == Attribute::INDICANT) {
       Set<Tag *> visiting;
@@ -137,12 +137,12 @@ static void walk(Gen *g, Node *p, Routine *cur, List<Use *> &uses, bool top) {
       List<Node *> units;
       GenUnits::collectArguments(p->sub->next->sub, units);
       for (Node *u : units) {
-        Routine *r = new Gen::Routine(g->routines.size(), u, in, String("r") + g->routines.size());
+        Routine *r = new Gen::Routine(g->routines.size(), u, in, String("r") << g->routines.size());
         r->parUnit = true;
         g->routines.add(r);
         g->routineOf.put(u, r);
         if (u->tag != nullptr) {
-          uses.add(new Use(u->tag, r));
+          uses.add(new Use{u->tag, r});
         }
         walk(g, u->sub, r, uses, true);
       }
@@ -157,7 +157,7 @@ static void walk(Gen *g, Node *p, Routine *cur, List<Use *> &uses, bool top) {
       continue;
     }
     if (p->attribute == Attribute::ROUTINE_TEXT) {
-      Routine *r = new Gen::Routine(g->routines.size(), p, cur, String("r") + g->routines.size());
+      Routine *r = new Gen::Routine(g->routines.size(), p, cur, String("r") << g->routines.size());
       g->routines.add(r);
       g->routineOf.put(p, r);
       walk(g, p->sub, r, uses, true);
@@ -168,9 +168,9 @@ static void walk(Gen *g, Node *p, Routine *cur, List<Use *> &uses, bool top) {
 }
 
 // The methods of the dynamic parts UNITS of a format text in IN, yielding WANT.
-static void valueUnits(Gen *g, const List<Node *> &units, Moid *want, Routine *in, List<Use *> &uses) {
+static void valueUnits(Gen *g, const List<Node *> &units, Moid *want, Routine *in, const List<Use *> &uses) {
   for (Node *u : units) {
-    Routine *r = new Gen::Routine(g->routines.size(), u, in, String("r") + g->routines.size());
+    Routine *r = new Gen::Routine(g->routines.size(), u, in, String("r") << g->routines.size());
     r->valueUnit = true;
     r->want = want;
     g->routines.add(r);
@@ -179,7 +179,7 @@ static void valueUnits(Gen *g, const List<Node *> &units, Moid *want, Routine *i
       g->tableOwner.putIfAbsent(u->symbolTable, r);
     }
     if (u->tag != nullptr) {
-      uses.add(new Use(u->tag, r));
+      uses.add(new Use{u->tag, r});
     }
     walk(g, u->sub, r, uses, true);
   }
@@ -192,7 +192,7 @@ static void valueUnits(Gen *g, const List<Node *> &units, Moid *want, Routine *i
 // the indicants in that declarer count too; each indicant once
 // (VISITING).  Routine texts in the declarer are not followed: their
 // uses are recorded where they are.
-static void declarerUses(Tag *t, Routine *in, List<Use *> &uses, Set<Tag *> &visiting) {
+static void declarerUses(Tag *t, Routine *in, const List<Use *> &uses, const Set<Tag *> &visiting) {
   if (t == nullptr || t->node == nullptr || t->type == nullptr || !t->type->hasRows || !visiting.add(t) ||
       t->node->next == nullptr || t->node->next->next == nullptr) {
     return;
@@ -200,14 +200,14 @@ static void declarerUses(Tag *t, Routine *in, List<Use *> &uses, Set<Tag *> &vis
   tagsIn(t->node->next->next, in, uses, visiting);
 }
 
-static void tagsIn(Node *p, Routine *in, List<Use *> &uses, Set<Tag *> &visiting) {
+static void tagsIn(Node *p, Routine *in, const List<Use *> &uses, const Set<Tag *> &visiting) {
   if (p->attribute == Attribute::ROUTINE_TEXT) {
     return;
   }
   if (p->attribute == Attribute::INDICANT) {
     declarerUses(p->tag, in, uses, visiting);
   } else if (p->tag != nullptr) {
-    uses.add(new Use(p->tag, in));
+    uses.add(new Use{p->tag, in});
   }
   for (Node *q = p->sub; q != nullptr; q = q->next) {
     tagsIn(q, in, uses, visiting);

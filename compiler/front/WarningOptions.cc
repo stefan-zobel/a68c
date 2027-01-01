@@ -49,7 +49,7 @@ String apply(Options &options, const List<String> &args) {
         hidden = 2;
       } else {
         // The message of ga68, with its spelling of the option.
-        return "argument '" + level + "' to '-Whidden-declaration' not recognized";
+        return String("argument '") << level << String("' to '-Whidden-declaration' not recognized");
       }
       continue;
     }
@@ -76,7 +76,7 @@ String apply(Options &options, const List<String> &args) {
     } else if (name.equals("hidden-declarations")) {
       hidden = on ? 1 : 0;
     } else {
-      return "unrecognized command-line option '" + arg + "'";
+      return String("unrecognized command-line option '") << arg << String("'");
     }
   }
   set(options, Warn::SCOPE, named.getOrDefault(Warn::SCOPE, false));

@@ -57,10 +57,11 @@ static Value widened(const Value &v, JType f, JType t) {
 // Genie has multiple precision there). A long text is shortened to its
 // first 20 digits.
 static CompileError tooLarge(Gen *g, Node *d, String x, Moid *m) {
-  String text = x.length() > 24 ? x.substring(0, 20) + "..." : x;
-  return CompileError(d, String("the denotation ") + text + " does not fit into '" +
-                             MoidsToString::moidToString(g->a68, m, Parser::MOID_ERROR_WIDTH, nullptr) +
-                             "', which has 64 bits in a68j");
+  String text = x.length() > 24 ? x.substring(0, 20) << "..." : x;
+  return CompileError(d, String("the denotation ")
+                             << text << " does not fit into '"
+                             << MoidsToString::moidToString(g->a68, m, Parser::MOID_ERROR_WIDTH, nullptr)
+                             << "', which has 64 bits in a68j");
 }
 
 // P without the wrappers and widenings above it (single sons only).
@@ -235,7 +236,7 @@ Value widenedDenotation(Gen *g, Node *p) {
       }
       x = x.replace('\\', 'e').replace('E', 'e');
       if (x.startsWith(".")) {
-        x = String("0") + x;
+        x = String("0") << x;
       }
       double v = std::strtod(x.str().c_str(), nullptr);
       return Value::ofDouble(negate ? -v : v);

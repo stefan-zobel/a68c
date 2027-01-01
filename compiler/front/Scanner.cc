@@ -137,15 +137,15 @@ void Scanner::ensureScanBuf(int size) {
 // read_source_file: read FILENAME and make the internal copy.
 bool Scanner::readSourceFile(String filename) {
   if (!Files::isValidName(filename) || !Files::exists(filename)) {
-    diag->fatal("could not open source file " + filename);
+    diag->fatal(String("could not open source file ") << filename);
   }
   if (Files::isDirectory(filename)) {
-    diag->fatal("specified file " + filename + " is a directory");
+    diag->fatal(String("specified file ") << filename << " is a directory");
   }
   a68.job.fileSourceName = filename;
   String buffer;
   if (!Files::readAllBytes(filename, buffer)) {
-    diag->fatal("could not open source file " + filename);
+    diag->fatal(String("could not open source file ") << filename);
   }
   // a68j: -fgenie and -fformats rewrite the text first (A68::sourceFilter).
   SourceFilter::Result filteredResult;
@@ -167,7 +167,8 @@ bool Scanner::readSourceFile(String filename) {
   refL = appendEnviron(upper() ? UPPER_PRELUDE_START : SUPPER_PRELUDE_START, refL, "prelude");
   // a68j: the access clause of -fgenie.
   if (opts.genie) {
-    refL = appendEnviron(List<String>{String("ACCESS ") + opts.genieModules + String(" (")}, refL, "prelude");
+    refL =
+        appendEnviron(List<String>{String("ACCESS ") << opts.genieModules << String(" (")}, refL, "prelude");
   }
   Line *beforeFile = refL;
 
@@ -551,9 +552,9 @@ String Scanner::relpath(String p1, String p2, String fn) {
   // one in the home directory, and a ~ elsewhere is an ordinary
   // character.
   if (opts.genie && p2.startsWith("~")) {
-    return lrealpath(homeDirectory() + p2.substring(1) + String("/") + fn);
+    return lrealpath(homeDirectory() << p2.substring(1) << String("/") << fn);
   }
-  String q = windowsLongNames(p1 + String("/") + p2) + String("/") + fn;
+  String q = windowsLongNames(p1 << String("/") << p2) << String("/") << fn;
   // Home directory shortcut ~ is a shell extension.
   // Sic: any ~ in the path makes the file not found, also one in the
   // name of a directory (docs/ga68-bug-reports.md, entry 27). a68j:
@@ -919,7 +920,7 @@ String Scanner::pragment(Attribute type) {
   }
 
   sb[charsInBuf - termSLength] = NULL_CHAR;
-  return termS + CType::cString(sb, 0) + termS;
+  return termS << CType::cString(sb, 0) << termS;
 }
 
 // ADD_ONE_CHAR, growing the buffer if needed; returns the (possibly new) buffer.
@@ -1567,7 +1568,7 @@ void Scanner::tokeniseSource(int level, bool inFormat) {
               commentLpr = nlpr;
             } else {
               // Sic: "n\n" in the original.
-              commentLpr = commentLpr + String("n\n") + nlpr;
+              commentLpr = commentLpr << String("n\n") << nlpr;
             }
             commentLprt = att;
             commentLprl = startL;
@@ -1579,7 +1580,7 @@ void Scanner::tokeniseSource(int level, bool inFormat) {
             if (pragmatLpr == nullptr || pragmatLpr.isEmpty()) {
               pragmatLpr = nlpr;
             } else {
-              pragmatLpr = pragmatLpr + String(" ") + nlpr;
+              pragmatLpr = pragmatLpr << String(" ") << nlpr;
             }
             pragmatLprt = att;
             pragmatLprl = startL;
@@ -1763,7 +1764,7 @@ Node *Scanner::insertToken(Node *p, Attribute att, String symbol) {
 
 // a68_lexical_analyser: tokenise the source file and build the initial
 // syntax tree (a linear list of tokens starting at a68.job.topNode).
-Scanner::Result Scanner::lexicalAnalyser(String filename) {
+Scanner::Scanner::Result Scanner::lexicalAnalyser(String filename) {
   // Read the source file into lines.
   readSourceFile(filename);
 

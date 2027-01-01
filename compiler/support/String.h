@@ -9,10 +9,12 @@
 #include <cstddef>
 #include <cstring>
 #include <functional>
+#include <ios>
 #include <initializer_list>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -135,6 +137,14 @@ class String {
     }
     return String(r);
   }
+  // The text N times.
+  String repeat(int n) const {
+    std::string r;
+    for (int i = 0; i < n; i++) {
+      r.append(data, len);
+    }
+    return String(r);
+  }
   // The text without white space at its ends.
   String trim() const {
     int b = 0, e = len;
@@ -229,6 +239,39 @@ inline int parseInt(const String &s, bool &ok);
 }  // namespace Integer
 
 namespace Long {
+// The decimal number S; OK is false if it is none or does not fit.
+inline long long parseLong(const String &s, bool &ok) {
+  unsigned long long v = 0;
+  int i = 0;
+  bool negative = false;
+  ok = false;
+  if (s.length() > 0 && (s.charAt(0) == '-' || s.charAt(0) == '+')) {
+    negative = s.charAt(0) == '-';
+    i = 1;
+  }
+  if (i >= s.length()) {
+    return 0;
+  }
+  const unsigned long long limit = 1ULL << 63;
+  for (; i < s.length(); i++) {
+    jchar c = s.charAt(i);
+    if (c < '0' || c > '9' || v > (limit - (c - '0')) / 10) {
+      return 0;
+    }
+    v = v * 10 + (c - '0');
+  }
+  if (v == limit && !negative) {
+    return 0;
+  }
+  ok = true;
+  return static_cast<long long>(negative ? 0ULL - v : v);
+}
+
+// The decimal number S, which is one that fits.
+inline long long parseLong(const String &s) {
+  bool ok;
+  return parseLong(s, ok);
+}
 // The decimal text of V as an unsigned number.
 inline std::string toUnsignedString(long long v) {
   return std::to_string(static_cast<unsigned long long>(v));
@@ -240,18 +283,26 @@ inline int compareUnsigned(long long a, long long b) {
 }
 }  // namespace Long
 
-// Concatenation, as + on strings in Java.
+// The text of a value, as String.valueOf of Java.
 template <typename T>
-inline String operator+(const String &a, const T &b) {
+inline String valueOf(const T &v) {
+  return String(textOf(v));
+}
+
+// Concatenation, as + on strings in Java.  The operator is <<, because its
+// operands are evaluated from left to right, as those of + in Java; the
+// order of the operands of + is not specified in C++.  The generated code
+// depends on that order where the operands make variables or write lines.
+template <typename T>
+inline String operator<<(const String &a, const T &b) {
   return String(textOf(a) + textOf(b));
 }
-inline String operator+(const char *a, const String &b) {
-  return String(textOf(a) + textOf(b));
-}
-inline String operator+(jchar a, const String &b) {
-  return String(textOf(a) + textOf(b));
-}
-inline String operator+(char a, const String &b) {
+class StringBuilder;
+template <typename T>
+  requires(!std::is_same_v<T, String> && !std::is_same_v<T, StringBuilder> &&
+           !std::is_base_of_v<std::ios_base, T> &&
+           std::is_convertible_v<decltype(textOf(std::declval<const T &>())), std::string>)
+inline String operator<<(const T &a, const String &b) {
   return String(textOf(a) + textOf(b));
 }
 
@@ -302,7 +353,7 @@ inline int Integer::parseInt(const String &s, bool &ok) {
 
 template <typename T>
 inline String &operator+=(String &a, const T &b) {
-  a = a + b;
+  a = a << b;
   return a;
 }
 
@@ -360,8 +411,21 @@ class StringBuilder {
 inline std::string textOf(const StringBuilder &b) {
   return b.str();
 }
+template <typename T>
+inline String operator<<(const StringBuilder &a, const T &b) {
+  return String(textOf(a) + textOf(b));
+}
 
 namespace detail {
+// The value that stands for "no value": null where the type has one.
+template <typename V>
+inline V absent() {
+  if constexpr (std::is_constructible_v<V, std::nullptr_t>) {
+    return V(nullptr);
+  } else {
+    return V();
+  }
+}
 inline bool sameItem(const String &a, const String &b) {
   return StringEq()(a, b);
 }
@@ -371,13 +435,18 @@ inline bool sameItem(const U &a, const U &b) {
 }
 }  // namespace detail
 
+template <typename T>
+class Iterator;
+
 // A list, with the methods of Java's List.
 template <typename T>
 class List {
  public:
-  using iterator = typename std::vector<T>::iterator;
+  using iter = typename std::vector<T>::iterator;
 
   List() : v(std::make_shared<std::vector<T>>()) {}
+  // No list (null).
+  List(std::nullptr_t) {}
   List(std::initializer_list<T> init) : v(std::make_shared<std::vector<T>>(init)) {}
   // A list of N elements T().
   explicit List(int n) : v(std::make_shared<std::vector<T>>(n)) {}
@@ -399,6 +468,8 @@ class List {
   T &get(int i) const { return v->at(i); }
   void set(int i, const T &x) const { v->at(i) = x; }
   int size() const { return static_cast<int>(v->size()); }
+  // The number of elements, for a list that stands for an array.
+  int length() const { return static_cast<int>(v->size()); }
   bool isEmpty() const { return v->empty(); }
   void clear() const { v->clear(); }
   T removeAt(int i) const {
@@ -437,15 +508,57 @@ class List {
     return r;
   }
 
-  iterator begin() const { return v->begin(); }
-  iterator end() const { return v->end(); }
+  iter begin() const { return v->begin(); }
+  iter end() const { return v->end(); }
+  // The elements one after the other, as Java's Iterator.
+  Iterator<T> iterator() const;
   T &operator[](int i) const { return v->at(i); }
   // Whether O is the same list object.
   bool same(const List<T> &o) const { return v == o.v; }
+  bool operator==(std::nullptr_t) const { return v == nullptr; }
+  bool operator!=(std::nullptr_t) const { return v != nullptr; }
+  // F for every element.
+  template <typename F>
+  void forEach(F f) const {
+    for (const T &x : copy()) {
+      f(x);
+    }
+  }
 
  private:
   std::shared_ptr<std::vector<T>> v;
 };
+
+// The texts L with SEP between them.
+inline String join(const String &sep, const List<String> &l) {
+  std::string r;
+  for (int i = 0; i < l.size(); i++) {
+    if (i > 0) {
+      r += sep.str();
+    }
+    r += textOf(l.get(i));
+  }
+  return String(r);
+}
+
+// The elements of a list one after the other.  A copy continues where the
+// original is.
+template <typename T>
+class Iterator {
+ public:
+  explicit Iterator(const List<T> &list) : list(list), at(std::make_shared<int>(0)) {}
+  bool hasNext() const { return *at < list.size(); }
+  T next() const { return list.get((*at)++); }
+
+ private:
+  List<T> list;
+  std::shared_ptr<int> at;
+};
+
+template <typename T>
+inline Iterator<T> List<T>::iterator() const {
+  return Iterator<T>(*this);
+}
 
 namespace detail {
 template <typename K>
@@ -464,11 +577,16 @@ struct KeyEq<String> : StringEq {};
 
 // A map that is iterated in the order of insertion, with the methods of
 // Java's Map.  Keys that are pointers are compared by identity, strings by
-// their text.  A key that is absent has the value V().
+// their text.  A key that is absent has the value null, or V() for a type
+// without null.
 template <typename K, typename V>
 class Map {
  public:
   Map() : m(std::make_shared<Impl>()) {}
+  // No map (null).
+  Map(std::nullptr_t) {}
+  bool operator==(std::nullptr_t) const { return m == nullptr; }
+  bool operator!=(std::nullptr_t) const { return m != nullptr; }
 
   // A new map with the same entries.
   Map<K, V> copy() const {
@@ -480,7 +598,7 @@ class Map {
   bool containsKey(const K &k) const { return m->index.find(k) != m->index.end(); }
   V get(const K &k) const {
     auto it = m->index.find(k);
-    return it == m->index.end() ? V() : m->items[it->second].second;
+    return it == m->index.end() ? detail::absent<V>() : m->items[it->second].second;
   }
   V getOrDefault(const K &k, const V &d) const {
     auto it = m->index.find(k);
@@ -557,6 +675,13 @@ class Map {
   }
   // Whether O is the same map object.
   bool same(const Map<K, V> &o) const { return m == o.m; }
+  // F for every key and its value.
+  template <typename F>
+  void forEach(F f) const {
+    for (const auto &e : entries()) {
+      f(e.first, e.second);
+    }
+  }
 
  private:
   struct Impl {
@@ -572,6 +697,10 @@ template <typename K>
 class Set {
  public:
   Set() = default;
+  // No set (null).
+  Set(std::nullptr_t) : map(nullptr) {}
+  bool operator==(std::nullptr_t) const { return map == nullptr; }
+  bool operator!=(std::nullptr_t) const { return map != nullptr; }
   Set(std::initializer_list<K> init) {
     for (const K &k : init) {
       add(k);
@@ -614,6 +743,13 @@ class Set {
   void clear() const { map.clear(); }
   // The elements at this moment, in the order of insertion.
   List<K> items() const { return map.keys(); }
+  // F for every element.
+  template <typename F>
+  void forEach(F f) const {
+    for (const K &k : items()) {
+      f(k);
+    }
+  }
 
  private:
   Map<K, bool> map;

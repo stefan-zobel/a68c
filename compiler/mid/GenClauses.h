@@ -15,12 +15,12 @@ namespace a68c {
 namespace GenClauses {
 
 // Flatten the phrases of a serial clause (units, declarations, labeled units, EXIT) in order.
-void phrases(Node *p, List<Node *> &out);
+void phrases(Node *p, const List<Node *> &out);
 // The tags of the labels in a LABEL subtree (a unit can have several labels).
-List<Tag *> labelTags(Node *label, List<Tag *> &out);
+List<Tag *> labelTags(Node *label, const List<Tag *> &out);
 bool isDeclaration(Node *q);
 // Pairs {SPECIFIER, UNIT} below P, in order.
-void specifiedUnits(Node *p, List<List<Node *>> &out);
+void specifiedUnits(Node *p, const List<List<Node *>> &out);
 
 }  // namespace GenClauses
 

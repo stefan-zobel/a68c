@@ -46,45 +46,6 @@ namespace a68c {
 // - Reading archives (a68-imports-archive.cc) is not ported.
 namespace Imports {
 
-// Magic number for the exports data.
-inline const int A68_EXPORT_MAGIC_LEN = 2;
-inline const int A68_EXPORT_MAGIC1 = 0x0a;
-inline const int A68_EXPORT_MAGIC2 = 0x68;
-// The segment name we pass to simple_object_start_read to find Algol 68 export data.
-inline const String A68_EXPORT_SEGMENT_NAME = "__GNU_A68";
-// The section name we use when reading and writing export data.
-inline const String A68_EXPORT_SECTION_NAME = ".a68_exports";
-inline const int GA68_EXPORTS_VERSION = 1;
-// NO_OFFSET: the key of an empty slot.
-inline const long long NO_OFFSET = -1LL;
-inline const int GA68_MODE_UNKNOWN = 0;
-inline const int GA68_MODE_VOID = 1;
-inline const int GA68_MODE_INT = 2;
-inline const int GA68_MODE_REAL = 3;
-inline const int GA68_MODE_BITS = 4;
-inline const int GA68_MODE_BYTES = 5;
-inline const int GA68_MODE_CHAR = 6;
-inline const int GA68_MODE_BOOL = 7;
-inline const int GA68_MODE_CMPL = 8;
-inline const int GA68_MODE_ROW = 9;
-inline const int GA68_MODE_STRUCT = 10;
-inline const int GA68_MODE_UNION = 11;
-inline const int GA68_MODE_NAME = 12;
-inline const int GA68_MODE_PROC = 13;
-inline const int GA68_MODE_STRING = 14;
-inline const int GA68_MODE_FLEX = 15;
-inline const int GA68_EXTRACT_MODU = 0;
-inline const int GA68_EXTRACT_IDEN = 1;
-inline const int GA68_EXTRACT_MODE = 2;
-inline const int GA68_EXTRACT_PRIO = 3;
-inline const int GA68_EXTRACT_OPER = 4;
-// Parse module map information in MAP and add entries to A68_MODULE_FILES
-// accordingly. Existing entries in the map are overridden without warning.
-//
-// If MAP is not a valid module map specification then this function
-// returns `false' and sets *ERRMSG to some explanatory message. Otherwise it
-// returns `true' and sets *ERRMSG to NULL.
-bool processModuleMap(A68 &a68, String map, Ref<String> errmsg);
 // The goto decode_error of the decoding macros below.
 struct DecodeError : std::exception {
   DecodeError() {}
@@ -92,19 +53,19 @@ struct DecodeError : std::exception {
 
 // struct encoded_triplet
 struct EncodedTriplet {
-  long long lb;
-  long long ub;
+  long long lb = 0;
+  long long ub = 0;
 };
 
 // struct encoded_field
 struct EncodedField {
-  long long modeOffset;
+  long long modeOffset = 0;
   String name;
 };
 
 // struct encoded_arg
 struct EncodedArg {
-  long long argModeOffset;
+  long long argModeOffset = 0;
   String argName;
 };
 
@@ -112,29 +73,29 @@ struct EncodedArg {
 // separate fields here; name.sub_offset and flex.sub_offset share storage
 // in C.
 struct EncodedMode {
-  Moid *moid;
-  long long offset;
+  Moid *moid = nullptr;
+  long long offset = 0;
   // uint8_t
-  int kind;
+  int kind = 0;
   // int8_t
-  int sizety;
+  int sizety = 0;
   // data.name
-  long long nameSubOffset;
+  long long nameSubOffset = 0;
   // data.flex
-  long long flexSubOffset;
+  long long flexSubOffset = 0;
   // data.row
-  int rowNdims;
+  int rowNdims = 0;
   EncodedTriplet **rowTriplets;
-  long long rowSubOffset;
+  long long rowSubOffset = 0;
   // data.sct
-  int sctNfields;
+  int sctNfields = 0;
   EncodedField **sctFields;
   // data.union_
-  int unionNmodes;
-  long long *unionModes;
+  int unionNmodes = 0;
+  long long *unionModes = nullptr;
   // data.proc
-  long long procRetModeOffset;
-  int procNargs;
+  long long procRetModeOffset = 0;
+  int procNargs = 0;
   EncodedArg **procArgs;
 };
 
@@ -146,6 +107,9 @@ struct EncodedMode {
 // expansion policy, and iteration in slot order. The hash of a key is the
 // key truncated to 32 bits (int_hash_base::hash). Entries are never
 // removed. The iteration order of the C code depends on all this.
+// NO_OFFSET: the key of an empty slot.
+inline const long long NO_OFFSET = -1LL;
+
 class EncodedModesMap {
  public:
   // An element of the map, as seen when iterating (C: auto entry).
@@ -344,6 +308,43 @@ class EncodedModesMap {
   }
 };
 
+// Magic number for the exports data.
+inline const int A68_EXPORT_MAGIC_LEN = 2;
+inline const int A68_EXPORT_MAGIC1 = 0x0a;
+inline const int A68_EXPORT_MAGIC2 = 0x68;
+// The segment name we pass to simple_object_start_read to find Algol 68 export data.
+inline const String A68_EXPORT_SEGMENT_NAME = "__GNU_A68";
+// The section name we use when reading and writing export data.
+inline const String A68_EXPORT_SECTION_NAME = ".a68_exports";
+inline const int GA68_EXPORTS_VERSION = 1;
+inline const int GA68_MODE_UNKNOWN = 0;
+inline const int GA68_MODE_VOID = 1;
+inline const int GA68_MODE_INT = 2;
+inline const int GA68_MODE_REAL = 3;
+inline const int GA68_MODE_BITS = 4;
+inline const int GA68_MODE_BYTES = 5;
+inline const int GA68_MODE_CHAR = 6;
+inline const int GA68_MODE_BOOL = 7;
+inline const int GA68_MODE_CMPL = 8;
+inline const int GA68_MODE_ROW = 9;
+inline const int GA68_MODE_STRUCT = 10;
+inline const int GA68_MODE_UNION = 11;
+inline const int GA68_MODE_NAME = 12;
+inline const int GA68_MODE_PROC = 13;
+inline const int GA68_MODE_STRING = 14;
+inline const int GA68_MODE_FLEX = 15;
+inline const int GA68_EXTRACT_MODU = 0;
+inline const int GA68_EXTRACT_IDEN = 1;
+inline const int GA68_EXTRACT_MODE = 2;
+inline const int GA68_EXTRACT_PRIO = 3;
+inline const int GA68_EXTRACT_OPER = 4;
+// Parse module map information in MAP and add entries to A68_MODULE_FILES
+// accordingly. Existing entries in the map are overridden without warning.
+//
+// If MAP is not a valid module map specification then this function
+// returns `false' and sets *ERRMSG to some explanatory message. Otherwise it
+// returns `true' and sets *ERRMSG to NULL.
+bool processModuleMap(A68 &a68, String map, Ref<String> errmsg);
 // a68_open_packet (module) with the default argument FILENAME = NULL.
 Moif *openPacket(A68 &a68, String module);
 // Get a moif with the exports for module named MODULE. If no exports can

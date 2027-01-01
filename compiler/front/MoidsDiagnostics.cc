@@ -198,14 +198,14 @@ void cannotCoerce(A68 &a68, Node *p, Moid *from, Moid *to, Attribute context, in
       a68.diagnostics->error(p, "%e cannot be coerced to %e in %e context", from1, to1, context1);
     } else {
       String fmt = txt;
-      a68.diagnostics->error(p, fmt + String(" in %e context"), context1);
+      a68.diagnostics->error(p, fmt << String(" in %e context"), context1);
     }
   } else {
     if (txt.length() == 0) {
       a68.diagnostics->error(p, "%e cannot be coerced to %e in %e-%e", from1, to1, context1, att1);
     } else {
       String fmt = txt;
-      a68.diagnostics->error(p, fmt + String(" in %e-%e"), context1, att1);
+      a68.diagnostics->error(p, fmt << String(" in %e-%e"), context1, att1);
     }
   }
 }

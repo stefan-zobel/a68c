@@ -12,13 +12,13 @@
 namespace a68c {
 
 Unsupported::Unsupported(Node *p, const String &what)
-    : std::runtime_error((Gen::where(p) + ": a68j backend: " + what + " not supported yet").str()) {}
+    : std::runtime_error((Gen::where(p) << ": a68j backend: " << what << " not supported yet").str()) {}
 
 Fatal::Fatal(Node *p, const String &msg)
-    : std::runtime_error((Location::of(p).toString() + ": fatal error: " + msg).str()) {}
+    : std::runtime_error((Location::of(p).toString() << ": fatal error: " << msg).str()) {}
 
 CompileError::CompileError(Node *p, const String &msg)
-    : std::runtime_error((Location::of(p).toString() + ": error: " + msg).str()) {}
+    : std::runtime_error((Location::of(p).toString() << ": error: " << msg).str()) {}
 
 void Gen::checkLowering(Node *p) {
   for (; p != nullptr; p = p->next) {
@@ -74,8 +74,8 @@ bool Gen::unimplemented(Tag *t) {
 void Gen::needSkip(Node *p, Moid *m) {
   Moid *bad = withoutSkip(m, 0);
   if (bad != nullptr) {
-    throw Fatal(p, String("get skip tree: cannot compute SKIP for mode ") +
-                       MoidsToString::moidToString(a68, bad, Parser::MOID_ERROR_WIDTH, nullptr));
+    throw Fatal(p, String("get skip tree: cannot compute SKIP for mode ")
+                       << MoidsToString::moidToString(a68, bad, Parser::MOID_ERROR_WIDTH, nullptr));
   }
 }
 
@@ -195,7 +195,7 @@ Node *Gen::findModuleDef(Node *p) {
 Routine *Gen::routineFor(Node *routineText) {
   Routine *r = routineOf.get(routineText);
   if (r == nullptr) {
-    throw InternalError(String("routine text not analysed: ") + where(routineText));
+    throw InternalError(String("routine text not analysed: ") << where(routineText));
   }
   if (!r->scheduled) {
     r->scheduled = true;
@@ -217,7 +217,7 @@ String Gen::where(Node *p) {
   if (p == nullptr || p->info == nullptr || p->info->line == nullptr) {
     return "a68j";
   }
-  return p->info->line->filename + ":" + p->info->line->number;
+  return p->info->line->filename << ":" << p->info->line->number;
 }
 
 Moid *Gen::mode(Node *p) {

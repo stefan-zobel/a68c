@@ -171,7 +171,7 @@ static Node *bracketCheckParse(A68 &a68, Node *top, Node *p) {
         a68.diagnostics->error(p, "incorrect nesting, check for missing or unmatched keyword");
       } else {
         String fmt1 = diag;
-        String fmt2 = String("incorrect nesting, check for ") + fmt1;
+        String fmt2 = String("incorrect nesting, check for ") << fmt1;
         a68.diagnostics->error(p, fmt2, item.get());
         // C: free (item);
       }
@@ -185,7 +185,7 @@ static Node *bracketCheckParse(A68 &a68, Node *top, Node *p) {
         a68.diagnostics->error(q, "unexpected %e, check for missing or unmatched keyword", a);
       } else {
         String fmt1 = diag;
-        String fmt2 = String("unexpected %e, check for ") + fmt1;
+        String fmt2 = String("unexpected %e, check for ") << fmt1;
         a68.diagnostics->error(q, fmt2, a, item.get());
         // C: free (item);
       }

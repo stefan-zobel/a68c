@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <string>
+
 namespace a68c {
 
 // Kinds/attributes of Algol 68 parse tree nodes (enum a68_attribute).  The
@@ -779,6 +781,11 @@ inline Attribute attributeOf(int value) {
 
 inline int ordinal(Attribute a) {
   return static_cast<int>(a);
+}
+
+// The name of the enumerator, where an attribute is part of a text.
+inline std::string textOf(Attribute a) {
+  return name(a);
 }
 
 }  // namespace a68c

@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <cstdio>
+#include <exception>
 #include <string>
 
 #ifdef _WIN32
@@ -11,6 +12,7 @@
 #include <io.h>
 #endif
 
+#include "Compile.h"
 #include "Dump.h"
 #include "support/Stack.h"
 
@@ -27,8 +29,13 @@ static int run(List<String> args) {
     args.removeAt(0);
     return syntaxDump(args, semantic);
   }
-  std::fputs("usage: a68c [options] file.a68 -o file.c\n", stderr);
-  return 2;
+  try {
+    return compile(args);
+  } catch (const std::exception &e) {
+    // A defect of the compiler.
+    std::fprintf(stderr, "a68c: internal error: %s\n", e.what());
+    return 4;
+  }
 }
 
 int main(int argc, char **argv) {

@@ -485,8 +485,8 @@ static void doExports(A68 &a68, Node *p, Asm *asm_) {
     if (p->attribute == Attribute::DEFINING_MODULE_INDICANT) {
       String moduleId = Low::getMangledIndicant(a68, p->symbol(), nullptr, false, false);
       Moif *moif = moifNew(a68, moduleId);
-      moif->prelude = moduleId + String("__prelude");
-      moif->postlude = moduleId + String("__postlude");
+      moif->prelude = moduleId << String("__prelude");
+      moif->postlude = moduleId << String("__postlude");
 
       Node *moduleText = p->next->next;
       Parser::gccAssert(moduleText->attribute == Attribute::MODULE_TEXT);

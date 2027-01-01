@@ -28,8 +28,8 @@ namespace Scope {
 
 // TUPLE_T.
 struct Tuple {
-  int level;
-  bool transient_;
+  int level = 0;
+  bool transient_ = false;
 
   Tuple(int level, bool transient_) {
     this->level = level;
@@ -39,9 +39,9 @@ struct Tuple {
 
 // SCOPE_T.
 struct ScopeT {
-  Node *where;
-  Tuple *tuple;
-  ScopeT *next;
+  Node *where = nullptr;
+  Tuple *tuple = nullptr;
+  ScopeT *next = nullptr;
 };
 
 // enum { NOT_TRANSIENT = 0, TRANSIENT }.

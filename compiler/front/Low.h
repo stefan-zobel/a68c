@@ -16,7 +16,7 @@ namespace Low {
 
 // File-static state: the counter of numbered symbols.
 struct State {
-  int cnt;
+  int cnt = 0;
 };
 
 // a68_get_mangled_identifier.

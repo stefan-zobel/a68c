@@ -33,7 +33,7 @@ bool freshValue(Node *p);
 // The innermost node below wrappers (UNIT, TERTIARY, SECONDARY, PRIMARY, ENCLOSED_CLAUSE...).
 Node *strip(Node *p);
 // collect_call_arguments: the UNITs below P.
-void collectArguments(Node *p, List<Node *> &args);
+void collectArguments(Node *p, const List<Node *> &args);
 // The value of the denotation P (see denotation) in the
 // representation of its mode: an Integer (INT, CHAR, BITS and the
 // shorter modes), Long, Float, Double or Boolean, a String for a
@@ -49,7 +49,7 @@ List<int> processBreaks(String str);
 // The arguments of a call in their order: the UNIT of each argument, or
 // null for an empty argument (a TRIMMER without a unit, as the front end
 // leaves it in a partial parametrization).
-void collectArgumentSlots(Node *p, List<Node *> &slots);
+void collectArgumentSlots(Node *p, const List<Node *> &slots);
 // The parameters of the routine text RT, in order.
 List<Tag *> parameters(Node *rt);
 

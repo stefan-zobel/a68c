@@ -34,6 +34,10 @@ bool write(const String &name, const String &text);
 String realPath(const String &name);
 // The home directory: $HOME, else the one of the user.
 String homeDirectory();
+// The directory of the program that is running, or null if it is unknown.
+String programDirectory();
+// The value of the environment variable NAME, or null.
+String environment(const char *name);
 
 }  // namespace Files
 

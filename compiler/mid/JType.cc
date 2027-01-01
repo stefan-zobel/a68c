@@ -55,7 +55,7 @@ String JType::structuralKey(Gen *g, Moid *m, List<Moid *> &path) {
   }
   for (int i = 0; i < path.size(); i++) {
     if (path.get(i) == m) {
-      return String("^") + (path.size() - i);
+      return String("^") << (path.size() - i);
     }
   }
   if (m == g->a68.modes.VOID) {

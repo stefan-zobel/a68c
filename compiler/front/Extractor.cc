@@ -505,7 +505,7 @@ void extractIndicants(A68 &a68, Node *p) {
 }
 
 // atoi as in glibc, i.e. (int) strtol (s, NULL, 10).
-// erange[0] is set if strtol overflowed (errno_ = ERANGE).
+// erange[0] is set if strtol overflowed (errno = ERANGE).
 static int atoi(String s, bool *erange) {
   int i = 0;
   int n = s.length();

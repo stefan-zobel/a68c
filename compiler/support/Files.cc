@@ -17,6 +17,9 @@
 #include <windows.h>
 #else
 #include <climits>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 #include <pwd.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -137,6 +140,17 @@ String homeDirectory() {
   return home == nullptr ? String("") : String(std::string(home));
 }
 
+String programDirectory() {
+  std::wstring buf(32768, L'\0');
+  DWORD n = GetModuleFileNameW(nullptr, buf.data(), static_cast<DWORD>(buf.size()));
+  if (n == 0 || n >= buf.size()) {
+    return nullptr;
+  }
+  buf.resize(n);
+  size_t slash = buf.find_last_of(L"\\/");
+  return slash == std::wstring::npos ? String(".") : narrow(buf.substr(0, slash));
+}
+
 #else
 
 const jchar separatorChar = '/';
@@ -190,6 +204,31 @@ String homeDirectory() {
 }
 
 #endif
+
+#ifndef _WIN32
+String programDirectory() {
+#ifdef __APPLE__
+  char path[PATH_MAX];
+  uint32_t size = sizeof path;
+  if (_NSGetExecutablePath(path, &size) != 0) {
+    return nullptr;
+  }
+  String real = realPath(String(std::string(path)));
+#else
+  String real = realPath("/proc/self/exe");
+#endif
+  if (real == nullptr) {
+    return nullptr;
+  }
+  int slash = real.lastIndexOf('/');
+  return slash < 0 ? String(".") : real.substring(0, slash);
+}
+#endif
+
+String environment(const char *name) {
+  const char *v = std::getenv(name);
+  return v == nullptr ? String() : String(std::string(v));
+}
 
 bool readAllBytes(const String &name, String &text) {
   if (isDirectory(name)) {

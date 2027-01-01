@@ -158,7 +158,7 @@ struct Location {
   // Location of a token node.
   static Location of(const Node *p);
 
-  String toString() const { return column == 0 ? file + ":" + line : file + ":" + line + ":" + column; }
+  String toString() const { return column == 0 ? file << ":" << line : file << ":" << line << ":" << column; }
 
   // Whether O is the same location.
   bool equals(const Location &o) const {

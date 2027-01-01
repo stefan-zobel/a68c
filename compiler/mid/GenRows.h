@@ -42,9 +42,9 @@ const List<BoundPair *> *declarerBounds(Gen *g, Node *declarer, Moid *m);
 // as the row has dimensions.
 bool isElementAccess(Gen *g, Node *p);
 // The subscripts (UNIT) and trimmers (TRIMMER) of an indexer, in order.
-void indexerItems(Node *p, List<Node *> &out);
+void indexerItems(Node *p, const List<Node *> &out);
 // Collect the subscripts of an indexer; false if it contains trimmers.
-bool subscripts(Node *p, List<Node *> &out);
+bool subscripts(Node *p, const List<Node *> &out);
 
 }  // namespace GenRows
 

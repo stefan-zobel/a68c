@@ -15,12 +15,12 @@ namespace a68c {
 namespace GenDecls {
 
 // The defining identifiers and operators of a declaration or declaration list.
-void allDefinitions(Node *d, List<Node *> &out);
+void allDefinitions(Node *d, const List<Node *> &out);
 // Whether the defining identifier (operator) DEF is declared PUB.
 bool isPublic(Node *def);
 // The defining identifiers (operators) of a declaration of one kind:
 // K: K , defining, =, unit or [PUBLIC] [qualifier] [PROC|OP|declarer] defining ....
-void definitions(Node *p, List<Node *> &out);
+void definitions(Node *p, const List<Node *> &out);
 // Whether the variable TAG (of mode REF M) gets its location when its
 // range is entered: LOC variables without rows are C variables of the
 // range in ga68, so they exist (with a SKIP value) before their

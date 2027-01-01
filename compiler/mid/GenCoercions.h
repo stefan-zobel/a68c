@@ -22,7 +22,7 @@ bool isSpread(Gen *g, Node *p);
 // Add to OUT the UNITINGs that make the parts of a straightened item
 // (isSpread) and can yield the value of the item U: U itself, or
 // units of the clause that it is, as in print ((b | point | 0)).
-void spreads(Gen *g, Node *u, List<Node *> &out);
+void spreads(Gen *g, Node *u, const List<Node *> &out);
 // Whether the item U can be a straightened one, see spreads.
 bool canSpread(Gen *g, Node *u);
 

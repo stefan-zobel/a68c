@@ -210,7 +210,7 @@ static int lbasenamePos(String filename) {
 // the file (null where C returns -1).
 static String trySuffixes(A68 &a68, Ref<String> pfilename) {
   String content;
-  String filename = pfilename.get() + ".m68";
+  String filename = pfilename.get() << ".m68";
   if (Files::readAllBytes(filename, content)) {
     pfilename.set(filename);
     return content;
@@ -223,19 +223,19 @@ static String trySuffixes(A68 &a68, Ref<String> pfilename) {
   // #elif TARGET_PECOFF, Windows uses .dll, maybe prefixed with lib.
   // Only the branch for the x86_64-linux target is ported:
   // Other supported systems use .so.
-  filename = pfilename.get().substring(0, basenamePos) + "lib" + basename + ".so";
+  filename = pfilename.get().substring(0, basenamePos) << "lib" << basename << ".so";
   if (Files::readAllBytes(filename, content)) {
     pfilename.set(filename);
     return content;
   }
 
-  filename = pfilename.get().substring(0, basenamePos) + "lib" + basename + ".a";
+  filename = pfilename.get().substring(0, basenamePos) << "lib" << basename << ".a";
   if (Files::readAllBytes(filename, content)) {
     pfilename.set(filename);
     return content;
   }
 
-  filename = pfilename.get() + ".o";
+  filename = pfilename.get() << ".o";
   if (Files::readAllBytes(filename, content)) {
     pfilename.set(filename);
     return content;
@@ -332,12 +332,12 @@ static String getPacketExports(A68 &a68, String filename, String relativeImportP
         // Empty.
       }
       if (index > 0) {
-        fn = relativeImportPath.substring(0, index) + fn.substring(2);
+        fn = relativeImportPath.substring(0, index) << fn.substring(2);
       } else {
-        fn = relativeImportPath + '/' + fn;
+        fn = relativeImportPath << '/' << fn;
       }
     } else {
-      fn = relativeImportPath + '/' + fn;
+      fn = relativeImportPath << '/' << fn;
     }
     isLocal = false;
   }
@@ -422,11 +422,12 @@ static long long doffset(A68 &a68, String data, long long size, long long *pos) 
   int p = (int)pos[0];
   if (BYTES_BIG_ENDIAN) {
     for (int i = 0; i < PTR_SIZE; i++) {
-      v = v | (long long)((data[p + i] & 0xff) << ((PTR_SIZE - i - 1) * 8));
+      v = v | (long long)static_cast<int>(static_cast<unsigned>(data[p + i] & 0xff)
+                                          << (((PTR_SIZE - i - 1) * 8) & 31));
     }
   } else {
     for (int i = 0; i < PTR_SIZE; i++) {
-      v = v | (long long)((data[p + i] & 0xff) << (i * 8));
+      v = v | (long long)static_cast<int>(static_cast<unsigned>(data[p + i] & 0xff) << ((i * 8) & 31));
     }
   }
   pos[0] += PTR_SIZE;
@@ -503,7 +504,7 @@ static void encodedModeFree(A68 &a68, EncodedMode *em) {
 static EncodedMode *getEncodedMode(EncodedModesMap *encodedModes, long long offset) {
   EncodedMode *em = encodedModes->get(offset);
   if (em == nullptr) {
-    throw InternalError(String("no encoded mode at offset ") + Long::toUnsignedString(offset));
+    throw InternalError(String("no encoded mode at offset ") << Long::toUnsignedString(offset));
   }
   return em;
 }

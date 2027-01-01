@@ -28,11 +28,11 @@ const List<String> BUNDLED_MODULES = {"LISTS", "HASHMAPS", "GENIETRANSPUT", "GEN
                                       "FILES", "TIMES",    "MATH"};
 
 String moduleClass(String module) {
-  String n = module.substring(0, 1).toUpperCase() + module.substring(1).toLowerCase();
+  String n = module.substring(0, 1).toUpperCase() << module.substring(1).toLowerCase();
   if (module.equals("STANDARD") || module.equals("TRANSPUT")) {
-    return String("a68j.lib.") + n;
+    return String("a68j.lib.") << n;
   }
-  return BUNDLED_MODULES.contains(module) ? String("a68j.lib.") + n : n;
+  return BUNDLED_MODULES.contains(module) ? String("a68j.lib.") << n : n;
 }
 
 String ludeClass(String module) {
@@ -51,7 +51,7 @@ static String modeKey(Gen *g, Moid *m, int depth);
 
 // "#" and the SHA-256 of the description D in hexadecimal.
 static String digest(String d) {
-  return String("#") + hex(sha256(d));
+  return String("#") << hex(sha256(d));
 }
 
 // The strings L, joined by commas.
@@ -69,32 +69,32 @@ static String describeMode(Gen *g, Moid *m, int depth) {
   }
   String c = code(g, m);
   if (c.equals("row")) {
-    return String("row") + m->dim + "(" + modeKey(g, m->sub, depth + 1) + ")";
+    return String("row") << m->dim << "(" << modeKey(g, m->sub, depth + 1) << ")";
   } else if (c.equals("ref")) {
-    return String("ref(") + modeKey(g, m->sub, depth + 1) + ")";
+    return String("ref(") << modeKey(g, m->sub, depth + 1) << ")";
   } else if (c.equals("struct")) {
     List<String> l;
     // With the field names: modes that differ only in them are different
     // modes (e.g. the modes of the module Lists).
     for (Pack *z = m->pack; z != nullptr; z = z->next) {
-      l.add(modeKey(g, z->type, depth + 1) + (z->text != nullptr ? String(" ") + z->text : String("")));
+      l.add(modeKey(g, z->type, depth + 1) << (z->text != nullptr ? String(" ") << z->text : String("")));
     }
-    return String("struct(") + join(l) + ")";
+    return String("struct(") << join(l) << ")";
   } else if (c.equals("union")) {
     List<String> l;
     for (Pack *z = m->pack; z != nullptr; z = z->next) {
       l.add(modeKey(g, z->type, depth + 1));
     }
     std::sort(l.begin(), l.end(), [](const String &a, const String &b) { return a.compareTo(b) < 0; });
-    return String("union(") + join(l) + ")";
+    return String("union(") << join(l) << ")";
   } else if (c.equals("proc")) {
     List<String> l;
     for (Pack *z = m->pack; z != nullptr; z = z->next) {
       l.add(modeKey(g, z->type, depth + 1));
     }
-    return String("proc(") + join(l) + ")" + modeKey(g, m->sub, depth + 1);
+    return String("proc(") << join(l) << ")" << modeKey(g, m->sub, depth + 1);
   } else if (c.equals("x")) {
-    return JType::of(g->a68, m) == JType::VOID ? String("void") : String("x") + m->number;
+    return JType::of(g->a68, m) == JType::VOID ? String("void") : String("x") << m->number;
   } else {
     return c;
   }
@@ -136,7 +136,7 @@ String moduleKey(Gen *g, Tag *t) {
   String n = name(t);
   jchar first = n.charAt(0);
   bool upper = CType::isUpper(first) || (first >= 0xc0 && first <= 0xde && first != 0xd7);
-  return (upper ? String("op$") : String("")) + mangle(n) + " " + modeKey(g, t->type, 0);
+  return (upper ? String("op$") : String("")) << mangle(n) << " " << modeKey(g, t->type, 0);
 }
 
 String code(Gen *g, Moid *m) {

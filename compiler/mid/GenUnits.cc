@@ -33,7 +33,7 @@ static int hexDigit(jchar c) {
          : c >= 'A' && c <= 'F' ? c - 'A' + 10
                                 : -1;
 }
-static void collectParameters(Node *p, List<Node *> &out);
+static void collectParameters(Node *p, const List<Node *> &out);
 
 // ------------------------------------------------------------------
 // Helpers shared by the generators.
@@ -102,7 +102,7 @@ Node *strip(Node *p) {
 }
 
 // collect_call_arguments: the UNITs below P.
-void collectArguments(Node *p, List<Node *> &args) {
+void collectArguments(Node *p, const List<Node *> &args) {
   for (; p != nullptr; p = p->next) {
     if (p->attribute == Attribute::UNIT) {
       args.add(p);
@@ -146,7 +146,7 @@ Value denotationValue(Gen *g, Node *p) {
       bool ok;
       int radix = Integer::parseInt(x.substring(0, r), ok);
       if (!ok) {
-        throw InternalError(String("radix ") + x);
+        throw InternalError(String("radix ") << x);
       }
       long long v = parseUnsignedLong(x.substring(r + 1), radix);
       return integral(t, v);
@@ -154,7 +154,7 @@ Value denotationValue(Gen *g, Node *p) {
     case REAL_DENOTATION: {
       String x = s.replace(" ", "").replace('\\', 'e').replace('E', 'e');
       if (x.startsWith(".")) {
-        x = String("0") + x;
+        x = String("0") << x;
       }
       if (t == JType::FLOAT) {
         // As C: the denotation is converted to float directly.
@@ -169,7 +169,7 @@ Value denotationValue(Gen *g, Node *p) {
       }
       return Value::ofText(text);
     }
-    default: throw Unsupported(p, String("denotation ") + name(d->attribute));
+    default: throw Unsupported(p, String("denotation ") << name(d->attribute));
   }
 }
 
@@ -191,7 +191,7 @@ static long long parseUnsignedLong(String s, int radix) {
     jchar c = CType::toLower(s.charAt(i));
     int digit = CType::isDigit(c) ? c - '0' : c >= 'a' && c <= 'z' ? c - 'a' + 10 : 99;
     if (digit >= radix || v > (~0ULL - digit) / radix) {
-      throw InternalError(String("number out of range: ") + s);
+      throw InternalError(String("number out of range: ") << s);
     }
     v = v * radix + digit;
   }
@@ -238,7 +238,7 @@ List<int> processBreaks(String str) {
             j++;
           }
           if (j == i || point > 0x10ffff) {
-            throw InternalError(String("character point ") + str.substring(i, j));
+            throw InternalError(String("character point ") << str.substring(i, j));
           }
           Utf8::encode(static_cast<int>(point), sb);
           i = j;
@@ -254,7 +254,7 @@ List<int> processBreaks(String str) {
 // The arguments of a call in their order: the UNIT of each argument, or
 // null for an empty argument (a TRIMMER without a unit, as the front end
 // leaves it in a partial parametrization).
-void collectArgumentSlots(Node *p, List<Node *> &slots) {
+void collectArgumentSlots(Node *p, const List<Node *> &slots) {
   for (; p != nullptr; p = p->next) {
     if (p->attribute == Attribute::UNIT) {
       slots.add(p);
@@ -280,7 +280,7 @@ List<Tag *> parameters(Node *rt) {
   return ts;
 }
 
-static void collectParameters(Node *p, List<Node *> &out) {
+static void collectParameters(Node *p, const List<Node *> &out) {
   for (; p != nullptr; p = p->next) {
     if (p->attribute == Attribute::IDENTIFIER) {
       out.add(p);

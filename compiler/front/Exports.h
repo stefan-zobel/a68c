@@ -20,12 +20,6 @@ namespace a68c {
 // data").
 namespace Exports {
 
-// Create a new module interface, initially with no modes and no
-// extracts. MODULE_NAME is the name of the module as it is accessed at the
-// source level, which corresponds to a bold word.
-Moif *moifNew(A68 &a68, String moduleName);
-// Add a new identifier extract to a module interface.
-void addIdentifierToMoif(A68 &a68, Moif *moif, Tag *tag, String tagSymbol);
 // The export section being written (C: asm_out_file in the exports section).
 struct Asm {
   // A delta to a mode whose label is not bound yet.
@@ -74,6 +68,12 @@ struct Asm {
   }
 };
 
+// Create a new module interface, initially with no modes and no
+// extracts. MODULE_NAME is the name of the module as it is accessed at the
+// source level, which corresponds to a bold word.
+Moif *moifNew(A68 &a68, String moduleName);
+// Add a new identifier extract to a module interface.
+void addIdentifierToMoif(A68 &a68, Moif *moif, Tag *tag, String tagSymbol);
 // a68_do_exports: the export data for the module definitions in the parse
 // tree P (empty if there are none). Lowering mangles the symbols of the
 // public declarations; that is done here in the same order.

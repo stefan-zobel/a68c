@@ -21,6 +21,19 @@ namespace a68c {
 // parser phases.
 namespace Parser {
 
+// A negated attribute in a whether pattern: C's -ATTR.
+struct Not {
+  Attribute attribute;
+};
+
+// An element of a whether pattern: an attribute, or a negated attribute.
+struct Pat {
+  Attribute attribute;
+  bool negated;
+  Pat(Attribute a) : attribute(a), negated(false) {}
+  Pat(Not n) : attribute(n.attribute), negated(true) {}
+};
+
 // a68.h
 inline const int MOID_ERROR_WIDTH = 80;
 inline const int PRIMAL_SCOPE = 0;
@@ -72,19 +85,6 @@ Pack *newPack(A68 &a68);
 Tag *newTag(A68 &a68);
 // make_special_mode: make a special, internal mode with number M.
 Moid *makeSpecialMode(A68 &a68, int m);
-// A negated attribute in a whether pattern: C's -ATTR.
-struct Not {
-  Attribute attribute;
-};
-
-// An element of a whether pattern: an attribute, or a negated attribute.
-struct Pat {
-  Attribute attribute;
-  bool negated;
-  Pat(Attribute a) : attribute(a), negated(false) {}
-  Pat(Not n) : attribute(n.attribute), negated(true) {}
-};
-
 // -a in an a68_whether argument list.
 Not not_(Attribute a);
 // a68_whether: whether attributes match in subsequent nodes. Pattern

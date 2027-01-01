@@ -17,8 +17,8 @@ using enum JType::Kind;
 namespace Direct {
 
 static bool candidate(Gen *g, Tag *t);
-static void walk(Gen *g, Node *p, Set<Tag *> &candidates, Set<Tag *> &escaped);
-static void visit(Gen *g, Node *p, Set<Tag *> &candidates, Set<Tag *> &escaped);
+static void walk(Gen *g, Node *p, const Set<Tag *> &candidates, const Set<Tag *> &escaped);
+static void visit(Gen *g, Node *p, const Set<Tag *> &candidates, const Set<Tag *> &escaped);
 
 // Find the direct variables of the program P (after Capture::analyse).
 Set<Tag *> analyse(Gen *g, Node *p) {
@@ -67,13 +67,13 @@ static bool candidate(Gen *g, Tag *t) {
   }
 }
 
-static void walk(Gen *g, Node *p, Set<Tag *> &candidates, Set<Tag *> &escaped) {
+static void walk(Gen *g, Node *p, const Set<Tag *> &candidates, const Set<Tag *> &escaped) {
   for (; p != nullptr; p = p->next) {
     visit(g, p, candidates, escaped);
   }
 }
 
-static void visit(Gen *g, Node *p, Set<Tag *> &candidates, Set<Tag *> &escaped) {
+static void visit(Gen *g, Node *p, const Set<Tag *> &candidates, const Set<Tag *> &escaped) {
   switch (p->attribute) {
     case VARIABLE_DECLARATION: {
       List<Node *> defs;

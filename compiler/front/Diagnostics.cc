@@ -51,7 +51,7 @@ String Diagnostic::toString() const {
     default: kind = "error"; break;
   }
   String where = location.unknown ? String("a68j") : location.toString();
-  return where + ": " + kind + ": " + message;
+  return where << ": " << kind << ": " << message;
 }
 
 const Diagnostic &Diagnostics::record(Severity sev, const Location &loc, const String &msg) {
@@ -97,7 +97,7 @@ bool Diagnostics::warningAt(const Node *p, Warn opt, const String &text) {
   }
   // GCC appends the option that controls the warning
   // (-fdiagnostics-show-option).
-  String msg = opt != Warn::NONE ? text + " [" + option(opt) + "]" : text;
+  String msg = opt != Warn::NONE ? text << " [" << option(opt) << "]" : text;
   record(Severity::WARNING, Location::of(p), msg);
   return true;
 }
@@ -222,7 +222,7 @@ Fmt Fmt::line(const Line *l, const Node *n) {
              l->number == n->info->line->number) {
     return Fmt{"in this line"};
   } else {
-    return Fmt{String("in line ") + l->number};
+    return Fmt{String("in line ") << l->number};
   }
 }
 

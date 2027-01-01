@@ -17,22 +17,21 @@ using enum JType::Kind;
 namespace GenClauses {
 
 // Flatten the phrases of a serial clause (units, declarations, labeled units, EXIT) in order.
-void phrases(Node *p, List<Node *> &out) {
+void phrases(Node *p, const List<Node *> &out) {
   for (Node *q = p->sub; q != nullptr; q = q->next) {
     switch (q->attribute) {
       case SERIAL_CLAUSE:
       case INITIALISER_SERIES:
       case ENQUIRY_CLAUSE: phrases(q, out); break;
       case SEMI_SYMBOL:
-      case COMMA_SYMBOL: {
-      } break;
+      case COMMA_SYMBOL: break;
       default: out.add(q); break;
     }
   }
 }
 
 // The tags of the labels in a LABEL subtree (a unit can have several labels).
-List<Tag *> labelTags(Node *label, List<Tag *> &out) {
+List<Tag *> labelTags(Node *label, const List<Tag *> &out) {
   for (Node *q = label->sub; q != nullptr; q = q->next) {
     if (q->attribute == Attribute::DEFINING_IDENTIFIER) {
       out.add(q->tag);
@@ -59,7 +58,7 @@ bool isDeclaration(Node *q) {
 }
 
 // Pairs {SPECIFIER, UNIT} below P, in order.
-void specifiedUnits(Node *p, List<List<Node *>> &out) {
+void specifiedUnits(Node *p, const List<List<Node *>> &out) {
   for (; p != nullptr; p = p->next) {
     if (p->attribute == Attribute::SPECIFIER) {
       out.add(List<Node *>{p, p->next->next});

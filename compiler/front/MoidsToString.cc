@@ -384,7 +384,7 @@ static void moidToString2(A68 &a68, StringBuilder &b, Moid *n, long long *w, Nod
     // C: snprintf (str, SMALL_BUFFER_SIZE, "\\%d", ATTRIBUTE (n)), which
     // only fails (gcc_unreachable) on an encoding error and cannot
     // truncate an int here.
-    String str = String("\\") + ordinal(n->attribute);
+    String str = String("\\") << ordinal(n->attribute);
     if (str.length() > SMALL_BUFFER_SIZE - 1) {
       str = str.substring(0, SMALL_BUFFER_SIZE - 1);
     }

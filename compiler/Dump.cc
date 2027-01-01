@@ -80,8 +80,8 @@ int tokenDump(const List<String> &args) {
   }
   std::string out;
   for (Node *p = a68.job.topNode; p != nullptr; p = p->next) {
-    out += (p->info->line->filename + ":" + p->info->line->number + ":" + (p->info->charInLine + 1) + " " +
-            name(p->attribute) + " ")
+    out += (p->info->line->filename << ":" << p->info->line->number << ":" << (p->info->charInLine + 1) << " "
+                                    << name(p->attribute) << " ")
                .str();
     if (p->info->symbol == nullptr) {
       out += "(null)";
@@ -125,7 +125,8 @@ static void dump(std::string &f, Node *p, int depth) {
       f += ' ';
       f += p->info->symbol == nullptr ? std::string("(null)") : escape(p->info->symbol);
       if (p->info->line != nullptr && p->info->charInLine >= 0) {
-        f += (" " + p->info->line->filename + ":" + p->info->line->number + ":" + (p->info->charInLine + 1))
+        f += (String(" ") << p->info->line->filename << ":" << p->info->line->number << ":"
+                          << (p->info->charInLine + 1))
                  .str();
       }
       if (p->info->priority != 0) {
@@ -159,7 +160,8 @@ static void dumpSemanticTree(std::string &f, Node *p, int depth, List<Tag *> &ta
       f += ' ';
       f += p->info->symbol == nullptr ? std::string("(null)") : escape(p->info->symbol);
       if (p->info->line != nullptr && p->info->charInLine >= 0) {
-        f += (" " + p->info->line->filename + ":" + p->info->line->number + ":" + (p->info->charInLine + 1))
+        f += (String(" ") << p->info->line->filename << ":" << p->info->line->number << ":"
+                          << (p->info->charInLine + 1))
                  .str();
       }
       if (p->info->priority != 0) {
@@ -285,7 +287,7 @@ int syntaxDump(const List<String> &args, bool semantic) {
   }
   String warningError = WarningOptions::apply(a68.options(), warningOptions);
   if (warningError != nullptr) {
-    errorLine("a68j: error: " + warningError);
+    errorLine(String("a68j: error: ") << warningError);
     return 1;
   }
   // The gcc spec passes %{I*} %{L*} to a681: all -I directories, then all -L.
@@ -312,7 +314,7 @@ int syntaxDump(const List<String> &args, bool semantic) {
     return 1;
   } catch (const UnsupportedOperation &e) {
     printDiagnostics(a68);
-    errorLine(String("a68j: ") + e.what());
+    errorLine(String("a68j: ") << e.what());
     return 3;
   }
   printDiagnostics(a68);

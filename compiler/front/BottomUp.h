@@ -116,11 +116,6 @@ namespace a68c {
 //
 namespace BottomUp {
 
-// Maximum number of errors the bottom-up parser will try to recover from
-// and save diagnostics for.
-inline const int MAX_ERRORS = 5;
-// a68.h: MAX_PRIORITY.
-inline const int MAX_PRIORITY = 9;
 // longjmp (A68_PARSER (bottom_up_crash_exit), 1).
 struct CrashExit : std::exception {
   CrashExit() {}
@@ -129,6 +124,11 @@ struct CrashExit : std::exception {
 // A "noting" function passed to reduce: C's void (*a) (NODE_T *).
 using Note = std::function<void(A68 &a68, Node *p)>;
 
+// Maximum number of errors the bottom-up parser will try to recover from
+// and save diagnostics for.
+inline const int MAX_ERRORS = 5;
+// a68.h: MAX_PRIORITY.
+inline const int MAX_PRIORITY = 9;
 // reduce_particular_program: reduce a particular program.
 void reduceParticularProgram(A68 &a68, Node *p);
 // reduce_prelude_packet: reduce a prelude packet.

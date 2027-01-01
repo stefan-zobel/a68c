@@ -129,5 +129,13 @@ String encode(const List<int> &text) {
   return String(out);
 }
 
+String fromLatin1(const String &s) {
+  std::string out;
+  for (int i = 0; i < s.length(); i++) {
+    encode(s.charAt(i), out);
+  }
+  return String(out);
+}
+
 }  // namespace Utf8
 }  // namespace a68c

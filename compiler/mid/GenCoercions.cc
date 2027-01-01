@@ -31,7 +31,7 @@ bool isSpread(Gen *g, Node *p) {
 // Add to OUT the UNITINGs that make the parts of a straightened item
 // (isSpread) and can yield the value of the item U: U itself, or
 // units of the clause that it is, as in print ((b | point | 0)).
-void spreads(Gen *g, Node *u, List<Node *> &out) {
+void spreads(Gen *g, Node *u, const List<Node *> &out) {
   if (isSpread(g, u)) {
     out.add(u);
     return;
@@ -58,8 +58,7 @@ void spreads(Gen *g, Node *u, List<Node *> &out) {
     case OPERATOR_DECLARATION:
     case BRIEF_OPERATOR_DECLARATION:
     case MODE_DECLARATION:
-    case UNITING: {
-    } break;
+    case UNITING: break;
     default: {
       for (Node *p = u->sub; p != nullptr; p = p->next) {
         spreads(g, p, out);
