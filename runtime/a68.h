@@ -119,16 +119,40 @@ A68_INLINE int a68_is_stack_cell(const a68_obj *name) {
   return name->header == ((uintptr_t)&a68_stack_cell | A68_LIVE);
 }
 
+#if GC_GENERATIONAL
+/* The addresses of the small objects, which never change. */
+extern uintptr_t a68_small_objects, a68_small_objects_size;
+
+/* Whether OBJ is a small object that was allocated since the last
+   collection: the usual case, which needs no write barrier. */
+A68_INLINE int a68_is_young(const a68_obj *obj) {
+  uintptr_t addr = (uintptr_t)obj;
+  uintptr_t low = gc_allocator_alloc_table_alignment() - 1;
+  if (addr - a68_small_objects >= a68_small_objects_size)
+    return 0;
+  const uint8_t *table = (const uint8_t *)(addr & ~low);
+  uint8_t byte = gc_atomic_load_relaxed(
+      &table[(addr & low) / gc_allocator_small_granule_size()]);
+  return (byte & gc_old_generation_check_small_object_alloc_table_tag_mask())
+         == gc_old_generation_check_small_object_alloc_table_young_tag();
+}
+
+/* The write barrier for all objects. */
+void a68_barrier(a68_mut *mut, a68_obj *obj, a68_slot *slot, void *value);
+#endif
+
 A68_INLINE void a68_store(a68_mut *mut, a68_obj *obj, a68_slot *slot,
                           void *value) {
 #if GC_DEBUG
   if (value && a68_is_stack_cell((a68_obj *)value))
     __builtin_trap(); /* nothing in the heap may refer to the stack */
 #endif
-  if (value)
-    gc_write_barrier(mut, gc_ref_from_heap_object(obj),
-                     a68_object_size(obj, obj->header),
-                     gc_edge(&slot->p), gc_ref_from_heap_object(value));
+#if GC_GENERATIONAL
+  if (slot->p == value)
+    return; /* often, and the barrier has seen it */
+  if (value && A68_UNLIKELY(!a68_is_young(obj)))
+    a68_barrier(mut, obj, slot, value);
+#endif
   slot->p = value;
 }
 

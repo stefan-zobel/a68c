@@ -111,6 +111,11 @@ void *run(struct gc_stack_addr base, void *) {
     std::_Exit(2);
   }
   gc_heap_set_allocation_failure_handler(heap, out_of_memory);
+#if GC_GENERATIONAL
+  a68_small_objects = gc_small_object_reservation_low_address(heap);
+  a68_small_objects_size =
+      gc_small_object_reservation_high_address(heap) - a68_small_objects;
+#endif
   a68_stop_flag = gc_safepoint_flag_loc(mut);
   a68_program(mut);
   a68_exit(0);
@@ -122,6 +127,16 @@ constexpr uint16_t kFirstSlot[] = {0};
 constexpr uint16_t kSecondSlot[] = {1};
 
 }  // namespace
+
+#if GC_GENERATIONAL
+uintptr_t a68_small_objects, a68_small_objects_size;
+
+void a68_barrier(a68_mut *mut, a68_obj *obj, a68_slot *slot, void *value) {
+  gc_write_barrier(mut, gc_ref_from_heap_object(obj),
+                   a68_object_size(obj, obj->header), gc_edge(&slot->p),
+                   gc_ref_from_heap_object(value));
+}
+#endif
 
 bool a68_write_all(int fd, const char *data, size_t length) {
   while (length > 0) {
