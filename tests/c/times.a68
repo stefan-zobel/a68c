@@ -1,0 +1,38 @@
+{ The clock of the module Times: its procedures in calls and as values, and
+  rows of it that outlive collections. }
+access Times (
+   proc b = (bool x) string: (x | "T" | "F");
+   proc is_time = ([] int t) bool:
+      LWB t = 1 AND UPB t = 8 AND t[1] >= 2026 AND
+      t[2] >= 1 AND t[2] <= 12 AND t[3] >= 1 AND t[3] <= 31 AND
+      t[4] >= 0 AND t[4] <= 23 AND t[5] >= 0 AND t[5] <= 59 AND
+      t[6] >= 0 AND t[6] <= 60 AND t[7] >= 1 AND t[7] <= 7 AND
+      (t[8] = 0 OR t[8] = 1);
+   { The day of the week, 1 for Sunday, from the date (Zeller). }
+   proc day_of_week = ([] int t) int:
+      begin
+         int m = (t[2] < 3 | t[2] + 12 | t[2]), y = (t[2] < 3 | t[1] - 1 | t[1]);
+         (t[3] + 13 * (m + 1) % 5 + y + y % 4 - y % 100 + y % 400 + 6) MOD 7 + 1
+      end;
+   [] int l = local_time, u = utc_time;
+   puts (b (is_time (l)) + b (is_time (u)) + b (u[8] = 0) + "'n");
+   puts (b (day_of_week (l) = l[7]) + b (day_of_week (u) = u[7]) + "'n");
+
+   [1:20000] ref [] int many;
+   for i to UPB many do many[i] := heap [1:8] int := (ODD i | local_time | utc_time) od;
+   bool ok := true;
+   for i to UPB many do ok := ok AND is_time (many[i]) od;
+   puts (b (ok) + "'n");
+
+   proc [] int which := utc_time;
+   puts (b (is_time (which)) + "'n");
+   proc (real) int wait := sleep;
+   real w0 = wall_time, c0 = cpu_time;
+   int r = wait (0.1) + sleep (-0.1) + sleep (0);
+   puts (b (r = 0) + b (wall_clock - w0 >= 0.19) + b (wall_seconds - w0 < 60) + "'n");
+   puts (b (c0 >= 0) + b (clock >= c0) + b (seconds >= c0) + "'n");
+   proc real timer := cpu_time;
+   int s := 0;
+   while timer < c0 + 0.05 do for k to 100000 do s +:= k MOD 7 od od;
+   puts (b (s > 0) + "'n")
+)

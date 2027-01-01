@@ -31,12 +31,12 @@ This is an experiment and not complete:
   Algol 68 Genie (with the option `-fgenie`), parallel clauses with
   threads and semaphores (with the option `-fpar-threads`), C functions and
   variables ([`nest C`](docs/nest-c.md)), modules, and the bundled modules
-  `Genie_Transput`, `Genie_Formats`, `Texts`, `Lists`, `Hashmaps`, `Files` and
-  `Math`.
+  `Genie_Transput`, `Genie_Formats`, `Texts`, `Lists`, `Hashmaps`, `Files`,
+  `Math` and the clock of `Times`.
 - **Missing:** [`nest Java`](https://github.com/stefan-zobel/a68j/blob/master/docs/java-modules.md), and the other bundled modules that use Java, such
-  as [`Regex`](https://github.com/stefan-zobel/a68j/blob/master/docs/regex.md) and [`Bigints`](https://github.com/stefan-zobel/a68j/blob/master/docs/bigints.md). With `-fgenie` the procedures of `Regex` and
-  `Times` are therefore not declared. The compiler reports what it does
-  not support.
+  as [`Regex`](https://github.com/stefan-zobel/a68j/blob/master/docs/regex.md) and [`Bigints`](https://github.com/stefan-zobel/a68j/blob/master/docs/bigints.md). With `-fgenie` the procedures of `Regex` are
+  therefore not declared. `Times` has no dates and durations yet. The
+  compiler reports what it does not support.
 - **Tests:** see [below](#testing). The results are the same as with ga68 or, for
   what ga68 does not have, as with the JVM back end.
 - **Reproducible:** the same program always gives the same C code, on every
@@ -105,7 +105,7 @@ java -cp backend/a68j-backend.jar a68j.c.Compile examples/hello.a68 -o hello.c
 | `-o file.c` | the C file |
 | `-fstropping=supper` / `-fstropping=upper` | stropping regime (default: SUPPER) |
 | `-std=algol68` / `-std=gnu68` | strict Algol 68 or the GNU dialect (default) |
-| `-fgenie` | a program written for Algol 68 Genie, such as a Rosetta Code solution, as it is: UPPER stropping, `PR read`, `FILE`, format texts, widening between lengths, and access to `Genie_Transput`, `Genie_Formats`, `Files` and `Math` ([docs/genie-formats.md](docs/genie-formats.md)) |
+| `-fgenie` | a program written for Algol 68 Genie, such as a Rosetta Code solution, as it is: UPPER stropping, `PR read`, `FILE`, format texts, widening between lengths, and access to `Genie_Transput`, `Genie_Formats`, `Files`, `Times` and `Math` ([docs/genie-formats.md](docs/genie-formats.md)) |
 | `-fformats` | format texts (`$...$`, `printf`, `readf`) in either stropping, for programs that access `Genie_Transput` ([docs/genie-formats.md](docs/genie-formats.md)) |
 | `-fpar-threads` | run the units of `par` clauses in parallel threads ([docs/par-and-sema.md](docs/par-and-sema.md)) |
 | `-fno-assert` | do not elaborate the assertions of the program |
@@ -134,6 +134,7 @@ that the program names in a comment, such as `{ dg-modules "stack queue" }` for
 | `Texts` | functions for strings ([docs/texts.md](docs/texts.md)) |
 | `Lists`, `Hashmaps` | growable lists and hash maps ([Lists](docs/java-modules.md#3-the-module-lists), [Hashmaps](docs/java-modules.md#4-the-module-hashmaps)) |
 | `Files` | whole files as strings, lines or bytes; listing, creating, moving, copying and deleting files and directories ([docs/files.md](docs/files.md)) |
+| `Times` | the clock: `local_time`, `utc_time`, `cpu_time`, `wall_time` and `sleep` ([docs/times.md](docs/times.md#the-c-back-end)) |
 | `Math` | mathematical procedures that the prelude lacks: `arctan2`, `sinh`, `gamma`, `complex_exp` … ([docs/math.md](docs/math.md)) |
 
 [![hashmaps.a68](images/hashmaps.svg)](examples/hashmaps.a68)

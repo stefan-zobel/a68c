@@ -32,7 +32,7 @@ final class Modules {
      * The modules whose public procedures and operators get the position of
      * their call, for the errors that the functions of the runtime report.
      */
-    private static final Set<String> WITH_POSITION = Set.of("LISTS", "HASHMAPS", "FILES");
+    private static final Set<String> WITH_POSITION = Set.of("LISTS", "HASHMAPS", "FILES", "TIMES");
 
     private final CGen g;
     private final Set<String> used = new TreeSet<>();
@@ -70,6 +70,7 @@ final class Modules {
 
     /** The C function of the public procedure or operator T, which is declared if it is not yet. */
     String function(Tag t, Node at) {
+        g.runtimeCalls.checkAvailable(t, at);
         used.add(t.moif.name);
         g.external(signature(t, t.moif.name, at));
         return name(t, t.moif.name);
@@ -77,6 +78,7 @@ final class Modules {
 
     /** The C function that yields the value of the public tag T, which is declared if it is not yet. */
     String value(Tag t, Node at) {
+        g.runtimeCalls.checkAvailable(t, at);
         used.add(t.moif.name);
         g.external(valueSignature(t, t.moif.name, at));
         return name(t, t.moif.name) + "_v";

@@ -1,0 +1,26 @@
+{ dg-options "-fpar-threads" }
+{ Units that sleep at the same time, while another one allocates and needs
+  collections, which do not wait for those that sleep. }
+access Times
+begin sema busy = LEVEL 0;
+      real start = wall_time;
+      real filled := 0;
+      [3] int results := (1, 1, 1);
+      proc nap = (int me) void:
+         begin to 3 do results[me] := sleep (0.5) od;
+               UP busy
+         end;
+      proc fill = void:
+         begin int n := 0;
+               to 300
+               do [200] string s;
+                  for i to UPB s do s[i] := "garbage" + whole (i, 0) od;
+                  n +:= UPB s + UPB local_time
+               od;
+               filled := (n = 62400 | wall_time | 1000)
+         end;
+      par (nap (1), nap (2), nap (3), fill);
+      real all = wall_time - start;
+      puts (whole (results[1] + results[2] + results[3], 0) + whole (LEVEL busy, 0) + "'n");
+      puts ((all >= 1.49 | "T" | "F") + (all < 4.4 | "T" | "F") + (filled < 900 | "T" | "F") + "'n")
+end

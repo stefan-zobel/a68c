@@ -78,7 +78,7 @@ jobs:
       - name: Test programs for Algol 68 Genie
         if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
         run: |
-          tests=$(ls tests/options/assert-off.a68 tests/options/formats-*.a68 tests/options/genie-[dw]*.a68 \
+          tests=$(ls tests/options/assert-off.a68 tests/options/formats-*.a68 tests/options/genie-[cdw]*.a68 \
             tests/options/genie-format-error.a68 tests/options/genie-random.a68 tests/options/straighten*.a68 \
             | grep -v tool-error)
           graphs=$(ls tests/rosetta/graphs/*.a68 | grep -v incl)

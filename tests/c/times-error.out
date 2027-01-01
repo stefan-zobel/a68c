@@ -1,0 +1,3 @@
+before
+tests/c/times-error.a68:4: runtime error: invalid argument for sleep
+exit 134

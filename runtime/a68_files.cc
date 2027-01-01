@@ -91,22 +91,6 @@ using Text = Buffer<char>;
 
 void append(Text &to, const char *text) { to.append(text, std::strlen(text)); }
 
-// Call F, which can wait for the system and does not use the heap.
-template <typename F>
-void outside(a68_mut *mut, F f) {
-  if (!a68_threads_run) {
-    f();
-    return;
-  }
-  gc_deactivate_for_call(
-      mut,
-      [](a68_mut *, void *data) -> void * {
-        (*static_cast<F *>(data))();
-        return nullptr;
-      },
-      &f);
-}
-
 // ---------------------------------------------------------------------------
 // The system.
 // ---------------------------------------------------------------------------

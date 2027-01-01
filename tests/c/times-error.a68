@@ -1,0 +1,6 @@
+{ An argument that sleep does not accept, with the line of the call. }
+access Times (
+   puts ("before'n");
+   int r = sleep (1.0e10);
+   puts (whole (r, 0) + "'n")
+)

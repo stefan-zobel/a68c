@@ -1,0 +1,19 @@
+{ a68j-options: -fgenie }
+# -fgenie: the procedures of Times that Algol 68 Genie has.  The program declares a mode, an operator and a procedure of its own with names of Times. #
+MODE DURATION = STRUCT (INT weeks, days);
+PRIO PERIOD = 6;
+OP PERIOD = (INT a, b) INT: a * 100 + b;
+PROC today = INT: 42;
+DURATION d = (2, 3);
+print ((weeks OF d PERIOD days OF d, " ", today, newline));
+[] INT now = local time, utc = utc time;
+print ((LWB now = 1 AND UPB now = 8, now[1] >= 2026, now[7] >= 1 AND now[7] <= 7, newline));
+print ((utc[8] = 0, ABS (utc[5] - now[5]) MOD 15 = 0 OR utc[6] /= now[6], newline));
+REAL start = cpu time, w0 = wall time;
+INT r1 = sleep (0.1), r2 = sleep (0), r3 = sleep (-0.1);
+print ((start >= 0 AND start < 10, clock >= start, seconds >= start, newline));
+print ((r1 = 0 AND r2 = 0 AND r3 = 0, wall clock - w0 >= 0.19, wall seconds >= w0, newline));
+BEGIN
+   INT seconds = 60;
+   print ((seconds, newline))
+END

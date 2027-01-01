@@ -7,7 +7,7 @@ other names for the same. The module `Times` provides them under the
 same names, and dates, date-times, durations and periods
 with operators for their arithmetic, on top of `java.time`. It comes with
 `a68j-backend.jar` and needs no option; as it needs Java, it runs with
-a68j only.
+a68j only; the C back end has [a part of it](#the-c-back-end).
 
 ```
 access Times (
@@ -221,6 +221,30 @@ module, whatever its kind: the Rosetta Code solution
 others `MODE YEAR` or `OP PERIOD`. The solutions `date-format`,
 `system-time` and `palindrome-dates` run unchanged.
 
+## The C back end
+
+Programs compiled with the C back end have the procedures of Algol 68 Genie:
+`local_time`, `utc_time`, `cpu_time`, `clock`, `seconds`, `wall_time`,
+`wall_clock`, `wall_seconds` and `sleep` (`runtime/a68_times.cc`). The modes
+`Date`, `Datetime`, `Duration` and `Period` with their procedures and
+operators, and `local_zone`, are not available. The compiler reports a
+program that uses one of them:
+
+```
+prog.a68:10: a68j backend: 'date' of the module Times not supported yet
+```
+
+Differences from the JVM back end:
+
+- **`cpu_time`** is the CPU time of the whole process, as in Algol 68 Genie.
+  It includes the garbage collector and the threads of a `PAR` clause.
+- **`sleep`** writes the output of the program first, so that it can be seen
+  while the program waits. Other units of a `PAR` clause, and the garbage
+  collector, go on meanwhile.
+- **`local_time`** takes the zone from the system: on Linux and macOS as the C
+  library does, with the variable `TZ`; on Windows from the settings of
+  Windows, where `TZ` has no effect.
+
 ## Inside
 
 `backend/lib/times.a68` declares each procedure as a formal hole of
@@ -244,6 +268,8 @@ used last).
   `wall_time`, their other names, and `sleep`.
 - `tests/java/times-error-1.a68` … `-5`: an invalid date, a text that does
   not fit its pattern, an invalid pattern, an unknown zone, `nil`.
+- `tests/c/times.a68`, `tests/c/times-par.a68`, `tests/c/times-error.a68`,
+  `tests/options/genie-clock.a68`: the procedures that the C back end has.
 - `tests/options/genie-times.a68`: `-fgenie` with `local time`,
   `utc time`, `cpu time` and its other names, `wall time`, `sleep`,
   `get pwd` and `real path` of `Files`, and declarations that hide a

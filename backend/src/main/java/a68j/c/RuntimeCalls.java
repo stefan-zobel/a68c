@@ -3,7 +3,9 @@
 
 package a68j.c;
 
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -11,13 +13,14 @@ import a68j.front.Attribute;
 import a68j.front.Moid;
 import a68j.front.Node;
 import a68j.front.Pack;
+import a68j.front.Tag;
 import a68j.jvm.Facts;
 import a68j.jvm.Gen.Fatal;
 import a68j.jvm.Gen.Unsupported;
 import a68j.jvm.JType;
 
 /**
- * The bundled modules Lists, Hashmaps and Files bind functions of the runtime
+ * The bundled modules Lists, Hashmaps, Files and Times bind functions of the runtime
  * with {@code nest Runtime "GROUP.NAME"}. In the C runtime these are the
  * functions {@code a68_jlib_GROUP_NAME}; for the JVM back end they are methods
  * of the classes in a68j.jlib. They have the parameters of the Algol 68
@@ -27,9 +30,21 @@ import a68j.jvm.JType;
  * <p>The functions of the module Math, in the groups Math and MathFunctions,
  * are those of the C library and of the runtime, which compute in double
  * precision as those of Java do.
+ *
+ * <p>Of the module Times the runtime has only the procedures of Algol 68
+ * Genie. A program that uses another one is not compiled.
  */
 final class RuntimeCalls {
-    private static final Pattern METHOD = Pattern.compile("(\\w+(?:List|Map)|Filesystem)\\.(\\w+)");
+    private static final Pattern METHOD = Pattern.compile("(\\w+(?:List|Map)|Filesystem|Times)\\.(\\w+)");
+
+    private static final Pattern NAME = Pattern.compile("(\\w+)\\.(\\w+)");
+
+    /** The functions behind the modes of the module Times, which the runtime does not have. */
+    private static final Pattern MISSING = Pattern.compile("(?:Date|Datetime|Duration|Period)Value\\.\\w+|Times\\.localZone");
+
+    /** The public procedures of the module Times that the runtime has, without underscores. */
+    private static final Set<String> TIMES = Set.of("localtime", "utctime", "cputime", "clock", "seconds",
+            "walltime", "wallclock", "wallseconds", "sleep");
 
     private static final Map<String, String> MATH = Map.ofEntries(
             Map.entry("Math.atan2", "atan2"),
@@ -89,11 +104,20 @@ final class RuntimeCalls {
         return t;
     }
 
+    /** Report the use of the public tag T at AT if it belongs to a part of a module that the runtime does not have. */
+    void checkAvailable(Tag t, Node at) {
+        if (t.moif.name.equals("TIMES") && !TIMES.contains(Facts.name(t).replace("_", "").toLowerCase(Locale.ROOT))) {
+            throw new Unsupported(at, "'" + Facts.name(t) + "' of the module Times");
+        }
+    }
+
     /** The function for the formal hole P of a procedure mode, which is declared if it is not yet. */
     String function(Node p) {
-        Matcher m = METHOD.matcher(Facts.holeText(p));
+        String hole = Facts.holeText(p);
+        boolean missing = MISSING.matcher(hole).matches();
+        Matcher m = (missing ? NAME : METHOD).matcher(hole);
         if (!m.matches()) {
-            throw new Fatal(p, "the runtime has no function '" + Facts.holeText(p) + "'");
+            throw new Fatal(p, "the runtime has no function '" + hole + "'");
         }
         String name = "a68_jlib_" + m.group(1) + "_" + m.group(2);
         Moid mode = JType.base(p.type);
@@ -102,7 +126,13 @@ final class RuntimeCalls {
         for (Pack z = mode.pack; z != null; z = z.next) {
             sb.append(", ").append(CGen.declarator(g.type(z.type, p), "p" + i++));
         }
-        g.external(sb.append(", const char *file, int line)").toString());
+        sb.append(", const char *file, int line)");
+        if (missing) {
+            // No program gets here (checkAvailable), but the module has to be complete.
+            g.define(name, sb + " {\n  a68_error(file, line, \"this part of the module is not available\");\n}\n");
+        } else {
+            g.external(sb.toString());
+        }
         return name;
     }
 
@@ -114,7 +144,7 @@ final class RuntimeCalls {
     boolean isOpaque(Moid m) {
         Moid s = JType.base(m);
         return s != null && s.attribute == Attribute.STRUCT_SYMBOL && s.pack != null && s.pack.next == null && s.pack.text != null
-                && s.pack.text.replace("_", "").toLowerCase(java.util.Locale.ROOT).endsWith("runtimeobject");
+                && s.pack.text.replace("_", "").toLowerCase(Locale.ROOT).endsWith("runtimeobject");
     }
 
     /** The error for the attempt to use the object that a list or map is at P. */

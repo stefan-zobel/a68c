@@ -20,6 +20,8 @@
 #ifndef A68_THREADS_H
 #define A68_THREADS_H
 
+#include "a68.h"
+
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -113,6 +115,22 @@ class Thread {
   void (*run_)(void *) = nullptr;
   void *data_ = nullptr;
 };
+
+// Call F, which can wait for the system and does not use the heap.
+template <typename F>
+inline void outside(a68_mut *mut, F f) {
+  if (!a68_threads_run) {
+    f();
+    return;
+  }
+  gc_deactivate_for_call(
+      mut,
+      [](a68_mut *, void *data) -> void * {
+        (*static_cast<F *>(data))();
+        return nullptr;
+      },
+      &f);
+}
 
 void a68_sleep(int milliseconds);
 // End the program as after a segmentation fault.
