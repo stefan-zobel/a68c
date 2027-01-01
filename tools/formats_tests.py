@@ -5,7 +5,7 @@ Algol 68 Genie.
 
 Usage: formats_tests.py [--java JAVA] [--jar JAR] [--no-java]
                         [--a68g A68G] [--ga68 XGCC --libdir LIBGA68]
-                        [--c-build BUILD [--classpath CLASSPATH]]
+                        [--c-build BUILD [--classpath CLASSPATH] [--a68c A68C]]
                         [-j JOBS] [--record] [NAME ...]
 
 Three kinds of tests.  The systems are:
@@ -245,10 +245,10 @@ class A68c:
     """The C back end."""
     name = "a68c"
 
-    def __init__(self, java, jar, classpath, build, work):
+    def __init__(self, java, jar, classpath, build, work, a68c=None):
         import run_c
         self.failure = run_c.Failure
-        self.compiler = run_c.Compiler(argparse.Namespace(java=java, classpath=classpath, build=build))
+        self.compiler = run_c.Compiler(argparse.Namespace(java=java, classpath=classpath, build=build, a68c=a68c))
         self.compiler.work = self.work = os.path.join(work, "a68c")
         os.makedirs(self.work, exist_ok=True)
         self.tool = A68j(java, jar, work)
@@ -490,6 +490,7 @@ def main():
     ap.add_argument("--libdir")
     ap.add_argument("--c-build", help="the build directory of the runtime of the C back end")
     ap.add_argument("--classpath", help="the classes of the C back end (default: the jar)")
+    ap.add_argument("--a68c", help="the compiler in C++ for the C back end, used instead of the one in Java")
     ap.add_argument("-j", type=int, default=os.cpu_count(), help="the number of tests at the same time")
     ap.add_argument("--record", action="store_true")
     ap.add_argument("names", nargs="*")
@@ -509,7 +510,7 @@ def main():
         systems.append(Ga68(a.ga68, os.path.abspath(a.libdir), work))
     if a.c_build:
         jar = os.path.abspath(a.jar)
-        systems.append(A68c(a.java, jar, a.classpath or jar, a.c_build, work))
+        systems.append(A68c(a.java, jar, a.classpath or jar, a.c_build, work, a.a68c))
         systems.append(A68cGenie(systems[-1], work))
     if not systems:
         ap.error("no system to run the tests on")

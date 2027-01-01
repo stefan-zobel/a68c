@@ -9,6 +9,7 @@
 
 #include "cgen/All.h"
 #include "front/All.h"
+#include "genie/Rewrite.h"
 #include "mid/All.h"
 #include "support/Files.h"
 
@@ -64,6 +65,10 @@ int compile(const List<String> &args) {
   String output;
   String exports;
   bool supper = false;
+  // Only the export data of a module is written (-fexports-only, which the
+  // compiler in Java does not have): for the modules that come with the
+  // compiler, also those that the runtime has no functions for yet.
+  bool exportsOnly = false;
   for (int i = 0; i < args.size(); i++) {
     String arg = args.get(i);
     if (arg.equals("-fstropping=upper")) {
@@ -89,6 +94,8 @@ int compile(const List<String> &args) {
       a68.options().assertions = true;
     } else if (arg.equals("-fbuilding-libga68")) {
       a68.options().buildingLibga68 = true;
+    } else if (arg.equals("-fexports-only")) {
+      exportsOnly = true;
     } else if (arg.equals("-fno-assert")) {
       a68.options().assertions = false;
     } else if (arg.equals("-o") && i + 1 < args.size()) {
@@ -125,10 +132,14 @@ int compile(const List<String> &args) {
     }
     a68.options().stropping = Stropping::UPPER;
     a68.options().formats = true;
-    errorLine("a68c: error: '-fgenie' is not available");
-    return 1;
+    a68.sourceFilter = genieRewrite();
+    if (a68.sourceFilter == nullptr) {
+      errorLine(
+          "a68c: error: '-fgenie' is not available: the compiler was built without the format rewrite tool");
+      return 1;
+    }
   }
-  if (file == nullptr || output == nullptr) {
+  if (exportsOnly ? file == nullptr || exports == nullptr : file == nullptr || output == nullptr) {
     errorLine("usage: a68c [options] file.a68 -o file.c");
     return 2;
   }
@@ -141,10 +152,12 @@ int compile(const List<String> &args) {
       return 1;
     }
     String data = exports == nullptr ? String() : Exports::doExports(a68, a68.job.topNode);
-    String code = CGen(a68, file).compile();
-    if (!Files::write(output, code)) {
-      errorLine(String("a68c: fatal error: cannot write ") << output);
-      return 1;
+    if (!exportsOnly) {
+      String code = CGen(a68, file).compile();
+      if (!Files::write(output, code)) {
+        errorLine(String("a68c: fatal error: cannot write ") << output);
+        return 1;
+      }
     }
     if (data != nullptr) {
       String name = exports << "/" << baseName(file) << ".m68";

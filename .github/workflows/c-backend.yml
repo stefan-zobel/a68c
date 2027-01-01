@@ -60,6 +60,15 @@ jobs:
             -DWHIPPET_DIR=whippet \
             -DA68_COLLECTOR=stack-conservative-parallel-generational-mmc
           cmake --build build/debug --config Debug --parallel 4
+      - id: a68c
+        name: Build the compiler in C++
+        if: ${{ !cancelled() }}
+        run: |
+          cmake -S compiler -B build/a68c $GENERATOR -DCMAKE_BUILD_TYPE=Release \
+            -DWHIPPET_DIR=whippet
+          cmake --build build/a68c --config Release --parallel 4
+          a68c=$(ls build/a68c/a68c build/a68c/Release/a68c.exe 2>/dev/null | head -1)
+          echo "A68C=$a68c" >> "$GITHUB_ENV"
       - name: Test
         run: python tools/run_c.py --build build/release tests/ga68/execute/*.a68 tests/ga68/execute/modules/*.a68 tests/c/*.a68
       - name: Test the programs of a68j
@@ -126,3 +135,24 @@ jobs:
                 --gc heap-size-policy=adaptive,heap-size=4000000 tests/c/*.a68 || true
             done
           done
+      - name: Compare the compiler in C++ with the one in Java
+        if: ${{ !cancelled() && steps.a68c.outcome == 'success' }}
+        # The C code, the messages and the exit status must be the same.
+        run: |
+          tests=$(ls tests/ga68/execute/*.a68 tests/c/*.a68 tests/extra/*.a68 tests/java/*.a68 \
+            tests/options/*.a68 tests/partial/*.a68 tests/formats/genie/*.a68 tests/rosetta/graphs/*.a68)
+          python tools/compare_compilers.py --a68c "$A68C" --classpath backend/a68j-backend.jar --ref build/compare --stage c $tests
+          python tools/compare_compilers.py --a68c "$A68C" --classpath backend/a68j-backend.jar --ref build/compare --stage c --variant upper $tests
+      - name: Test with the compiler in C++
+        if: ${{ !cancelled() && steps.a68c.outcome == 'success' && steps.debug.outcome == 'success' }}
+        run: |
+          python tools/run_c.py --a68c "$A68C" --build build/release tests/ga68/execute/*.a68 \
+            tests/ga68/execute/modules/*.a68 tests/c/*.a68
+          python tools/run_c.py --a68c "$A68C" --build build/release --native tests/extra/expected \
+            tests/extra/*.a68 tests/partial/*.a68
+          tests=$(ls tests/options/assert-off.a68 tests/options/formats-*.a68 tests/options/genie-[cdw]*.a68 \
+            tests/options/genie-files.a68 tests/options/genie-format-error.a68 tests/options/genie-random.a68 tests/options/straighten*.a68 \
+            | grep -v tool-error)
+          python tools/run_c.py --a68c "$A68C" --build build/release $tests
+          python tools/formats_tests.py --no-java --c-build build/release --a68c "$A68C"
+          python tools/par_c_tests.py --a68c "$A68C" --build build/release

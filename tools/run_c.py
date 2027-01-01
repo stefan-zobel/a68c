@@ -97,6 +97,8 @@ class Compiler:
     def __init__(self, a):
         self.work, self.modules, self.lock = None, {}, threading.RLock()
         self.java, self.classes, self.build = a.java, a.classpath, os.path.abspath(a.build)
+        # The compiler in C++, if it is used instead of the one in Java.
+        self.a68c = os.path.abspath(a.a68c) if getattr(a, "a68c", None) else None
         with open(os.path.join(self.build, "config.json"), encoding="utf-8") as f:
             self.config = json.load(f)
         # The runtime must come before the collector that it uses.
@@ -119,6 +121,8 @@ class Compiler:
             self.compiler = self.compiler.replace("clang-cl", "clang")
 
     def to_c(self, src, out, opts, cwd=None):
+        if self.a68c:
+            return subprocess.run([self.a68c] + opts + [src, "-o", out], capture_output=True, cwd=cwd)
         return subprocess.run([self.java, "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-cp", self.classes,
                                "a68j.c.Compile"] + opts + [src, "-o", out], capture_output=True, cwd=cwd)
 
@@ -211,6 +215,7 @@ def main():
     ap.add_argument("--java", default=os.path.join(os.environ["JDK25"], "bin", "java") if "JDK25" in os.environ
                     else "java")
     ap.add_argument("--classpath", default=os.path.join(ROOT, "backend", "a68j-backend.jar"))
+    ap.add_argument("--a68c", help="the compiler in C++ (compiler/), used instead of the one in Java")
     ap.add_argument("--native", default=os.path.join(ROOT, "tests", "ga68", "expected"))
     ap.add_argument("--run", action="store_true", help="run one program and show its output")
     ap.add_argument("--gc", action="append", default=[], help="run with these settings; can be repeated")

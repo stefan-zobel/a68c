@@ -70,6 +70,35 @@ references), the `heap-conservative` ones (not needed, because the runtime
 knows the layout of all objects), and `semi`, `pcc` and `bdw`. More about the
 variants and their settings: [docs/collectors.md](docs/collectors.md).
 
+### The compiler in C++
+
+The directory `compiler/` has the same compiler in C++20: the front end and
+the generator for C code, translated from the Java sources class by class. It
+needs no Java. The Java compiler is still the one that the tools use by
+default.
+
+```
+cmake -S compiler -B build-a68c -DCMAKE_BUILD_TYPE=Release -DWHIPPET_DIR=whippet
+cmake --build build-a68c
+build-a68c/a68c examples/hello.a68 -o hello.c
+```
+
+It takes the same options and gives the same C code, the same messages and the
+same exit status as the Java compiler; `tools/compare_compilers.py` checks
+this for every test program. The test runners use it with the option
+`--a68c build-a68c/a68c`.
+
+The build writes the export data of the bundled modules into the directory
+`lib` next to the program, where the compiler looks for it (or in the
+directory named by the environment variable `A68C_LIB`). The option `-fgenie`
+uses a tool that is written in Algol 68, so the build first makes a compiler
+without that option, translates the tool with it, and links the tool, the
+runtime and the collector into the compiler. `-DA68C_GENIE=OFF` leaves this
+out; such a compiler has no `-fgenie` and does not need Whippet.
+
+Not translated yet: reading the export data of a module from an object file or
+a library (`a68j.front.ElfSection`); export data in `.m68` files works.
+
 ## Usage
 
 There is no single command yet that makes a program of a source file.
@@ -266,6 +295,7 @@ has in addition is described in the repository of a68j:
 src/main/java/a68j/front/           the front end, ported from ga68
 backend/src/main/java/a68j/c/       the generator for C code
 backend/src/main/java/a68j/jvm/     the JVM back end, and the analyses that both back ends use
+compiler/                           the compiler in C++20: front/, mid/ (the analyses), cgen/ (the generator)
 backend/lib/                        the standard prelude and the bundled modules
 runtime/                            the runtime of compiled programs, in C++20
 tests/                              the tests
