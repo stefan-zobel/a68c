@@ -621,6 +621,19 @@ a68_obj *a68_foreign_name(a68_mut *mut, void *address, uint32_t size);
 /* The string TEXT, or a copy of it if its characters are in structures or
    behind names. */
 a68_obj *a68_foreign_text(a68_mut *mut, a68_obj *text);
+/* The same for a row whose elements have the descriptor ELEM. */
+a68_obj *a68_foreign_row(a68_mut *mut, a68_obj *row, const a68_desc *elem);
+/* A new row [1 : LENGTH] for the LENGTH elements at FROM that a C function
+   yielded; its elements are zero. */
+a68_obj *a68_foreign_result(a68_mut *mut, const a68_desc *elem,
+                            const void *from, size_t length, const char *file,
+                            int line);
+/* Make VALUE, a structure, element I of such a row, counted from 0. */
+void a68_foreign_set(a68_mut *mut, a68_obj *row, int64_t i, a68_obj *value);
+/* Room for N C objects of SIZE bytes outside the heap, which
+   a68_foreign_free gives back; null if N is 0. */
+void *a68_foreign_array(size_t n, size_t size, const char *file, int line);
+void a68_foreign_free(void *array);
 
 /* --- Integers ------------------------------------------------------------- */
 

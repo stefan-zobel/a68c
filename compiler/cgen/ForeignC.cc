@@ -110,6 +110,45 @@ String ForeignC::caller(Node *p) {
           .append(")), (size_t)((int64_t)a68_first_dimension(")
           .append(x)
           .append(")->stride * 4)");
+    } else if (isRow(t) && isStructure(t->sub)) {
+      // The structures are objects of their own: they are copied to an
+      // array of C structures, which is a value, so nothing is copied back.
+      String number = structure(t->sub, p);
+      String type = String("struct c_struct_") << number;
+      String a = String("a") << n;
+      String count = String("n") << n;
+      String first = String("a68_first_dimension(") << x << String(")");
+      types.append(separator).append(type).append(" *, size_t, size_t");
+      before.append("  size_t ").append(count).append(" = (size_t)a68_length(").append(first).append(");\n");
+      before.append("  ").append(type).append(" *").append(a).append(" = (").append(type);
+      before.append(" *)a68_foreign_array(").append(count).append(", sizeof(").append(type).append("), ");
+      before.append(g->where(p)).append(");\n");
+      before.append("  for (size_t i = 0; i < ")
+          .append(count)
+          .append("; i++)\n    foreign_pack_")
+          .append(number);
+      before.append("(*(a68_obj **)a68_elem_at(").append(x).append(", (int64_t)i * ").append(first);
+      before.append("->stride, 8), &").append(a).append("[i]);\n");
+      values.append(separator)
+          .append(a)
+          .append(", ")
+          .append(count)
+          .append(", sizeof(")
+          .append(type)
+          .append(")");
+      after.append("  a68_foreign_free(").append(a).append(");\n");
+    } else if (isRow(t)) {
+      // As a string: the elements where they are. Those of the short modes
+      // and truth values have 4 bytes, of which C uses the first ones.
+      String type = ctype(t->sub, p);
+      int bytes = g->type(t->sub, p) == JType::LONG || g->type(t->sub, p) == JType::DOUBLE ? 8 : 4;
+      String first = String("a68_first_dimension(") << x << String(")");
+      types.append(separator).append(type).append(" *, size_t, size_t");
+      before.append("  ").append(x).append(" = a68_foreign_row(mut, ").append(x).append(", &");
+      before.append(g->elements(t, p)).append(");\n");
+      values.append(separator).append("(").append(type).append(" *)a68_elem_at(").append(x).append(", 0, ");
+      values.append(bytes).append("), (size_t)a68_length(").append(first).append("), (size_t)((int64_t)");
+      values.append(first).append("->stride * ").append(bytes).append(")");
     } else if (isStructure(t) || (t->attribute == Attribute::REF_SYMBOL && isStructure(t->sub))) {
       // A structure is copied to a C structure, and for a name back from
       // it after the call: the fields of an object are slots.
@@ -157,9 +196,16 @@ String ForeignC::caller(Node *p) {
     values.append(n == 0 ? "" : ", ").append("&text, &length");
     before.append("  uint32_t *text = 0;\n  size_t length = 0;\n");
   }
+  bool rowed = isRow(yield);
+  if (rowed) {
+    String element = ctype(yield->sub, p);
+    types.append(n == 0 ? "" : ", ").append(element).append(" **, size_t *");
+    values.append(n == 0 ? "" : ", ").append("&result, &length");
+    before.append("  ").append(element).append(" *result = 0;\n  size_t length = 0;\n");
+  }
   bool ref = yield->attribute == Attribute::REF_SYMBOL;
   bool structured = isStructure(yield);
-  String type = text ? "void " : ref ? pointer(yield, p) : ctype(yield, p) << String(" ");
+  String type = text || rowed ? "void " : ref ? pointer(yield, p) : ctype(yield, p) << String(" ");
   String c = declare(type, symbol,
                      String("(") << (types.isEmpty() ? String("void") : types.toString()) << String(")"), p);
   String call = c << String("(") << values << String(")");
@@ -171,7 +217,25 @@ String ForeignC::caller(Node *p) {
                          .append(") {\n")
                          .append(before)
                          .append("  ");
-  if (structured) {
+  if (rowed) {
+    // The elements are copied; the C code keeps what it yielded.
+    sb.append(call).append(";\n").append(after);
+    sb.append("  a68_obj *v = a68_foreign_result(mut, &").append(g->elements(yield, p));
+    sb.append(", result, length, ").append(g->where(p)).append(");\n");
+    sb.append("  for (size_t i = 0; i < length; i++)");
+    if (isStructure(yield->sub)) {
+      sb.append(" {\n    a68_obj *e = a68_zero_struct(mut, &").append(g->descriptor(yield->sub, p));
+      sb.append(");\n    foreign_unpack_").append(structure(yield->sub, p)).append("(e, &result[i]);\n");
+      sb.append("    a68_foreign_set(mut, v, (int64_t)i, e);\n  }\n");
+    } else {
+      JType e = g->type(yield->sub, p);
+      String slot = CGen::ctype(e);
+      sb.append("\n    *(").append(slot).append(" *)a68_elem_at(v, (int64_t)i, ");
+      sb.append(e == JType::LONG || e == JType::DOUBLE ? 8 : 4).append(") = (").append(slot);
+      sb.append(")result[i];\n");
+    }
+    sb.append("  return v");
+  } else if (structured) {
     String number = structure(yield, p);
     sb.append(type).append("r = ").append(call).append(";\n").append(after);
     sb.append("  a68_obj *v = a68_zero_struct(mut, &").append(g->descriptor(yield, p)).append(");\n");
@@ -259,6 +323,10 @@ String ForeignC::ctype(Moid *m, Node *at) {
     throw Unsupported(at, "a procedure as a parameter or as the result of a C function");
   }
   throw Unsupported(at, "this mode in a formal hole for C");
+}
+
+bool ForeignC::isRow(Moid *m) {
+  return m != g->a68.modes.STRING && JType::base(m)->attribute == Attribute::ROW_SYMBOL;
 }
 
 bool ForeignC::isStructure(Moid *m) {

@@ -1,0 +1,146 @@
+{ Formal holes for C with rows: functions of nest-c-rows.c. }
+begin
+   proc line = (string s) void: puts (s + "'n");
+   proc num = (int i) string: whole (i, 0);
+   proc fix = (long real x) string: fixed (x, 0, 2);
+
+   mode Point = struct (int x, y);
+   mode Item = struct (short short int tag, Point p, long real weight);
+   proc show = (Point p) string: "(" + num (x of p) + ", " + num (y of p) + ")";
+
+   { Rows of all plain modes: the sum, and 1000000 times the stride. }
+   proc ([] int) long real ints = nest C "nr_ints";
+   proc ([] short int) long real shorts = nest C "nr_shorts";
+   proc ([] short short int) long real byte_rows = nest C "nr_bytes";
+   proc ([] long int) long real longs = nest C "nr_longs";
+   proc ([] bits) long real bit_rows = nest C "nr_bits";
+   proc ([] short bits) long real short_bits = nest C "nr_short_bits";
+   proc ([] short short bits) long real byte_bits = nest C "nr_byte_bits";
+   proc ([] long bits) long real long_bits = nest C "nr_long_bits";
+   proc ([] real) long real reals = nest C "nr_reals";
+   proc ([] long real) long real long_reals = nest C "nr_long_reals";
+   proc ([] bool) long real bools = nest C "nr_bools";
+   proc ([] char) long real chars = nest C "nr_chars";
+   line ("ints " + fix (ints ((1, 2, 3, -10))) + " " + fix (shorts ((SHORTEN 1, SHORTEN -300, SHORTEN 32767)))
+         + " " + fix (byte_rows ((SHORTEN SHORTEN -128, SHORTEN SHORTEN 127, SHORTEN SHORTEN -5))) + " "
+         + fix (longs ((long 4000000000, - long 1, long 2))));
+   line ("bits " + fix (bit_rows ((16rffffffff, 16r1))) + " " + fix (short_bits ((SHORTEN 16rffff, SHORTEN 16r2)))
+         + " " + fix (byte_bits ((SHORTEN SHORTEN 16rff, SHORTEN SHORTEN 16r3))) + " "
+         + fix (long_bits ((long 16r100000000, long 16r4))));
+   line ("reals " + fix (reals ((1.5, 2.25, -0.5))) + " " + fix (long_reals ((long 1.5, long 2.25, long 1.0e10))));
+   line ("others " + fix (bools ((true, false, true, true))) + " " + fix (chars ("abc")) + " "
+         + fix (chars ((REPR 8364, "a"))));
+
+   { Empty rows, slices, and elements that do not lie one after the other. }
+   proc ([] int) long int length = nest C "nr_length";
+   [1:6] int a := (1, 2, 3, 4, 5, 6);
+   [0:-1] int none;
+   flex [1:0] int grown;
+   for i to 100 do [1:UPB grown + 1] int next; next[:UPB grown] := grown; next[UPB next] := i; grown := next od;
+   line ("lengths " + whole (length (none), 0) + " " + whole (length (a), 0) + " " + whole (length (a[2:4]), 0)
+         + " " + whole (length (a[7:]), 0) + " " + fix (ints (grown)));
+   line ("slices " + fix (ints (a[2:4])) + " " + fix (ints (a[5:])) + " " + fix (ints (a[3:3])));
+   [1:3, 1:4] int m;
+   for i to 3 do for j to 4 do m[i, j] := 10 * i + j od od;
+   line ("matrix " + fix (ints (m[2, ])) + " " + fix (ints (m[, 3])) + " " + fix (ints (m[2:3, 4])));
+   [1:3, 1:2] long real lm := ((long 1.0, long 2.0), (long 3.0, long 4.0), (long 5.0, long 6.0));
+   line ("columns " + fix (long_reals (lm[, 2])) + " " + fix (long_reals (lm[3, ])));
+   [1:3] Point ps := ((1, 2), (3, 4), (5, 6));
+   [1:2] struct (int n, ref int r) names := ((1, a[1]), (2, a[6]));
+   line ("fields " + fix (ints (y of ps)) + " " + fix (ints (x of ps[2:])) + " " + fix (ints (n of names)));
+   [1:2] Item items := ((SHORTEN SHORTEN 2, (1, 2), long 0.5), (SHORTEN SHORTEN -3, (3, 4), long 2.0));
+   line ("deeper " + fix (ints (x of p of items)) + " " + fix (long_reals (weight of items)));
+
+   { Several rows, and other parameters between them. }
+   proc ([] int, int, [] long real) int dot = nest C "nr_dot";
+   line ("dot " + num (dot (a[1:3], 2, lm[, 1])) + " " + num (dot (none, 2, lm[, 1])));
+
+   { Rows of structures: copied, so the C code does not change them. }
+   proc ([] Point) int points = nest C "nr_points";
+   proc ([] Item) long real weigh = nest C "nr_items";
+   line ("points " + num (points (ps)) + " " + num (points (ps[2:3])) + " " + num (points (ps[1:0])) + " "
+         + show (ps[1]) + show (ps[3]));
+   line ("items " + fix (weigh (items)) + " " + fix (weigh (items[2:])) + " " + num (points (p of items)));
+   [1:2, 1:2] Point pm := (((1, 1), (2, 2)), ((3, 3), (4, 4)));
+   line ("point matrix " + num (points (pm[, 2])) + " " + num (points (pm[1, ])));
+
+   { Results. }
+   proc (int) [] int count = nest C "nr_count";
+   proc (int) [] short int count_shorts = nest C "nr_count_shorts";
+   proc (int) [] short short int count_bytes = nest C "nr_count_bytes";
+   proc (int) [] long int count_longs = nest C "nr_count_longs";
+   proc (int) [] bits count_bits = nest C "nr_count_bits";
+   proc (int) [] short short bits count_byte_bits = nest C "nr_count_byte_bits";
+   proc (int) [] real count_reals = nest C "nr_count_reals";
+   proc (int) [] long real count_long_reals = nest C "nr_count_long_reals";
+   proc (int) [] bool count_bools = nest C "nr_count_bools";
+   proc (int) [] char count_chars = nest C "nr_count_chars";
+   proc [] int no_elements = nest C "nr_none";
+   proc ([] int) [] int reverse = nest C "nr_reverse";
+   [] int c = count (4);
+   line ("count " + num (LWB c) + ":" + num (UPB c) + " " + num (c[1]) + num (c[2]) + num (c[3]) + num (c[4])
+         + " " + num (UPB count (0)) + " " + num (UPB no_elements) + " " + num (UPB count (5000)) + " "
+         + fix (ints (count (5000))));
+   [] short int cs = count_shorts (3);
+   [] short short int cb = count_bytes (3);
+   [] long int cl = count_longs (2);
+   line ("sizes " + num (LENG cs[1]) + " " + num (LENG cs[3]) + " " + num (LENG LENG cb[1]) + " "
+         + num (LENG LENG cb[3]) + " " + whole (cl[1], 0) + " " + whole (cl[2], 0));
+   [] bits bs = count_bits (2);
+   [] short short bits bb = count_byte_bits (3);
+   line ("bit results " + num (ABS (NOT bs[1])) + " " + num (ABS (NOT bs[2])) + " " + num (ABS LENG LENG bb[1])
+         + " " + num (ABS LENG LENG bb[3]));
+   [] real cr = count_reals (3);
+   [] long real clr = count_long_reals (3);
+   [] bool cbo = count_bools (3);
+   line ("real results " + fixed (cr[1], 0, 2) + " " + fixed (cr[3], 0, 2) + " " + fix (clr[2]) + " "
+         + (cbo[1] | "T" | "F") + (cbo[2] | "T" | "F") + (cbo[3] | "T" | "F") + " " + count_chars (5));
+   [] int r = reverse (a);
+   line ("reverse " + num (r[1]) + num (r[2]) + num (r[6]) + " " + fix (ints (reverse (m[, 1]))) + " "
+         + num (UPB reverse (none)) + " " + fix (ints (reverse (reverse (a[2:5])))));
+   [1:4] int copy := count (4);
+   copy[2] := 20;
+   line ("assigned " + fix (ints (copy)) + " " + fix (ints (count (4))));
+
+   { Rows of structures as results. }
+   proc (int) [] Point diagonal = nest C "nr_diagonal";
+   proc ([] Point) [] Item tagged = nest C "nr_tagged";
+   [] Point d = diagonal (3);
+   line ("diagonal " + num (UPB d) + " " + show (d[1]) + show (d[3]) + " " + num (UPB diagonal (0)) + " "
+         + num (points (diagonal (3))));
+   [] Item tg = tagged (ps);
+   line ("tagged " + num (UPB tg) + " " + num (LENG LENG tag of tg[3]) + " " + show (p of tg[1]) + show (p of tg[3])
+         + " " + fix (weight of tg[3]) + " " + fix (weigh (tagged (diagonal (4)))));
+   [1:3] Point own := diagonal (3);
+   x of own[2] := 50;
+   line ("own " + show (own[2]) + " " + show (diagonal (3)[2]));
+
+   { Operators and procedures as values. }
+   op ([] int) long real SUM = nest C "nr_ints";
+   proc apply = (proc ([] int) [] int f, [] int v) [] int: f (f (v));
+   proc ([] int) [] int f := reverse;
+   line ("values " + fix (SUM a) + " " + num (apply (reverse, a)[1]) + " " + num (f (a)[1]) + " "
+         + num (apply (nest C "nr_reverse", a[2:3])[2]));
+
+   { Rows while the collector works. }
+   mode Node = struct (flex [1:0] int v, flex [1:0] Point q, ref Node next);
+   ref Node list := nil;
+   long real total := long 0.0;
+   int extra := 0;
+   for k to 3000 do
+      [] int v = count (k MOD 50);
+      [] Point q = diagonal (k MOD 20);
+      list := heap Node := (reverse (v), q, (k MOD 500 = 1 | nil | list));
+      total +:= ints (v of list) - long 4000000.0;
+      extra +:= points (q of list) - 800000;
+      if UPB tagged (q) /= k MOD 20 then line ("wrong length") fi
+   od;
+   int nodes := 0;
+   while ref Node (list) isnt nil do
+      nodes +:= 1;
+      total +:= ints (v of list) - long 4000000.0;
+      extra +:= UPB q of list;
+      list := next of list
+   od;
+   line ("list " + num (nodes) + " " + fix (total) + " " + num (extra))
+end

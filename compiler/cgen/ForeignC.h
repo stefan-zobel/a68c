@@ -48,6 +48,8 @@ class ForeignC {
   int size(Moid *m, Node *at);
   // The C type for values of the mode M, which is neither a name nor a string.
   String ctype(Moid *m, Node *at);
+  // Whether M is the mode of a row other than STRING.
+  bool isRow(Moid *m);
   // Whether M is the mode of a structure.
   static bool isStructure(Moid *m);
   // The number N of the C structure c_struct_N for the structures of mode

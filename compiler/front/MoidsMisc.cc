@@ -1288,6 +1288,18 @@ bool isCMode(A68 &a68, Moid *m) {
   return isCMode(a68, m, 0);
 }
 
+// Whether M is a row that a C function can get or yield: one dimension,
+// not flexible, with elements of a plain mode or structures of them. The
+// compiler in Java does not have this.
+static bool isCRow(A68 &a68, Moid *m, int level) {
+  if (m->attribute != ROW_SYMBOL || m->dim != 1) {
+    return false;
+  }
+  Moid *e = m->sub;
+  return e != a68.modes.VOID && e->attribute != REF_SYMBOL && e->attribute != PROC_SYMBOL &&
+         isCMode(a68, e, level + 1);
+}
+
 // Whether the given mode M is a valid mode for a C formal hole.  See
 // metaproduction rule 561B in ga68.vw (a68_is_c_mode).
 bool isCMode(A68 &a68, Moid *m, int level) {
@@ -1303,13 +1315,13 @@ bool isCMode(A68 &a68, Moid *m, int level) {
     return isCMode(a68, m->sub, level + 1);
   } else if (m->attribute == PROC_SYMBOL) {
     bool yieldedModeValid =
-        ((level == 0 && (m->sub == a68.modes.STRING ||
+        ((level == 0 && (m->sub == a68.modes.STRING || isCRow(a68, m->sub, level) ||
                          (m->sub->attribute == REF_SYMBOL && m->sub->sub == a68.modes.STRING))) ||
          isCMode(a68, m->sub, level + 1));
     bool paramsValid = true;
 
     for (Pack *z = m->pack; z != nullptr; z = z->next) {
-      if (level == 0 && z->type == a68.modes.STRING) {
+      if (level == 0 && (z->type == a68.modes.STRING || isCRow(a68, z->type, level))) {
         ;
       } else {
         paramsValid &= isCMode(a68, z->type, level + 1);

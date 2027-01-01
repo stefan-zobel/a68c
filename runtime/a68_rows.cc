@@ -19,6 +19,7 @@
 #include "a68.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace {
@@ -637,6 +638,42 @@ a68_obj *a68_new_elements(a68_mut *mut, const a68_desc *elem, int64_t n) {
 
 a68_obj *a68_foreign_text(a68_mut *mut, a68_obj *text) {
   return as_row(text)->path ? a68_copy_row(mut, text, &a68_ints) : text;
+}
+
+a68_obj *a68_foreign_row(a68_mut *mut, a68_obj *row, const a68_desc *elem) {
+  return as_row(row)->path ? a68_copy_row(mut, row, elem) : row;
+}
+
+a68_obj *a68_foreign_result(a68_mut *mut, const a68_desc *elem,
+                            const void *from, size_t length, const char *file,
+                            int line) {
+  if (length > static_cast<size_t>(A68_MAX_ELEMENTS))
+    a68_error(file, line, "a row from a C function has too many elements");
+  if (length && !from)
+    a68_error(file, line, "a C function yielded no elements for a row");
+  int64_t bounds[] = {1, static_cast<int64_t>(length)};
+  return a68_new_row(mut, elem, 1, bounds);
+}
+
+void a68_foreign_set(a68_mut *mut, a68_obj *row, int64_t i, a68_obj *value) {
+  a68_obj *elements = as_row(row)->elements;
+  a68_store(mut, elements,
+            static_cast<a68_slot *>(
+                a68_element(elements, as_row(row)->offset + i, 8)),
+            value);
+}
+
+void *a68_foreign_array(size_t n, size_t size, const char *file, int line) {
+  if (!n)
+    return nullptr;
+  void *array = std::calloc(n, size);
+  if (!array)
+    a68_error(file, line, "no memory for the structures of a C function");
+  return array;
+}
+
+void a68_foreign_free(void *array) {
+  std::free(array);
 }
 
 // The elements that the names of C variables of 4 and of 8 bytes refer to.

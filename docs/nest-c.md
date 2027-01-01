@@ -47,6 +47,8 @@ A hole of a procedure mode is a C function with these types:
 | `string` (result) | two parameters at the end: `uint32_t **result, size_t *length` |
 | `struct (...)` | the C structure with the same fields in the same order, passed and returned by value |
 | `ref struct (...)` (parameter) | a pointer to such a C structure; `nil` is a null pointer |
+| `[] T` (parameter) | three parameters: `T *s, size_t length, size_t stride` |
+| `[] T` (result) | two parameters at the end: `T **result, size_t *length` |
 
 `long int` has 64 bits on every system. The C type `long` has only 32 bits on
 Windows, so write `int64_t` or `long long` in C.
@@ -87,6 +89,34 @@ does. For a parameter of a mode `ref struct (...)` the C function gets a
 pointer to a copy, and when it returns all fields are copied back to the
 structure that the name refers to. The pointer is not valid after that.
 
+## Rows
+
+```
+proc ([] long real) long real sum = nest C "sum";
+proc (int) [] int primes = nest C "primes";
+```
+
+```c
+double sum(double *s, size_t length, size_t stride);
+void primes(int n, int **result, size_t *length);
+```
+
+Rows have one dimension, and their elements have one of the plain modes of the
+table or are structures as above. They are passed as strings are: element `i`
+is at `(char *)s + i * stride`, the bounds are not passed, and an empty row has
+the length 0.
+
+- The elements of the modes `bool`, `short int`, `short short int`,
+  `short bits` and `short short bits` have a stride of 4 bytes or more, not the
+  size of their C type.
+- The C function gets the elements themselves and can change them, unless the
+  row is a copy. It is one when a68c copies the row for the call, as it does
+  for most slices, and when the elements are structures. So do not rely on
+  changes; pass a `ref` to a structure instead.
+- For a result the C function sets `*result` and `*length`. a68c copies the
+  elements, which lie one after the other there, to a new row `[1 : length]`
+  and does not free them.
+
 ## Variables
 
 - `int n = nest C "n"` is the value that the C variable has when the
@@ -115,6 +145,10 @@ The compiler reports these:
   mode `ref struct (...)`);
 - fields that are names, procedures, strings, rows or united values;
 - `string` in other places than the ones above;
+- rows with more dimensions, `flex` rows, names of rows, rows of rows, and
+  rows as C variables or as fields;
 - united modes.
 
-Rows are not possible yet. ga68 passes structures in the same way.
+ga68 passes structures in the same way, and since December 2026 rows as well.
+It also accepts the name of a row as a result (`proc ref [] int`), which a68c
+does not.

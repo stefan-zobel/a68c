@@ -242,6 +242,7 @@ HOLES = (
     ('proc (ref ref Point) void f = nest C "f"', "a name of this mode in a formal hole for C"),
     ('proc (struct (ref int r)) void f = nest C "f"', "a field that is a name in a structure for C"),
     ('proc (ref struct (Point p, ref Point q)) void f = nest C "f"', "a field that is a name in a structure for C"),
+    ('proc ([] struct (ref int r)) void f = nest C "f"', "a field that is a name in a structure for C"),
     ('proc (struct (proc void p)) void f = nest C "f"', "a field that is a procedure in a structure for C"),
     ('proc (proc (int) int) void f = nest C "f"', "a procedure as a parameter or as the result of a C function"),
     ('proc proc int f = nest C "f"', "a procedure as a parameter or as the result of a C function"),

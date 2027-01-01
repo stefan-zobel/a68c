@@ -42,8 +42,8 @@ import modtest
 import run_jvm
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# These use what only the compiler in C++ has: structures in formal holes for C.
-NOT_IN_JAVA = ("nest-c-structs.a68",)
+# These use what only the compiler in C++ has: structures and rows in formal holes for C.
+NOT_IN_JAVA = ("nest-c-structs.a68", "nest-c-rows.a68")
 
 
 def accept_rounding(f, out, platform=sys.platform):
