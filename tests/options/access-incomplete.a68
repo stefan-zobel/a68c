@@ -1,0 +1,5 @@
+{ Revelations without an enclosed clause at the end of an enquiry clause. }
+begin
+   if access then skip fi;
+   if access Files then skip fi
+end

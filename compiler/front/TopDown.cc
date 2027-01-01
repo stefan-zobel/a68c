@@ -508,16 +508,22 @@ static void topDownAccess(A68 &a68, Node *p) {
 
       // Skip joined list of revelations and make branch until the
       // enclosed clause, DEF_SYMBOL or POSTLUDE_SYMBOL.
+      Node *last = q;
       while (Parser::isOneOf(a68, endP, BOLD_TAG, PUBLIC_SYMBOL, COMMA_SYMBOL)) {
+        last = endP;
         endP = endP->next;
       }
 
-      if (endP->is(DEF_SYMBOL)) {
+      if (endP == nullptr) {
+        // The clause ends after the revelations.  The bottom-up parser
+        // reports the missing enclosed clause.
+        Parser::makeSub(a68, q, last, ACCESS_SYMBOL);
+      } else if (endP->is(DEF_SYMBOL)) {
         endP = endP->next;
-        if (endP->is(POSTLUDE_SYMBOL)) {
+        if (endP != nullptr && endP->is(POSTLUDE_SYMBOL)) {
           endP = endP->next;
         }
-        if (endP->is(FED_SYMBOL)) {
+        if (endP != nullptr && endP->is(FED_SYMBOL)) {
           q->attribute = ALT_ACCESS_SYMBOL;
           Parser::makeSub(a68, q, endP, ALT_ACCESS_SYMBOL);
         }
