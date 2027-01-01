@@ -260,8 +260,9 @@ def main():
         env["HOME"] = "/home/test"
         if sys.platform == "win32":
             env["TMPDIR"] = work  # there is no /tmp
-        # Those of tests/java use the directory tests/java/demo.
-        cwd = ROOT if os.path.dirname(f) == os.path.join(ROOT, "tests", "java") else work
+        # These use the directory tests/java/demo.
+        java = os.path.dirname(f) == os.path.join(ROOT, "tests", "java")
+        cwd = ROOT if java or os.path.basename(f) == "genie-files.a68" else work
         source = os.path.splitext(f)[0] + ".in"
         with open(source if os.path.exists(source) else os.devnull, "rb") as stdin:
             return subprocess.run([os.path.basename(exe)], executable=os.path.abspath(exe), env=env, stdin=stdin,

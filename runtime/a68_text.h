@@ -109,6 +109,40 @@ T *grow(T *items, size_t count) {
   return p;
 }
 
+// Items outside the heap, which grow at the end.
+template <typename T>
+class Buffer {
+ public:
+  Buffer() = default;
+  ~Buffer() { std::free(data); }
+  Buffer(const Buffer &) = delete;
+  Buffer &operator=(const Buffer &) = delete;
+
+  // Make room for N more items; the place for them.
+  T *extend(size_t n) {
+    if (size + n > room_)
+      data = grow<T>(data, room_ = (size + n) * 2);
+    return data + size;
+  }
+  void append(const T *items, size_t n) {
+    if (n)
+      std::memcpy(extend(n), items, n * sizeof(T));
+    size += n;
+  }
+  void append(T item) { append(&item, 1); }
+  // A zero after the end, which is not counted.
+  T *terminated() {
+    *extend(1) = 0;
+    return data;
+  }
+
+  T *data = nullptr;
+  size_t size = 0;
+
+ private:
+  size_t room_ = 0;
+};
+
 // A string of the program in UTF-8.  TEXT is null if it has a character
 // without an encoding.
 class Utf8 {

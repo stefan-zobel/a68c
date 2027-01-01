@@ -1,0 +1,56 @@
+{ dg-options "-fpar-threads" }
+{ The module Regex: patterns that take exponential time with backtracking,
+  long texts, strings that are parts of rows, more patterns than the runtime
+  keeps, replacements, and searches in the units of a parallel clause. }
+access Regex
+begin
+   proc show = (int r, a, e) void:
+      puts (whole (r, 0) + " " + whole (a, 0) + " " + whole (e, 0) + "'n");
+   int a := -9, e := -9;
+   string many = 100000 * "a";
+   show (grep_in_string ("(a*)*b", many, a, e), a, e);
+   show (grep_in_string ("(a|aa)+$", many, a, e), a, e);
+   show (grep_in_string ("(a|b|ab)*c", many + "bc", a, e), a, e);
+   show (grep_in_string ("(a?){50}a{50}", 50 * "a", a, e), a, e);
+   show (grep_in_string ("needle", many + "needle" + many, a, e), a, e);
+   show (grep_in_string (1000 * "(" + "a" + 1000 * ")", "ba", a, e), a, e);
+   show (grep_in_string (20000 * "(", "a", a, e), a, e);
+   show (grep_in_string ("((a{1000}){1000}){1000}", "a", a, e), a, e);
+
+   { Columns and slices. }
+   [1:3, 1:4] char table;
+   table[1, ] := "abcd"; table[2, ] := "bcda"; table[3, ] := "cdab";
+   show (grep_in_string ("b.", table[, 1], a, e), a, e);
+   show (grep_in_string (table[2:3, 1], table[3, 3:4] + table[1, ], a, e), a, e);
+   show (grep_in_string ("d$", "abcdef"[2:4], a, e), a, e);
+
+   { "^" in grep_in_substring. }
+   show (grep_in_substring ("^a|b", "ab", a, e), a, e);
+   show (grep_in_substring ("^a", "b'na", a, e), a, e);
+
+   int found := 0;
+   to 20 do
+      for i to 40 do
+         string n = whole (i, 0);
+         if grep_in_string ("^" + n + "$", n, a, e) = 0 AND e = UPB n then found +:= 1 fi
+      od
+   od;
+   puts (whole (found, 0) + "'n");
+
+   string s := "one two  three";
+   while sub_in_string (" +", "_", s) = 0 do skip od;
+   puts (s + "'n");
+   int r1 = sub_in_string ("(", "x", s), r2 = sub_in_string ("four", "x", s);
+   puts (whole (r1, 0) + whole (r2, 0) + " " + s + "'n");
+
+   [4] int sums := (0, 0, 0, 0);
+   proc work = (int me) void:
+      for i to 3000 do
+         int b, f;
+         string n = whole (i MOD 30, 0);
+         if grep_in_string ("[x-z]" + n + "(,|$)", "a" + n + ",y" + n + ",", b, f) = 0
+         then sums[me] := sums[me] + (f - b) fi
+      od;
+   par (work (1), work (2), work (3), work (4));
+   for i to 4 do puts (whole (sums[i], 0) + "'n") od
+end

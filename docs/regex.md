@@ -4,8 +4,9 @@ Algol 68 Genie has three procedures for regular expressions:
 `grep in string`, `grep in substring` and `sub in string`. The module
 `Regex` provides them under the same names, on top of
 `java.util.regex`. It comes with `a68j-backend.jar` and needs no option;
-as it needs Java, it runs with a68j only (`Texts`, docs/texts.md, is the
-portable part).
+as it needs Java or the runtime of a68c, ga68 does not have it (`Texts`,
+docs/texts.md, is the portable part). The C back end has a search of its own,
+which is [closer to Algol 68 Genie](#the-c-back-end).
 
 ```
 access Regex (
@@ -72,7 +73,7 @@ terminator).
 
 ## Differences from Algol 68 Genie
 
-Measured with `tests/java/regex-a68g.a68`, 74 patterns that were also run
+These are the differences of the JVM back end. Measured with `tests/java/regex-a68g.a68`, 74 patterns that were also run
 with Algol 68 Genie 3.13.4:
 
 - **Which match.** POSIX takes the leftmost longest match; Java takes the
@@ -97,6 +98,39 @@ with Algol 68 Genie 3.13.4:
   too (`tests/java/regex-unicode.a68`).
 - **Classes** are ASCII, as in the C locale (`\p{Alpha}` without
   `UNICODE_CHARACTER_CLASS`).
+
+## The C back end
+
+Programs compiled with the C back end use `runtime/a68_regex.cc`, which
+implements the patterns of Algol 68 Genie itself: POSIX extended regular
+expressions and the operators `\w`, `\W`, `\s`, `\S`, `\b`, `\B`, `\<`, `\>`,
+`` \` `` and `\'` of GNU. The results are those of Algol 68 Genie:
+
+- **The longest match** of those that start first is found: `a|ab` in `xabc`
+  gives 2 to 3.
+- **Java syntax** has no special meaning: `\d` is the letter `d`, `a*?` is
+  `(a*)?`, and `(?:a)` is invalid (2).
+- **Time:** the search goes through the text once. It takes at most a time
+  proportional to the length of the text and to that of the pattern, also for
+  patterns such as `(a*)*b`, which can take exponential time in Java.
+
+About 14000 random and hand-written cases were compared with Algol 68 Genie
+3.13.4 on Linux. The differences:
+
+- **Back-references** such as `(a)\1` are not supported. They are a runtime
+  error:
+
+  ```
+  prog.a68:5: runtime error: back-references in regular expressions are not supported
+  ```
+- **Places in repeated groups:** in a few cases such as `(\b\<[^ b]){2}|` in
+  `aaaaacaa`, where `^`, `$`, `\<` or a similar operator is in a group that is
+  repeated, Algol 68 Genie finds a match although the operator does not hold
+  there, or misses one. a68c does not do so.
+- **Characters beyond ASCII** count as one character, as with the JVM back end.
+- **Limits:** a pattern is invalid (2) if a repetition count is above 32767, as
+  in Algol 68 Genie, or if it needs more than about a million steps with all
+  repetitions written out.
 
 ## Rosetta Code
 
@@ -134,6 +168,9 @@ letter, so `\<a` still matches at the start of `s`, as in Algol 68 Genie.
 
 - `tests/java/regex-a68g.a68`: the 74 patterns, with the output of a68j;
   the lines where Algol 68 Genie differs are listed in the program.
+- `tests/c/regex.a68`: patterns for the C back end with the results of
+  Algol 68 Genie; `tests/c/regex-more.a68` and `tests/c/regex-error.a68`: long
+  texts, replacements, `PAR`, and a back-reference.
 - `tests/java/regex-unicode.a68`: characters beyond U+FFFF, a negative
   lower bound, `nil` positions, `^` after a newline in
   `grep_in_substring`.

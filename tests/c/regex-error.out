@@ -1,0 +1,3 @@
+2
+tests/c/regex-error.a68:5: runtime error: back-references in regular expressions are not supported
+exit 134

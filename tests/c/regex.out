@@ -1,0 +1,322 @@
+a|ab|abc on abcd: 0 1 3
+(a|ab)(c|bcd)? on abcd: 0 1 4
+x|xy|xyz on wxyz: 0 2 4
+(a|ab)(bc|c)? on abc: 0 1 3
+(wee|week)(knights|night) on weeknights: 0 1 10
+a*? on aaa: 0 1 3
+a+? on aaa: 0 1 3
+a?? on a: 0 1 1
+a*+ on aaa: 0 1 3
+a++ on aaa: 0 1 3
+a{2}{3} on aaaaaa: 0 1 6
+a** on aa: 0 1 2
+a+* on aa: 0 1 2
+*a on *a: 2
++a on +a: 2
+?a on ?a: 2
+(*a) on *a: 2
+(+a) on +a: 2
+a|*b on *b: 2
+^*a on *a: 2
+^* on ab: 2
+() on a: 0 1 0
+(|a) on a: 0 1 1
+a| on b: 0 1 0
+|a on a: 0 1 1
+a||b on b: 0 1 1
+(a|) on a: 0 1 1
+) on a)b: 0 2 2
+a) on a): 0 1 2
+(a on a: 2
+{ on {: 2
+a{ on a{: 2
+{1} on {1}: 2
+a{x on a{x: 2
+a{1 on a{1: 2
+a{1, on a{1,: 2
+a{,} on aaa: 0 1 3
+a{1,x} on a{1,x}: 2
+a{300} on a: 1
+a{40000} on a: 2
+} on a}: 0 2 2
+a{0} on a: 0 1 0
+(?:a) on a: 2
+(?=a) on a: 2
+(?i)a on A: 2
+(?<n>a) on a: 2
+\d on 5: 1
+\d on d: 0 1 1
+\D on D: 0 1 1
+\w on _: 0 1 1
+\W on a b: 0 2 2
+\s on s: 1
+\S on  S: 0 2 2
+\b on ab: 0 1 0
+\B on ab: 0 2 1
+\n on n: 0 1 1
+\t on t: 0 1 1
+\x41 on A: 1
+\x on x: 0 1 1
+\e on e: 0 1 1
+\Qa on Qa: 0 1 2
+\A on Ab: 0 1 1
+\z on az: 0 2 2
+\Z on aZ: 0 2 2
+\`a on ba: 1
+\`a on ab: 0 1 1
+a\' on ab: 1
+a\' on ba: 0 2 2
+\_ on _: 0 1 1
+\- on -: 0 1 1
+\/ on /: 0 1 1
+\" on ": 0 1 1
+\u0041 on u0041: 0 1 5
+\p{L} on p{L}: 2
+\R on R: 0 1 1
+\h on h: 0 1 1
+\v on v: 0 1 1
+\0 on 0: 0 1 1
+\G on G: 0 1 1
+\X on X: 0 1 1
+\N on N: 0 1 1
+\c on c: 0 1 1
+[a-c] on b: 0 1 1
+[c-a] on b: 2
+[a-] on -: 0 1 1
+[-a] on -: 0 1 1
+[a\-c] on -: 1
+[a\-c] on b: 0 1 1
+[\]] on \]: 0 1 2
+[\w] on w: 0 1 1
+[\w] on a: 1
+[^]a] on ]ab: 0 3 3
+[a^] on ^: 0 1 1
+[a-c-e] on -: 2
+[+--] on ,: 0 1 1
+[%--] on -: 0 1 1
+[--/] on .: 0 1 1
+[[:alpha:] on a: 2
+[:alpha:] on l: 0 1 1
+[[:alpha:][:digit:]]+ on a1: 0 1 2
+[[:alpha:]-z] on -: 2
+[a-[:digit:]] on 1: 2
+[[.a.]-c] on b: 0 1 1
+[a&&[b]] on &]: 0 1 2
+[a[b]c] on [c]: 0 1 3
+[ ] on  : 0 1 1
+[] on a: 2
+[^] on a: 2
+[#] on #: 0 1 1
+(a*)* on b: 0 1 0
+(a*)+ on aab: 0 1 2
+(a|b)* on abab: 0 1 4
+(a*)(ab)*(b*) on abb: 0 1 3
+((a)|(b))* on ab: 0 1 2
+(^a) on ba: 1
+(a$) on ab: 1
+a^b on a^b: 1
+a$b on a$b: 1
+x^ on x: 1
+$a on a: 1
+a|^b on cb: 1
+^$ on : 0 1 0
+^$ on a: 1
+ on : 0 1 0
+. on : 1
+.* on abc: 0 1 3
+\. on a.b: 0 2 2
+\$ on $: 0 1 1
+\^ on ^: 0 1 1
+\* on *: 0 1 1
+\( on (: 0 1 1
+\{ on {: 0 1 1
+\| on |: 0 1 1
+\? on ?: 0 1 1
+\+ on +: 0 1 1
+\\ on \: 0 1 1
+\[ on [: 0 1 1
+\] on ]: 0 1 1
+\} on }: 0 1 1
+\) on ): 0 1 1
+\< on ab: 0 1 0
+\> on ab: 0 3 2
+\<\> on ab: 1
+\bab\b on x ab y: 0 3 4
+#a on #a: 0 1 2
+a b on a b: 0 1 3
+[Ss]ort*.[.]a68$ on x/Sort_y.a68: 1
+[.]java$ on a.java: 0 2 6
+^HTTP/[0-9.]+ 200 on HTTP/1.1 200 OK: 0 1 12
+gcmcontinue="([^"]+) on x gcmcontinue="abc" y: 0 3 18
+title="Category:[^"]+" on <a title="Category:C">: 0 4 21
+^HTTP/[0-9.]* [0-9]+ [a-zA-Z ]* on HTTP/1.1 200 OK: 0 1 15
+^[^bc]*a[^c]*b.*c on xaybzc: 0 1 6
+string$ on I am a string: 0 8 13
+ a  on I am a string: 0 5 7
+[#;] on a # b: 0 3 3
+a$* on : 2
+^+ on : 2
+\<* on : 2
+\b? on : 2
+\b{2} on : 2
+$? on : 2
+a{32767} on : 1
+a{32767} on \: 1
+a{32768} on : 2
+a{5,} on : 1
+a{5,} on \: 1
+a{,5} on aabbcc: 0 1 2
+a{ 1} on : 2
+a{1, 2} on : 2
+a{-1} on : 2
+a{1}{2} on aabbcc: 0 1 2
+a{1}{2} on \: 1
+(a{2}){3} on : 1
+(a{2}){3} on \: 1
+(a{0})* on : 0 1 0
+(a{0}b)+ on aabbcc: 0 3 4
+(a{0}b)+ on \: 1
+()* on : 0 1 0
+()+x on : 1
+()+x on \: 1
+(()|a)+ on aabbcc: 0 1 2
+(a|b|)c on abc: 0 2 3
+(a|b|)c on \: 1
+((((a)))) on : 1
+((((a)))) on \: 1
+((((a))) on : 2
+(a)) on : 1
+(a)) on \: 1
+[a-a] on : 1
+[a-a] on \: 1
+[--] on : 1
+[--] on \: 1
+[---] on : 1
+[---] on \: 1
+[a--] on : 2
+[a-c--] on : 2
+[--a-] on : 1
+[--a-] on ccc: 1
+[-] on : 1
+[-] on \: 1
+[-- on : 2
+[a- on : 2
+[a-b-] on : 1
+[a-b-] on \: 1
+[^-] on : 1
+[^-a] on : 1
+[^-a] on a: 1
+[^] on : 2
+[^]] on : 1
+[^]] on ]: 1
+[]-a] on : 1
+[]-a] on \: 1
+[!--] on : 1
+[!--] on \: 1
+[a]] on [a]: 0 2 3
+[a]] on \: 1
+[[:alpha:]-] on : 1
+[[:alpha:]-] on \: 1
+[-[:alpha:]] on : 1
+[-[:alpha:]] on \: 1
+[[=a=]-c] on : 2
+[[.-.]-z] on : 1
+[a-[.c.]] on : 1
+[a-[.c.]] on \: 1
+[[.a] on : 2
+[[:alpha] on : 2
+[[=]=]a] on : 1
+[[=]=]a] on \: 1
+[[...]] on : 1
+[[...]] on \: 1
+[[.space.]] on : 2
+[[:ALPHA:]] on : 2
+[[::]] on : 2
+[[==]] on : 2
+[\n] on : 1
+[\n] on ]: 1
+[\ on : 2
+\ on : 2
+a\\b on : 1
+a\\b on \: 1
+(^|b)a on : 1
+(^|b)a on \: 1
+(a|$)b on abc: 0 1 2
+(a|$)b on \: 1
+^|a on a: 0 1 1
+(^a|b)c on abc: 0 2 3
+(^a|b)c on \: 1
+(b$|c) on : 1
+(b$|c) on \: 1
+a**b++c?? on aabbcc: 0 1 5
+a**b++c?? on \: 1
+(a*b*)*c on aabbcc: 0 1 5
+(a*b*)*c on \: 1
+(a|aa)*b on aabbcc: 0 1 3
+(a|aa)*b on \: 1
+(ab?)*b on aabbcc: 0 1 4
+(ab?)*b on \: 1
+(a?b?){3} on aabbcc: 0 1 4
+(a|ab|abc){2} on abab aab: 0 1 4
+(a|ab|abc){2} on \: 1
+(.)(.) on abc: 0 1 2
+(.)(.) on \: 1
+x?y?z? on x-z: 0 1 1
+[abc]{2,3} on abc: 0 1 3
+[abc]{2,3} on \: 1
+(a+|b+)*c? on aabbcc: 0 1 5
+\B on a: 1
+\B on x-z: 1
+\Ba on : 1
+\Ba on \: 1
+a\B on : 1
+a\B on \: 1
+\B\b on : 1
+\B\b on \: 1
+\>\< on : 1
+\>\< on \: 1
+a\>b on : 1
+a\>b on \: 1
+a\` on : 1
+a\` on \: 1
+\'a on : 1
+\'a on \: 1
+(\<a)|b on : 1
+(\<a)|b on \: 1
+[a-c]+$ on aabbcc: 0 1 6
+[a-c]+$ on \: 1
+$^ on a: 1
+$^ on \: 1
+^$^$ on a: 1
+^$^$ on \: 1
+(a)(b)(c)(d)(e)(f)(g)(h)(i)(j) on : 1
+(a)(b)(c)(d)(e)(f)(g)(h)(i)(j) on \: 1
+(((a)|b)|c)+ on aabbcc: 0 1 6
+(((a)|b)|c)+ on \: 1
+(ab|cd|ef)*gh on : 1
+(ab|cd|ef)*gh on \: 1
+a.?c on abc: 0 1 3
+a.?c on \: 1
+a.*c|b on aabbcc: 0 1 6
+a.*c|b on \: 1
+(^)*a on : 1
+(^)*a on \: 1
+($)+ on : 0 1 0
+(\b)*a on : 1
+(\b)*a on \: 1
+(^|a)+b on aabbcc: 0 1 3
+(^|a)+b on \: 1
+(a{1,2}){2} on aabbcc: 0 1 2
+(a{1,2}){2} on \: 1
+(a{1,2}b?){1,3}c on abc: 0 1 3
+(a{1,2}b?){1,3}c on \: 1
+((a|b){2}|c){2} on aabbcc: 0 1 4
+((a|b){2}|c){2} on \: 1
+a{2,3}{2} on : 1
+a{2,3}{2} on \: 1
+(a*){2,3}b on aabbcc: 0 1 3
+(a*){2,3}b on \: 1
+(a*){0,2} on aabbcc: 0 1 2
+(|a){3} on aabbcc: 0 1 2
+(a|){0}b on : 1
+(a|){0}b on \: 1

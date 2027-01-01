@@ -20,8 +20,8 @@ import a68j.jvm.Gen.Unsupported;
 import a68j.jvm.JType;
 
 /**
- * The bundled modules Lists, Hashmaps, Files and Times bind functions of the runtime
- * with {@code nest Runtime "GROUP.NAME"}. In the C runtime these are the
+ * The bundled modules Lists, Hashmaps, Files, Regex and Times bind functions of
+ * the runtime with {@code nest Runtime "GROUP.NAME"}. In the C runtime these are the
  * functions {@code a68_jlib_GROUP_NAME}; for the JVM back end they are methods
  * of the classes in a68j.jlib. They have the parameters of the Algol 68
  * procedure and get the position for an error: that of the call of the
@@ -35,7 +35,7 @@ import a68j.jvm.JType;
  * Genie. A program that uses another one is not compiled.
  */
 final class RuntimeCalls {
-    private static final Pattern METHOD = Pattern.compile("(\\w+(?:List|Map)|Filesystem|Times)\\.(\\w+)");
+    private static final Pattern METHOD = Pattern.compile("(\\w+(?:List|Map)|Filesystem|PosixRegex|Times)\\.(\\w+)");
 
     private static final Pattern NAME = Pattern.compile("(\\w+)\\.(\\w+)");
 

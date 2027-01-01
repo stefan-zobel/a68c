@@ -326,13 +326,10 @@ These remain differences to Algol 68 Genie, with or without `-fgenie`:
 - Parts of formats are not supported yet (see "Differences and limits").
 
 The C back end (`a68j.c.Compile`, see the README) has `-fgenie` as well, with
-one difference: the module `Regex` uses Java and
-is not available there, so the program is put into
-`ACCESS GENIE_TRANSPUT, GENIE_FORMATS, FILES, TIMES, MATH ( ... )` only. A program that uses
-one of its procedures, such as `grep in string`, gets the error that the tag
-has not been declared. Of `Times` there are the procedures of Algol 68 Genie
-([times.md](times.md#the-c-back-end)). The fallback `A68J_FORMATS=rewrite` does not
-exist there.
+the same modules. Of `Times` there are only the procedures of Algol 68 Genie
+([times.md](times.md#the-c-back-end)), and the regular expressions have no
+back-references ([regex.md](regex.md#the-c-back-end)). The fallback
+`A68J_FORMATS=rewrite` does not exist there.
 
 The option replaces the pre-processor on the Rosetta Code page about
 a68j (<https://rosettacode.org/wiki/A68j>); unlike it, it also handles

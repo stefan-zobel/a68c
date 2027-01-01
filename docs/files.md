@@ -156,7 +156,7 @@ A declaration of the program with the same name hides the one of the
 module: the Rosetta Code solution `check-that-file-exists` declares its
 own `file exists`. The solutions `walk-a-directory-recursively`,
 `walk-a-directory-non-recursively` and `empty-directory` run unchanged;
-the first two also need `Regex`, which the C back end does not have yet.
+the first two also need `Regex`.
 
 ## Inside
 

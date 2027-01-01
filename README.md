@@ -32,10 +32,9 @@ This is an experiment and not complete:
   threads and semaphores (with the option `-fpar-threads`), C functions and
   variables ([`nest C`](docs/nest-c.md)), modules, and the bundled modules
   `Genie_Transput`, `Genie_Formats`, `Texts`, `Lists`, `Hashmaps`, `Files`,
-  `Math` and the clock of `Times`.
-- **Missing:** [`nest Java`](https://github.com/stefan-zobel/a68j/blob/master/docs/java-modules.md), and the other bundled modules that use Java, such
-  as [`Regex`](https://github.com/stefan-zobel/a68j/blob/master/docs/regex.md) and [`Bigints`](https://github.com/stefan-zobel/a68j/blob/master/docs/bigints.md). With `-fgenie` the procedures of `Regex` are
-  therefore not declared. `Times` has no dates and durations yet. The
+  `Regex`, `Math` and the clock of `Times`.
+- **Missing:** [`nest Java`](https://github.com/stefan-zobel/a68j/blob/master/docs/java-modules.md), and the other bundled modules that use Java:
+  [`Bigints`](https://github.com/stefan-zobel/a68j/blob/master/docs/bigints.md) and [`Bigdecimals`](https://github.com/stefan-zobel/a68j/blob/master/docs/bigdecimals.md). `Times` has no dates and durations yet. The
   compiler reports what it does not support.
 - **Tests:** see [below](#testing). The results are the same as with ga68 or, for
   what ga68 does not have, as with the JVM back end.
@@ -105,7 +104,7 @@ java -cp backend/a68j-backend.jar a68j.c.Compile examples/hello.a68 -o hello.c
 | `-o file.c` | the C file |
 | `-fstropping=supper` / `-fstropping=upper` | stropping regime (default: SUPPER) |
 | `-std=algol68` / `-std=gnu68` | strict Algol 68 or the GNU dialect (default) |
-| `-fgenie` | a program written for Algol 68 Genie, such as a Rosetta Code solution, as it is: UPPER stropping, `PR read`, `FILE`, format texts, widening between lengths, and access to `Genie_Transput`, `Genie_Formats`, `Files`, `Times` and `Math` ([docs/genie-formats.md](docs/genie-formats.md)) |
+| `-fgenie` | a program written for Algol 68 Genie, such as a Rosetta Code solution, as it is: UPPER stropping, `PR read`, `FILE`, format texts, widening between lengths, and access to `Genie_Transput`, `Genie_Formats`, `Regex`, `Files`, `Times` and `Math` ([docs/genie-formats.md](docs/genie-formats.md)) |
 | `-fformats` | format texts (`$...$`, `printf`, `readf`) in either stropping, for programs that access `Genie_Transput` ([docs/genie-formats.md](docs/genie-formats.md)) |
 | `-fpar-threads` | run the units of `par` clauses in parallel threads ([docs/par-and-sema.md](docs/par-and-sema.md)) |
 | `-fno-assert` | do not elaborate the assertions of the program |
@@ -134,6 +133,7 @@ that the program names in a comment, such as `{ dg-modules "stack queue" }` for
 | `Texts` | functions for strings ([docs/texts.md](docs/texts.md)) |
 | `Lists`, `Hashmaps` | growable lists and hash maps ([Lists](docs/java-modules.md#3-the-module-lists), [Hashmaps](docs/java-modules.md#4-the-module-hashmaps)) |
 | `Files` | whole files as strings, lines or bytes; listing, creating, moving, copying and deleting files and directories ([docs/files.md](docs/files.md)) |
+| `Regex` | regular expressions of Algol 68 Genie: `grep_in_string`, `grep_in_substring` and `sub_in_string` ([docs/regex.md](docs/regex.md#the-c-back-end)) |
 | `Times` | the clock: `local_time`, `utc_time`, `cpu_time`, `wall_time` and `sleep` ([docs/times.md](docs/times.md#the-c-back-end)) |
 | `Math` | mathematical procedures that the prelude lacks: `arctan2`, `sinh`, `gamma`, `complex_exp` … ([docs/math.md](docs/math.md)) |
 
@@ -219,11 +219,11 @@ the expected ones:
 | `tests/ga68/execute`: the ga68 test suite | ga68 | 450 of 450, and 25 of 25 with modules |
 | `tests/extra`: more tests of the language | ga68 | 64 of 64 (62 on Windows, where 2 cannot run) |
 | `tests/rosetta`: Rosetta Code programs | JVM back end | 647 of 647 |
-| `tests/c`: the garbage collector, `nest C`, and what the C back end does differently | JVM back end, or checked by hand | 39 of 39 |
+| `tests/c`: the garbage collector, `nest C`, and what the C back end does differently | JVM back end, Algol 68 Genie, or checked by hand | 46 of 46 |
 | `tests/partial`: partial parametrization | Algol 68 Genie | 16 of 16 |
 | `tests/formats`: format texts, `-fgenie` | Algol 68 Genie | 62 of 62 |
 | `tests/par`: parallel clauses | JVM back end | 7 of 7, with and without threads |
-| `tests/java`: `Lists`, `Hashmaps`, `Files` and `Math` | JVM back end | 20 of 20 |
+| `tests/java`: `Lists`, `Hashmaps`, `Files`, `Regex` and `Math` | JVM back end | 21 of 21 |
 
 ```sh
 S=tests/ga68/execute
@@ -247,8 +247,7 @@ back end, and both use the same front end and the same bundled modules. What it
 has in addition is described in the repository of a68j:
 
 - [`nest Java`](https://github.com/stefan-zobel/a68j/blob/master/docs/java-modules.md): Java methods, objects and functional interfaces
-- the modules [`Regex`](https://github.com/stefan-zobel/a68j/blob/master/docs/regex.md), [`Times`](https://github.com/stefan-zobel/a68j/blob/master/docs/times.md),
-  [`Bigints`](https://github.com/stefan-zobel/a68j/blob/master/docs/bigints.md) and [`Bigdecimals`](https://github.com/stefan-zobel/a68j/blob/master/docs/bigdecimals.md)
+- the modules [`Times`](https://github.com/stefan-zobel/a68j/blob/master/docs/times.md), [`Bigints`](https://github.com/stefan-zobel/a68j/blob/master/docs/bigints.md) and [`Bigdecimals`](https://github.com/stefan-zobel/a68j/blob/master/docs/bigdecimals.md)
 - [modules as jars](https://github.com/stefan-zobel/a68j/blob/master/docs/libraries-and-startup.md)
 - [the design rules](https://github.com/stefan-zobel/a68j/blob/master/docs/BACKEND.md) and [the optimizations](https://github.com/stefan-zobel/a68j/blob/master/docs/optimizations.md) of the JVM back end
 

@@ -1,0 +1,7 @@
+{ A back-reference, which the runtime does not support. }
+access Regex (
+   puts (whole (grep_in_string ("(a", "aa", nil, nil), 0) + "'n");
+   string s := "aab";
+   int r = sub_in_string ("(a)\1", "x", s);
+   puts (whole (r, 0) + "'n")
+)

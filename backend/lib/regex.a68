@@ -15,8 +15,7 @@
   Runtime Library Exception, version 3.1. }
 
 { regex.a68 - the module Regex of a68j: the regular expressions of Algol 68
-  Genie, under their names, on top of java.util.regex
-  (a68j.jlib.PosixRegex).
+  Genie, under their names.
 
       access Regex (
           int first, last;
@@ -38,9 +37,9 @@
           replacement, taken literally; 0, 1 or 2 as above.
 
   The patterns are POSIX extended regular expressions as in Algol 68
-  Genie, with these differences (docs/regex.md): of several alternatives
-  the first that fits is taken, not the longest match; patterns that only
-  Java accepts work (\d, lazy quantifiers, look-ahead).
+  Genie.  The JVM back end has these differences (docs/regex.md): of several
+  alternatives the first that fits is taken, not the longest match;
+  patterns that only Java accepts work (\d, lazy quantifiers, look-ahead).
 
   Bundled with the compiler; its formal holes name functions of the
   runtime (nest Runtime). }

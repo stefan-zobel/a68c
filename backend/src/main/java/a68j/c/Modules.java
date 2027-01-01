@@ -32,7 +32,7 @@ final class Modules {
      * The modules whose public procedures and operators get the position of
      * their call, for the errors that the functions of the runtime report.
      */
-    private static final Set<String> WITH_POSITION = Set.of("LISTS", "HASHMAPS", "FILES", "TIMES");
+    private static final Set<String> WITH_POSITION = Set.of("LISTS", "HASHMAPS", "FILES", "REGEX", "TIMES");
 
     private final CGen g;
     private final Set<String> used = new TreeSet<>();
