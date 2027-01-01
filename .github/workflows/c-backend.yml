@@ -61,11 +61,10 @@ jobs:
             -DWHIPPET_DIR=whippet
           cmake --build build/release --config Release --parallel 4
       - id: debug
-        name: Build the runtime with the parallel generational collector and assertions
+        name: Build the runtime with assertions
         run: |
           cmake -S runtime -B build/debug $GENERATOR -DCMAKE_BUILD_TYPE=Debug \
-            -DWHIPPET_DIR=whippet \
-            -DA68_COLLECTOR=stack-conservative-parallel-generational-mmc
+            -DWHIPPET_DIR=whippet
           cmake --build build/debug --config Debug --parallel 4
       - name: Test
         run: python tools/run_c.py --build build/release tests/ga68/execute/*.a68 tests/ga68/execute/modules/*.a68 tests/c/*.a68
@@ -118,8 +117,26 @@ jobs:
             --gc heap-size-policy=fixed,heap-size=80000000 \
             --gc heap-size-policy=growable,heap-size=1000000 \
             --gc heap-size-policy=adaptive,heap-size=4000000 tests/c/*.a68
+      - id: others
+        name: Test the other collectors with assertions
+        if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
+        run: |
+          for collector in parallel-generational parallel; do
+            dir=build/debug-$collector
+            cmake -S runtime -B $dir $GENERATOR -DCMAKE_BUILD_TYPE=Debug -DWHIPPET_DIR=whippet \
+              -DA68_COLLECTOR=stack-conservative-$collector-mmc
+            cmake --build $dir --config Debug --parallel 4
+            echo "== $collector"
+            python tools/run_c.py --build $dir \
+              --gc heap-size-policy=fixed,heap-size=80000000 \
+              --gc heap-size-policy=growable,heap-size=1000000 \
+              --gc heap-size-policy=adaptive,heap-size=4000000 tests/c/*.a68
+            python tools/par_c_tests.py --build $dir --repeat 5 \
+              --gc heap-size-policy=growable,heap-size=1000000 \
+              --gc heap-size-policy=adaptive,heap-size=4000000
+          done
       - name: Find the collectors that fail
-        if: ${{ !cancelled() && steps.gc.outcome == 'failure' }}
+        if: ${{ !cancelled() && (steps.gc.outcome == 'failure' || steps.others.outcome == 'failure') }}
         run: |
           for collector in mmc parallel-mmc generational-mmc parallel-generational-mmc; do
             for type in Release Debug; do

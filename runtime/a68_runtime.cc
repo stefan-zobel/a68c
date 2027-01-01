@@ -128,6 +128,8 @@ constexpr uint16_t kSecondSlot[] = {1};
 
 }  // namespace
 
+const char A68_COLLECTOR_NAME = 0;
+
 #if GC_GENERATIONAL
 uintptr_t a68_small_objects, a68_small_objects_size;
 

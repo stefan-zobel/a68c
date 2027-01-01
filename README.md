@@ -56,22 +56,9 @@ cmake --build build-a68c
 ```
 
 This builds the compiler `a68c` and, in the directory `lib` next to it, what it
-needs to make programs: the headers, the runtime, the garbage collector and
-the bundled modules. `a68c` and `lib` can be moved together to another place.
-`-DA68_COLLECTOR=...` selects the variant of the collector for the programs:
-
-| Collector | |
-|---|---|
-| `stack-conservative-mmc` | the default |
-| `stack-conservative-parallel-mmc` | several threads collect |
-| `stack-conservative-generational-mmc` | most collections look only at new objects |
-| `stack-conservative-parallel-generational-mmc` | both |
-
-The other collectors of Whippet are not supported: the precise variants of
-`mmc` (compiled programs do not record which variables on the stack are
-references), the `heap-conservative` ones (not needed, because the runtime
-knows the layout of all objects), and `semi`, `pcc` and `bdw`. More about the
-variants and their settings: [docs/collectors.md](docs/collectors.md).
+needs to make programs: the headers, the runtime, the garbage collector in
+[three variants](#garbage-collector), and the bundled modules. `a68c` and `lib`
+can be moved together to another place.
 
 ### The compiler
 
@@ -128,6 +115,7 @@ options of GCC and fit the libraries.
 | `-O0` … `-O3` | the optimization level of the C compiler (default: `-O2`) |
 | `--keep-c=file.c` | keep the C code of a program or an object file |
 | `--cc=program` | the C compiler |
+| `--gc=name` | the variant of the [garbage collector](#garbage-collector) |
 | `file.c`, `file.o`, `file.a`, `-lname`, `-Ldir`, `-Wl,…` | C files, object files, libraries and options of the linker for the program |
 | `-fstropping=supper` / `-fstropping=upper` | stropping regime (default: SUPPER) |
 | `-std=algol68` / `-std=gnu68` | strict Algol 68 or the GNU dialect (default) |
@@ -193,9 +181,23 @@ C files and libraries are given to `a68c` with the program
 
 ### Garbage collector
 
+The option `--gc=` of `a68c` selects the variant of the collector for a program:
+
+| Variant | For |
+|---|---|
+| `generational` (default) | most programs: most collections look only at new objects |
+| `parallel-generational` | large heaps with short pauses: several threads collect |
+| `parallel` | programs that often change references in old objects, or that need a small heap; several threads collect |
+
+An object file of a module (`-c`) must be made for the same variant as the
+program; otherwise `a68c` reports an error.
+
 The environment variable `A68_GC` of a compiled program has the settings of the
 collector, for example
 `A68_GC=heap-size-policy=fixed,heap-size=80000000`.
+
+More about the variants, their settings and the measurements:
+[docs/collectors.md](docs/collectors.md).
 
 ## Performance
 
@@ -231,8 +233,8 @@ Seconds, the median of 3 to 7 runs (41 for `gc-objects`, whose times vary most):
 | `colorful-numbers` | 1.33 | 3.63 | 1.98 | 1.49 | 0.54 |
 
 Measured on Linux with ga68 17.0.0 (of 16 November 2026, with the Boehm collector),
-JDK 25 and GCC 15.2 `-O2` for the C code; a68c with the collector `mmc` without
-threads. All programs were compiled beforehand, and the times include the start
+JDK 25 and GCC 15.2 `-O2` for the C code; a68c with the collector `mmc` that is
+neither parallel nor generational, the default at that time. All programs were compiled beforehand, and the times include the start
 of the process. The variants of a program ran in turns in rotating order, so that
 a machine that warms up and slows down does not favor one of them. All variants
 of a program print the same. The programs, in `examples`, `tests/c`, `tests/perf`

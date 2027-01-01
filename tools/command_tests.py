@@ -33,6 +33,16 @@ fed
 USER = """access Counter
 begin next; puts (whole (next, 0) + "'n") end
 """
+LIST = """begin
+   mode List = struct (int item, ref List next);
+   ref List list := nil;
+   for i to 100000 do list := heap List := (i, list) od;
+   long int sum := long 0;
+   while ref List (list) :/=: ref List (nil)
+   do sum +:= LENG item of list; list := next of list od;
+   puts (whole (sum, 0) + "'n")
+end
+"""
 NEST = """begin
    proc (int) int twice = nest C "twice";
    puts (whole (twice (21), 0) + "'n")
@@ -147,6 +157,30 @@ def own_module(t):
     t.run("user2", "2\n")
 
 
+def collectors(t):
+    """The variants of the garbage collector, and a module for another one."""
+    names = [line.split()[1] for line in config(t.a68c) if line.startswith("collector ")]
+    t.write("list.a68", LIST)
+    t.write("counter.a68", MODULE)
+    t.write("user.a68", USER)
+    t.compile("list.a68", "-o", "default")
+    t.run("default", "5000050000\n")
+    for name in names:
+        t.compile("--gc=" + name, "list.a68", "-o", name)
+        t.run(name, "5000050000\n")
+        t.compile("--gc=" + name, "-c", "counter.a68", "-o", name + ".o")
+        for other in names:
+            if other == name:
+                t.compile("--gc=" + name, "user.a68", name + ".o", "-o", "user-" + name)
+                t.run("user-" + name, "2\n")
+            else:
+                t.compile("--gc=" + other, "user.a68", name + ".o", "-o", "wrong", status=1,
+                          error=f"'{name}.o' is for the garbage collector '{name}', but the program uses '{other}'")
+    t.compile("user.a68", names[0] + ".o", "-o", "user")
+    t.run("user", "2\n")
+    t.compile("--gc=none", "list.a68", status=1, error="unknown garbage collector 'none'; there are: " + names[0])
+
+
 def nested_module(t):
     """A bundled module that only a module uses."""
     t.write("words.a68", "module Words = access Texts def pub proc shout = (string s) string: UPPER s; skip fed\n")
@@ -231,7 +265,7 @@ def environment(cc):
     return env
 
 
-TESTS = (program, levels, c_code, c_files, own_module, nested_module, bundled_modules, genie, par_threads, errors,
+TESTS = (program, levels, c_code, c_files, own_module, collectors, nested_module, bundled_modules, genie, par_threads, errors,
          moved, help_text)
 
 

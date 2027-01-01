@@ -85,6 +85,17 @@ extern const a68_desc a68_pointers; /* names and procedures */
 extern const a68_desc a68_strings; /* elements of rows of strings */
 extern const a68_desc a68_parts; /* the row of the parts of an item */
 
+/* --- The collector -------------------------------------------------------
+
+   Each object file refers to a variable whose name has the variant of the
+   collector that it was compiled for, and the runtime defines only its own
+   one.  So files for different variants cannot be linked together, and a68c
+   can tell which variant an object file is for. */
+
+extern const char A68_COLLECTOR_NAME;
+static const char *const a68_collector_used __attribute__((used)) =
+    &A68_COLLECTOR_NAME;
+
 /* --- Objects -------------------------------------------------------------
 
    The collector scans the stack and the registers conservatively, so

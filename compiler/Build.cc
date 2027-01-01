@@ -5,6 +5,7 @@
 
 #include "Build.h"
 
+#include <algorithm>
 #include <cstdio>
 
 #include "support/Files.h"
@@ -49,7 +50,9 @@ bool Build::configure() {
     } else if (word.equals("option")) {
       options.add(value);
     } else if (word.equals("library")) {
-      libraries.add(lib << "/" << value);
+      libraries.add(value);
+    } else if (word.equals("collector")) {
+      collectors.add(value);
     } else if (word.equals("link")) {
       linkOptions.add(value);
     } else if (word.equals("without")) {
@@ -59,12 +62,49 @@ bool Build::configure() {
   if (cc == nullptr) {
     cc = compiler;
   }
+  return checkCollector();
+}
+
+// Whether the collector exists, and the object files and libraries in the
+// inputs are for it.  Each object file refers to a variable with the name of
+// its collector (see a68.h); the linker would complain about that, too.
+bool Build::checkCollector() {
+  String names;
+  bool found = false;
+  for (const String &name : collectors) {
+    if (collector == nullptr) {
+      collector = name;
+    }
+    found = found || name.equals(collector);
+    names = names == nullptr ? name : names << ", " << name;
+  }
+  if (!found) {
+    return error(String("unknown garbage collector '") << collector << "'; there are: " << names);
+  }
+  for (const String &input : inputs) {
+    String text;
+    if (!isInput(input) || input.toLowerCase().endsWith(".c") || !Files::readAllBytes(input, text)) {
+      continue;
+    }
+    for (const String &name : collectors) {
+      std::string variable = "a68_collector_" + name.str();
+      std::replace(variable.begin(), variable.end(), '-', '_');
+      variable.push_back('\0');
+      if (!name.equals(collector) && text.str().find(variable) != std::string::npos) {
+        return error(String("'") << input << "' is for the garbage collector '" << name
+                                 << "', but the program uses '" << collector
+                                 << "'; compile both with the same option --gc");
+      }
+    }
+  }
   return true;
 }
 
 bool Build::compile(const String &c, const String &output, bool object) {
   List<String> command = {cc, level};
   command.addAll(options);
+  String variant = lib << "/" << collector;
+  command.add(String("-I") << variant);
   command.add(String("-I") << lib << "/include");
   if (object) {
     command.add("-c");
@@ -75,7 +115,9 @@ bool Build::compile(const String &c, const String &output, bool object) {
     }
     command.add(c);
     command.addAll(inputs);
-    command.addAll(libraries);
+    for (const String &library : libraries) {
+      command.add(variant << "/" << library);
+    }
     command.addAll(linkOptions);
   }
   command.add("-o");

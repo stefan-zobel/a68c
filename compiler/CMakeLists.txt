@@ -16,13 +16,17 @@
 # only writes C code.
 #
 # The directory lib next to the compiler has all that a68c needs to make
-# programs: the export data of the bundled modules, the headers, and the
-# runtime, the collector and the modules as libraries.
+# programs: the export data of the bundled modules, the headers, and for each
+# variant of the collector (A68C_COLLECTORS) a directory with the runtime, the
+# collector and the modules as libraries.
 
 cmake_minimum_required(VERSION 3.21)
 project(a68c LANGUAGES C CXX)
 
 option(A68C_GENIE "Build the option -fgenie into the compiler" ON)
+
+set(A68C_COLLECTORS generational parallel-generational parallel
+    CACHE STRING "The variants of the collector for --gc; the first one is the default")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -81,8 +85,18 @@ endif()
 add_executable(a68c-bootstrap $<TARGET_OBJECTS:a68c-common> genie/NoRewrite.cc)
 a68c_program(a68c-bootstrap)
 
-# The runtime and the garbage collector of compiled programs.
+# The runtime and the garbage collector of compiled programs: the default, which
+# the compiler uses itself, and the other variants.  The names of the targets
+# for these end with the name of the variant.
+list(GET A68C_COLLECTORS 0 default_collector)
+set(A68_COLLECTOR stack-conservative-${default_collector}-mmc)
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../runtime" runtime)
+foreach(collector ${A68C_COLLECTORS})
+  if(NOT collector STREQUAL default_collector)
+    a68_add_runtime(-${collector} stack-conservative-${collector}-mmc
+      "${CMAKE_CURRENT_BINARY_DIR}/runtime-${collector}")
+  endif()
+endforeach()
 
 # The tool and the standard prelude that it uses, translated to C.  The
 # files are named as in the other builds, relative to the directory backend.
@@ -105,9 +119,9 @@ add_custom_command(OUTPUT "${generated}/genierewrite.c" "${generated}/entry.c"
   VERBATIM)
 
 # The generated C files, compiled as those of any program.
-function(a68c_generated target)
+function(a68c_generated target runtime)
   set_target_properties(${target} PROPERTIES C_STANDARD 17 C_EXTENSIONS ON)
-  target_link_libraries(${target} PUBLIC a68rt)
+  target_link_libraries(${target} PUBLIC ${runtime})
   if(MSVC)
     target_compile_options(${target} PRIVATE /w /clang:-ffp-contract=off /clang:-fno-strict-aliasing)
   else()
@@ -126,11 +140,23 @@ add_custom_command(OUTPUT ${module_sources}
           "-DOUT=${generated}/modules" "-DCODE=${generated}/modules" -P "${CMAKE_CURRENT_SOURCE_DIR}/lib.cmake"
   DEPENDS a68c-bootstrap ${module_inputs} "${root}/backend/lib/ga68.m68" "${CMAKE_CURRENT_SOURCE_DIR}/lib.cmake"
   VERBATIM)
-add_library(a68modules STATIC "${generated}/standard.c" ${module_sources})
-a68c_generated(a68modules)
+add_custom_target(a68c-module-sources DEPENDS "${generated}/standard.c" ${module_sources})
+foreach(collector ${A68C_COLLECTORS})
+  set(suffix -${collector})
+  set(dir "${CMAKE_CURRENT_BINARY_DIR}/runtime-${collector}")
+  if(collector STREQUAL default_collector)
+    set(suffix "")
+    set(dir "${CMAKE_CURRENT_BINARY_DIR}/runtime")
+  endif()
+  add_library(a68modules${suffix} STATIC "${generated}/standard.c" ${module_sources})
+  set_target_properties(a68modules${suffix} PROPERTIES
+    OUTPUT_NAME a68modules ARCHIVE_OUTPUT_DIRECTORY "${dir}")
+  add_dependencies(a68modules${suffix} a68c-module-sources)
+  a68c_generated(a68modules${suffix} a68rt${suffix})
+endforeach()
 
 add_library(a68c-tool OBJECT "${generated}/genierewrite.c" "${generated}/entry.c")
-a68c_generated(a68c-tool)
+a68c_generated(a68c-tool a68rt)
 
 add_executable(a68c $<TARGET_OBJECTS:a68c-common> $<TARGET_OBJECTS:a68c-tool> genie/Rewrite.cc)
 a68c_program(a68c)
@@ -156,18 +182,37 @@ endif()
 foreach(library a68modules a68rt a68gc)
   string(APPEND config "library $<TARGET_FILE_NAME:${library}>\n")
 endforeach()
+foreach(collector ${A68C_COLLECTORS})
+  string(APPEND config "collector ${collector}\n")
+endforeach()
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/config-$<CONFIG>.txt"
   CONTENT "compiler ${compiler}\n${config}without BIGINTS\nwithout BIGDECIMALS\n")
 file(GLOB headers CONFIGURE_DEPENDS "${root}/runtime/*.h" "${WHIPPET_DIR}/api/*.h")
 set(lib "$<TARGET_FILE_DIR:a68c>/lib")
 set(interfaces ga68 ${modules} bigints bigdecimals)
 list(TRANSFORM interfaces REPLACE "(.+)" "${generated}/modules/\\1.m68")
+set(copy_collectors)
+foreach(collector ${A68C_COLLECTORS})
+  set(suffix -${collector})
+  set(dir "${CMAKE_CURRENT_BINARY_DIR}/runtime-${collector}")
+  if(collector STREQUAL default_collector)
+    set(suffix "")
+    set(dir "${CMAKE_CURRENT_BINARY_DIR}/runtime")
+  endif()
+  list(APPEND copy_collectors
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${lib}/${collector}"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${dir}/include/a68_config.h"
+            $<TARGET_FILE:a68modules${suffix}> $<TARGET_FILE:a68rt${suffix}>
+            $<TARGET_FILE:a68gc${suffix}> "${lib}/${collector}")
+endforeach()
 add_custom_target(a68c-lib ALL
   COMMAND ${CMAKE_COMMAND} -E make_directory "${lib}/include"
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${interfaces}
-          $<TARGET_FILE:a68modules> $<TARGET_FILE:a68rt> $<TARGET_FILE:a68gc> "${lib}"
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${headers}
-          "${CMAKE_CURRENT_BINARY_DIR}/runtime/include/a68_config.h" "${lib}/include"
+  # An earlier version of this file put the files of the only variant here.
+  COMMAND ${CMAKE_COMMAND} -E rm -f "${lib}/include/a68_config.h" "${lib}/$<TARGET_FILE_NAME:a68modules>"
+          "${lib}/$<TARGET_FILE_NAME:a68rt>" "${lib}/$<TARGET_FILE_NAME:a68gc>"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${interfaces} "${lib}"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${headers} "${lib}/include"
+  ${copy_collectors}
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/config-$<CONFIG>.txt" "${lib}/config.txt"
   DEPENDS a68c
   VERBATIM)

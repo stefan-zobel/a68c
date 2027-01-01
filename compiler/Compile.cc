@@ -95,6 +95,8 @@ static const char help[] =
     "  -o FILE              the output; by default named as the source\n"
     "  -c                   make an object file\n"
     "  -O0 -O1 -O2 -O3      the optimization level of the C compiler (default: -O2)\n"
+    "  --gc=NAME            the garbage collector: generational (default),\n"
+    "                       parallel-generational or parallel\n"
     "  --keep-c=FILE        keep the C code in FILE\n"
     "  --cc=PROGRAM         the C compiler (default: $A68C_CC, else the one that built a68c)\n"
     "  -lNAME -LDIR -Wl,... options for the linker\n"
@@ -168,6 +170,8 @@ int compile(const List<String> &args) {
       build.level = arg;
     } else if (arg.startsWith("--keep-c=") && arg.length() > 9) {
       keep = arg.substring(9);
+    } else if (arg.startsWith("--gc=") && arg.length() > 5) {
+      build.collector = arg.substring(5);
     } else if (arg.startsWith("--cc=") && arg.length() > 5) {
       build.cc = arg.substring(5);
     } else if ((arg.startsWith("-l") || arg.startsWith("-L")) && arg.length() > 2) {
