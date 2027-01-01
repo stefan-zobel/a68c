@@ -1,4 +1,4 @@
-// The a68c compiler: from an Algol 68 program to a C file.
+// The a68c compiler: the options, and the steps of a compilation.
 //
 // Copyright (C) 2027 The a68c authors
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -7,6 +7,7 @@
 
 #include <cstdio>
 
+#include "Build.h"
 #include "cgen/All.h"
 #include "front/All.h"
 #include "genie/Rewrite.h"
@@ -59,8 +60,67 @@ static String baseName(String file) {
   return name.endsWith(".a68") ? name.substring(0, name.length() - 4) : name;
 }
 
+// The directory of FILE.
+static String directoryOf(String file) {
+  int slash = file.lastIndexOf('/');
+  if (Files::separatorChar == '\\') {
+    slash = std::max(slash, file.lastIndexOf('\\'));
+  }
+  return slash < 0 ? String(".") : slash == 0 ? String("/") : file.substring(0, slash);
+}
+
+// Whether A and B are names of the same file, which exists.
+static bool sameFile(String a, String b) {
+  String x = Files::realPath(a);
+  String y = Files::realPath(b);
+  return x != nullptr && y != nullptr && x.equals(y);
+}
+
+// The name OUTPUT of a program, with the ending that Windows needs.
+static String programName(String output) {
+  bool named = baseName(output).indexOf('.') >= 0;
+  return Files::separatorChar != '\\' || named ? output : output << ".exe";
+}
+
+static const char usage[] =
+    "usage: a68c [options] file.a68 [-o program] [C files, object files, libraries]\n"
+    "       a68c [options] -c file.a68 [-o file.o]\n"
+    "       a68c [options] file.a68 -o file.c\n";
+
+static const char help[] =
+    "\n"
+    "The first form makes a program, the second an object file, for a module with its\n"
+    "interface (file.m68), and the third writes only the C code.\n"
+    "\n"
+    "  -o FILE              the output; by default named as the source\n"
+    "  -c                   make an object file\n"
+    "  -O0 -O1 -O2 -O3      the optimization level of the C compiler (default: -O2)\n"
+    "  --keep-c=FILE        keep the C code in FILE\n"
+    "  --cc=PROGRAM         the C compiler (default: $A68C_CC, else the one that built a68c)\n"
+    "  -lNAME -LDIR -Wl,... options for the linker\n"
+    "  -IDIR                where to find module interfaces and included files\n"
+    "  -d DIR               write the interface of a module to DIR\n"
+    "  -fstropping=supper, -fstropping=upper\n"
+    "                       the stropping regime (default: supper)\n"
+    "  -std=algol68, -std=gnu68\n"
+    "                       strict Algol 68, or the GNU dialect (default)\n"
+    "  -fgenie              a program written for Algol 68 Genie\n"
+    "  -fformats            format texts\n"
+    "  -fpar-threads        run the units of parallel clauses in threads\n"
+    "  -fno-assert          do not elaborate assertions\n"
+    "  -fmodules-map=MAP, -fmodules-map-file=FILE\n"
+    "                       the files of modules\n"
+    "  --help               this text\n";
+
 int compile(const List<String> &args) {
   A68 a68;
+  Build build(bundledLibDir());
+  build.cc = Files::environment("A68C_CC");
+  if (build.cc != nullptr && build.cc.isEmpty()) {
+    build.cc = nullptr;
+  }
+  String keep;
+  bool object = false;
   String file;
   String output;
   String exports;
@@ -98,6 +158,22 @@ int compile(const List<String> &args) {
       exportsOnly = true;
     } else if (arg.equals("-fno-assert")) {
       a68.options().assertions = false;
+    } else if (arg.equals("--help")) {
+      std::fputs(usage, stdout);
+      std::fputs(help, stdout);
+      return 0;
+    } else if (arg.equals("-c")) {
+      object = true;
+    } else if (arg.equals("-O0") || arg.equals("-O1") || arg.equals("-O2") || arg.equals("-O3")) {
+      build.level = arg;
+    } else if (arg.startsWith("--keep-c=") && arg.length() > 9) {
+      keep = arg.substring(9);
+    } else if (arg.startsWith("--cc=") && arg.length() > 5) {
+      build.cc = arg.substring(5);
+    } else if ((arg.startsWith("-l") || arg.startsWith("-L")) && arg.length() > 2) {
+      build.inputs.add(arg);
+    } else if (arg.startsWith("-Wl,")) {
+      build.inputs.add(arg);
     } else if (arg.equals("-o") && i + 1 < args.size()) {
       output = args.get(++i);
     } else if (arg.equals("-d") && i + 1 < args.size()) {
@@ -121,6 +197,11 @@ int compile(const List<String> &args) {
     } else if (arg.startsWith("-")) {
       errorLine(String("a68c: error: unrecognized command-line option '") << arg << "'");
       return 1;
+    } else if (Build::isInput(arg)) {
+      build.inputs.add(arg);
+    } else if (file != nullptr) {
+      errorLine("a68c: error: more than one Algol 68 file; compile modules with -c");
+      return 1;
     } else {
       file = arg;
     }
@@ -139,9 +220,39 @@ int compile(const List<String> &args) {
       return 1;
     }
   }
-  if (exportsOnly ? file == nullptr || exports == nullptr : file == nullptr || output == nullptr) {
-    errorLine("usage: a68c [options] file.a68 -o file.c");
+  if (file == nullptr || (exportsOnly && exports == nullptr)) {
+    std::fputs(usage, stderr);
     return 2;
+  }
+  bool onlyC = !exportsOnly && !object && output != nullptr && output.toLowerCase().endsWith(".c");
+  bool program = !exportsOnly && !object && !onlyC;
+  if (!program && !build.inputs.isEmpty()) {
+    errorLine(String("a68c: error: '") << build.inputs.get(0) << "' is only used when a program is made");
+    return 1;
+  }
+  if (program || object) {
+    if (program) {
+      output = programName(output == nullptr ? baseName(file) : output);
+    } else {
+      output = output == nullptr ? baseName(file) << ".o" : output;
+      exports = exports == nullptr ? directoryOf(output) : exports;
+    }
+    List<String> sources = {file};
+    sources.addAll(build.inputs);
+    for (const String &source : sources) {
+      if (sameFile(source, output) || (keep != nullptr && sameFile(source, keep))) {
+        errorLine(String("a68c: error: the output would replace the input file '") << source << "'");
+        return 1;
+      }
+    }
+    if (!build.configure()) {
+      return 1;
+    }
+    for (const String &source : build.inputs) {
+      if (source.toLowerCase().endsWith(".c")) {
+        build.includePaths = a68.includePaths.copy();
+      }
+    }
   }
   try {
     a68.importPaths.addAll(a68.includePaths);
@@ -154,7 +265,11 @@ int compile(const List<String> &args) {
     String data = exports == nullptr ? String() : Exports::doExports(a68, a68.job.topNode);
     if (!exportsOnly) {
       String code = CGen(a68, file).compile();
-      if (!Files::write(output, code)) {
+      if (!onlyC) {
+        if (!build.make(code, baseName(file), keep, output, object)) {
+          return 1;
+        }
+      } else if (!Files::write(output, code)) {
         errorLine(String("a68c: fatal error: cannot write ") << output);
         return 1;
       }

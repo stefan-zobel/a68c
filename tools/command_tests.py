@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""Test the command a68c as users call it: it makes programs and object files,
+passes C files and libraries on to the C compiler, and reports wrong uses.
+The other runners call the C compiler themselves; only this one tests that
+a68c does.
+
+  tools/command_tests.py [--a68c PROGRAM] [-j N]
+
+The compiler is found as by tools/run_c.py.  Every test has its own directory,
+whose name has a space.
+"""
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+
+import run_c
+
+ROOT = run_c.ROOT
+EXE = ".exe" if os.name == "nt" else ""
+HELLO = 'begin puts ("Hello\'n") end\n'
+MODULE = """module Counter =
+def
+   int count := 0;
+   pub proc next = int: count +:= 1;
+   skip
+fed
+"""
+USER = """access Counter
+begin next; puts (whole (next, 0) + "'n") end
+"""
+NEST = """begin
+   proc (int) int twice = nest C "twice";
+   puts (whole (twice (21), 0) + "'n")
+end
+"""
+TWICE = '#include "twice.h"\nint twice(int n) { return FACTOR * n; }\n'
+
+
+class Test:
+    """One test: a directory with files, and the commands in it."""
+
+    def __init__(self, a68c, work, name):
+        self.a68c, self.dir, self.errors = a68c, os.path.join(work, name.replace("_", " ")), []
+        os.makedirs(os.path.join(self.dir, "tmp"))
+
+    def write(self, name, text):
+        path = os.path.join(self.dir, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="latin-1", newline="\n") as f:
+            f.write(text)
+
+    def check(self, ok, message):
+        if not ok:
+            self.errors.append(message)
+
+    def exists(self, *names):
+        for name in names:
+            self.check(os.path.isfile(os.path.join(self.dir, name)), f"{name} is missing")
+
+    def compile(self, *args, status=0, error="", **env):
+        """Call the compiler; ERROR is a part of its messages."""
+        tmp = os.path.join(self.dir, "tmp")
+        p = subprocess.run([self.a68c, *args], cwd=self.dir, capture_output=True, text=True, encoding="latin-1",
+                           env={**os.environ, "TMPDIR": tmp, "TEMP": tmp, "TMP": tmp, **env})
+        self.check(p.returncode == status, f"{args}: status {p.returncode}, expected {status}: {p.stderr[:500]}")
+        # The linker of Visual Studio writes its messages to the standard output.
+        self.check(error in p.stderr + p.stdout if error else not p.stderr, f"{args}: messages: {p.stderr[:500]}")
+        self.check(not os.listdir(tmp), f"{args}: temporary files are left: {os.listdir(tmp)}")
+        return p.stdout
+
+    def run(self, name, expected):
+        try:
+            p = subprocess.run([os.path.join(self.dir, name + EXE)], cwd=self.dir, capture_output=True, text=True,
+                               encoding="latin-1", stdin=subprocess.DEVNULL, timeout=60)
+        except OSError as e:
+            return self.check(False, f"cannot run {name}: {e}")
+        self.check((p.returncode, p.stdout) == (0, expected), f"{name}: status {p.returncode}, output {p.stdout[:300]!r}")
+
+
+def program(t):
+    t.write("hello.a68", HELLO)
+    t.compile("hello.a68", "-o", "greet")
+    t.run("greet", "Hello\n")
+    t.compile("hello.a68")
+    t.run("hello", "Hello\n")
+
+
+def levels(t):
+    t.write("hello.a68", HELLO)
+    for level in "0123":
+        t.compile("-O" + level, "hello.a68", "-o", "o" + level)
+        t.run("o" + level, "Hello\n")
+
+
+def c_code(t):
+    t.write("hello.a68", HELLO)
+    t.compile("hello.a68", "-o", "hello.c")
+    t.exists("hello.c")
+    t.check(not os.path.exists(os.path.join(t.dir, "hello" + EXE)), "a program is made")
+    t.compile("hello.a68", "-o", "hello", "--keep-c=kept.c")
+    t.run("hello", "Hello\n")
+    t.exists("kept.c")
+    with open(os.path.join(t.dir, "hello.c")) as a, open(os.path.join(t.dir, "kept.c")) as b:
+        t.check(a.read() == b.read(), "the C code is different")
+
+
+def c_files(t):
+    t.write("nest.a68", NEST)
+    t.write("nest.c", TWICE)
+    t.write("include/twice.h", "#define FACTOR 2\n")
+    t.compile("-Iinclude", "nest.a68", "nest.c", "-o", "nest")
+    t.run("nest", "42\n")
+    # An object file, and a library.
+    cc = [line.split(" ", 1)[1].strip() for line in config(t.a68c) if line.startswith("compiler ")][0]
+    flags = ["-fms-runtime-lib=dll"] if any("ms-runtime-lib" in line for line in config(t.a68c)) else []
+    p = subprocess.run([cc, *flags, "-c", "-Iinclude", "nest.c", "-o", "twice.o"], cwd=t.dir, capture_output=True,
+                       text=True, env=environment(cc))
+    t.check(p.returncode == 0, p.stderr)
+    t.compile("nest.a68", "twice.o", "-o", "object")
+    t.run("object", "42\n")
+    ar = shutil.which("ar")
+    if ar and not flags:
+        subprocess.run([ar, "rcs", "libtwice.a", "twice.o"], cwd=t.dir, check=True, capture_output=True)
+        t.compile("nest.a68", "-L.", "-ltwice", "-o", "library")
+        t.run("library", "42\n")
+    t.compile("nest.a68", "-o", "undefined", status=1, error="twice")
+
+
+def own_module(t):
+    t.write("counter.a68", MODULE)
+    t.write("user.a68", USER)
+    t.compile("-c", "counter.a68")
+    t.exists("counter.o", "counter.m68")
+    t.compile("user.a68", "counter.o", "-o", "user")
+    t.run("user", "2\n")
+    # In another directory.
+    os.makedirs(os.path.join(t.dir, "out"))
+    t.compile("-c", "counter.a68", "-o", "out/c.o")
+    t.exists("out/c.o", "out/counter.m68")
+    os.remove(os.path.join(t.dir, "counter.m68"))
+    t.compile("-Iout", "user.a68", "out/c.o", "-o", "user2")
+    t.run("user2", "2\n")
+
+
+def nested_module(t):
+    """A bundled module that only a module uses."""
+    t.write("words.a68", "module Words = access Texts def pub proc shout = (string s) string: UPPER s; skip fed\n")
+    t.write("user.a68", 'access Words begin puts (shout ("abc") + "\'n") end\n')
+    t.compile("-c", "words.a68")
+    t.compile("user.a68", "words.o", "-o", "user")
+    t.run("user", "ABC\n")
+
+
+def bundled_modules(t):
+    for name in ("hashmaps.a68", "lists.a68"):
+        source = os.path.join(ROOT, "examples", name)
+        if os.path.exists(source):
+            t.compile(source, "-o", name[:-4])
+            p = subprocess.run([os.path.join(t.dir, name[:-4] + EXE)], capture_output=True, timeout=60)
+            t.check(p.returncode == 0 and p.stdout, f"{name}: status {p.returncode}")
+
+
+def genie(t):
+    t.write("genie.a68", 'BEGIN printf (($g(0), x, d.ddl$, 42, arctan2 (1, 1))) END\n')
+    t.compile("-fgenie", "genie.a68", "-o", "genie")
+    t.run("genie", "42 0.79\n")
+
+
+def par_threads(t):
+    t.write("par.a68", 'begin int a, b; par (a := 1, b := 2); puts (whole (a + b, 0) + "\'n") end\n')
+    t.compile("-fpar-threads", "par.a68", "-o", "par")
+    t.run("par", "3\n")
+
+
+def errors(t):
+    t.write("hello.a68", HELLO)
+    t.write("bad.a68", "begin int i := true; skip end\n")
+    t.write("big.a68", 'access Bigints begin puts ("x") end\n')
+    t.write("helper.c", "syntax error\n")
+    t.compile(status=2, error="usage: a68c")
+    t.compile("helper.c", status=2, error="usage: a68c")
+    t.compile("bad.a68", "-o", "bad", status=1, error="bad.a68:1:")
+    t.check(not os.path.exists(os.path.join(t.dir, "bad" + EXE)), "a program with an error is made")
+    t.compile("big.a68", "-o", "big", status=1, error="the module 'BIGINTS' is not supported yet")
+    t.compile("hello.a68", "bad.a68", status=1, error="more than one Algol 68 file")
+    t.compile("hello.a68", "-o", "hello.a68", *(["--keep-c=hello.a68"] if EXE else []), status=1,
+              error="would replace the input file")
+    t.compile("hello.a68", "helper.c", "--keep-c=helper.c", status=1, error="would replace the input file")
+    t.compile("hello.a68", "helper.c", "-o", "hello", status=1, error="the C compiler could not make")
+    t.compile("-c", "hello.a68", "helper.c", status=1, error="is only used when a program is made")
+    t.compile("-O9", "hello.a68", status=1, error="unrecognized command-line option '-O9'")
+    t.compile("hello.a68", "--cc=no-such-compiler", status=1, error="cannot run the C compiler 'no-such-compiler'")
+    t.compile("hello.a68", status=1, error="cannot run the C compiler 'no-such-compiler'", A68C_CC="no-such-compiler")
+    with open(os.path.join(t.dir, "hello.a68")) as f:
+        t.check(f.read() == HELLO, "the source is changed")
+
+
+def moved(t):
+    """The compiler and its directory lib in another place."""
+    place = os.path.join(t.dir, "my tools")
+    os.makedirs(place)
+    shutil.copy(t.a68c, place)
+    shutil.copytree(os.path.join(os.path.dirname(t.a68c), "lib"), os.path.join(place, "lib"))
+    t.a68c = os.path.join(place, os.path.basename(t.a68c))
+    t.write("hello.a68", HELLO)
+    t.compile("hello.a68")
+    t.run("hello", "Hello\n")
+
+
+def help_text(t):
+    t.check("--keep-c=FILE" in t.compile("--help"), "no help")
+
+
+def config(a68c):
+    with open(os.path.join(os.path.dirname(a68c), "lib", "config.txt"), encoding="latin-1") as f:
+        return f.readlines()
+
+
+def environment(cc):
+    """The environment for the C compiler CC, which may need the libraries in its directory."""
+    env = dict(os.environ)
+    if os.name == "nt":
+        env["PATH"] = os.path.dirname(cc) + os.pathsep + env["PATH"]
+    elif sys.platform == "darwin" and "SDKROOT" not in env:
+        env["SDKROOT"] = subprocess.run(["xcrun", "--show-sdk-path"], capture_output=True, text=True).stdout.strip()
+    return env
+
+
+TESTS = (program, levels, c_code, c_files, own_module, nested_module, bundled_modules, genie, par_threads, errors,
+         moved, help_text)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--a68c", help="the compiler")
+    ap.add_argument("-j", type=int, default=os.cpu_count())
+    a = ap.parse_args()
+    a68c = run_c.find_a68c(a.a68c)
+
+    with tempfile.TemporaryDirectory(prefix="a68c-") as work:
+        def one(test):
+            t = Test(a68c, work, test.__name__)
+            try:
+                test(t)
+            except Exception as e:  # a test that stops is a failure, not the end of the others
+                t.errors.append(f"{type(e).__name__}: {e}")
+            return test.__name__, t.errors
+
+        with ThreadPoolExecutor(a.j) as ex:
+            results = list(ex.map(one, TESTS))
+    failed = [r for r in results if r[1]]
+    print(f"{len(results) - len(failed)} of {len(results)} tests passed")
+    for name, messages in failed:
+        for m in messages:
+            print(f"{name}: {m}")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

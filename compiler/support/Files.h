@@ -29,6 +29,12 @@ bool isAbsolute(const String &name);
 bool readAllBytes(const String &name, String &text);
 // TEXT as the new content of the file NAME; false if it cannot be written.
 bool write(const String &name, const String &text);
+// Creates a new directory for temporary files that only the user can read, and
+// returns its name, or null if that fails.
+String createTemporaryDirectory();
+// Delete a file, and an empty directory.
+void remove(const String &name);
+void removeDirectory(const String &name);
 // The canonical path of the existing file NAME, with the names of its
 // directories as the file system has them, or null if there is none.
 String realPath(const String &name);

@@ -132,6 +132,27 @@ String realPath(const String &name) {
   return narrow(buf);
 }
 
+String createTemporaryDirectory() {
+  std::wstring parent(MAX_PATH + 1, L'\0');
+  parent.resize(GetTempPathW(MAX_PATH + 1, parent.data()));
+  String start = narrow(parent) << "a68c-" << static_cast<int>(GetCurrentProcessId()) << "-";
+  for (int i = 0; i < 1000; i++) {
+    String name = start << i;
+    if (CreateDirectoryW(wide(name).c_str(), nullptr)) {
+      return name;
+    }
+  }
+  return nullptr;
+}
+
+void remove(const String &name) {
+  DeleteFileW(wide(name).c_str());
+}
+
+void removeDirectory(const String &name) {
+  RemoveDirectoryW(wide(name).c_str());
+}
+
 String homeDirectory() {
   const char *home = std::getenv("HOME");
   if (home == nullptr) {
@@ -192,6 +213,20 @@ String realPath(const String &name) {
   String r = String(std::string(p));
   std::free(p);
   return r;
+}
+
+String createTemporaryDirectory() {
+  const char *parent = std::getenv("TMPDIR");
+  std::string name = std::string(parent == nullptr || *parent == 0 ? "/tmp" : parent) + "/a68c-XXXXXX";
+  return mkdtemp(name.data()) == nullptr ? String() : String(name);
+}
+
+void remove(const String &name) {
+  unlink(name.str().c_str());
+}
+
+void removeDirectory(const String &name) {
+  rmdir(name.str().c_str());
 }
 
 String homeDirectory() {

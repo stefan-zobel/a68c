@@ -53,6 +53,8 @@ jobs:
           if [ -f build/a68c/Release/a68c.exe ]; then a68c=build/a68c/Release/a68c.exe; fi
           # The tools use the compiler that this variable names.
           echo "A68C=$a68c" >> "$GITHUB_ENV"
+      - name: Test the command a68c
+        run: python tools/command_tests.py
       - name: Build the runtime
         run: |
           cmake -S runtime -B build/release $GENERATOR -DCMAKE_BUILD_TYPE=Release \

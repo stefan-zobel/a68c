@@ -1,4 +1,5 @@
-# The a68c compiler: it translates an Algol 68 program to C.
+# The a68c compiler: it translates an Algol 68 program to C, and calls a C
+# compiler that makes a program of it.
 #
 #   cmake -S compiler -B build-a68c -DCMAKE_BUILD_TYPE=Release
 #   cmake --build build-a68c
@@ -11,7 +12,12 @@
 # compiler without -fgenie (a68c-bootstrap) translates the tool, and the tool is
 # linked into the compiler a68c with the runtime and the garbage collector.
 # That needs the source of Whippet (WHIPPET_DIR, see runtime/CMakeLists.txt);
-# -DA68C_GENIE=OFF builds a compiler without -fgenie and without Whippet.
+# -DA68C_GENIE=OFF builds a compiler without -fgenie and without Whippet, which
+# only writes C code.
+#
+# The directory lib next to the compiler has all that a68c needs to make
+# programs: the export data of the bundled modules, the headers, and the
+# runtime, the collector and the modules as libraries.
 
 cmake_minimum_required(VERSION 3.21)
 project(a68c LANGUAGES C CXX)
@@ -82,7 +88,7 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../runtime" runtime)
 # files are named as in the other builds, relative to the directory backend.
 set(root "${CMAKE_CURRENT_SOURCE_DIR}/..")
 set(generated "${CMAKE_CURRENT_BINARY_DIR}/genie")
-file(MAKE_DIRECTORY "${generated}")
+file(MAKE_DIRECTORY "${generated}" "${generated}/modules")
 set(bootstrap ${CMAKE_COMMAND} -E env "A68C_LIB=${root}/backend/lib" $<TARGET_FILE:a68c-bootstrap>)
 add_custom_command(OUTPUT "${generated}/standard.c"
   COMMAND ${bootstrap} -fbuilding-libga68 lib/standard.a68 -o "${generated}/standard.c"
@@ -99,16 +105,69 @@ add_custom_command(OUTPUT "${generated}/genierewrite.c" "${generated}/entry.c"
   VERBATIM)
 
 # The generated C files, compiled as those of any program.
-add_library(a68c-tool OBJECT "${generated}/standard.c" "${generated}/genierewrite.c" "${generated}/entry.c")
-set_target_properties(a68c-tool PROPERTIES C_STANDARD 17 C_EXTENSIONS ON)
-target_link_libraries(a68c-tool PRIVATE a68rt)
-if(MSVC)
-  target_compile_options(a68c-tool PRIVATE /w /clang:-ffp-contract=off /clang:-fno-strict-aliasing)
-else()
-  target_compile_options(a68c-tool PRIVATE -w -ffp-contract=off -fno-strict-aliasing)
-endif()
+function(a68c_generated target)
+  set_target_properties(${target} PROPERTIES C_STANDARD 17 C_EXTENSIONS ON)
+  target_link_libraries(${target} PUBLIC a68rt)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /w /clang:-ffp-contract=off /clang:-fno-strict-aliasing)
+  else()
+    target_compile_options(${target} PRIVATE -w -ffp-contract=off -fno-strict-aliasing $<$<CONFIG:Release>:-O2>)
+  endif()
+endfunction()
+
+# The bundled modules, and the standard prelude, for all programs.  The linker
+# takes those that a program needs.
+set(modules lists hashmaps genietransput genieformats texts regex files times math)
+set(module_sources ${modules})
+list(TRANSFORM module_sources REPLACE "(.+)" "${generated}/modules/\\1.c")
+file(GLOB module_inputs CONFIGURE_DEPENDS "${root}/backend/lib/*.a68")
+add_custom_command(OUTPUT ${module_sources}
+  COMMAND ${CMAKE_COMMAND} "-DA68C=$<TARGET_FILE:a68c-bootstrap>" "-DSOURCE=${root}/backend"
+          "-DOUT=${generated}/modules" "-DCODE=${generated}/modules" -P "${CMAKE_CURRENT_SOURCE_DIR}/lib.cmake"
+  DEPENDS a68c-bootstrap ${module_inputs} "${root}/backend/lib/ga68.m68" "${CMAKE_CURRENT_SOURCE_DIR}/lib.cmake"
+  VERBATIM)
+add_library(a68modules STATIC "${generated}/standard.c" ${module_sources})
+a68c_generated(a68modules)
+
+add_library(a68c-tool OBJECT "${generated}/genierewrite.c" "${generated}/entry.c")
+a68c_generated(a68c-tool)
 
 add_executable(a68c $<TARGET_OBJECTS:a68c-common> $<TARGET_OBJECTS:a68c-tool> genie/Rewrite.cc)
 a68c_program(a68c)
-target_link_libraries(a68c PRIVATE a68rt)
-a68c_modules()
+target_link_libraries(a68c PRIVATE a68modules a68rt)
+
+# What the compiler needs to make programs (see Build.h).
+set(compiler "${CMAKE_C_COMPILER}")
+set(config "option -std=gnu17\noption -w\noption -ffp-contract=off\noption -fno-strict-aliasing\n")
+if(MSVC)
+  # The driver with the options of GCC rather than those of cl.
+  string(REPLACE "clang-cl" "clang" compiler "${compiler}")
+  string(APPEND config "option -fms-runtime-lib=$<IF:$<CONFIG:Debug>,dll_dbg,dll>\n")
+  # The linker does not look for the main function in a library unless it
+  # knows the subsystem.
+  string(APPEND config "link -Wl,/nodefaultlib:libcmt\nlink -Wl,/subsystem:console\n")
+else()
+  string(APPEND config "link -lpthread\nlink -lm\n")
+  if(MINGW)
+    string(APPEND config "link -static\n")
+  endif()
+endif()
+# The runtime must come before the collector that it uses.
+foreach(library a68modules a68rt a68gc)
+  string(APPEND config "library $<TARGET_FILE_NAME:${library}>\n")
+endforeach()
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/config-$<CONFIG>.txt"
+  CONTENT "compiler ${compiler}\n${config}without BIGINTS\nwithout BIGDECIMALS\n")
+file(GLOB headers CONFIGURE_DEPENDS "${root}/runtime/*.h" "${WHIPPET_DIR}/api/*.h")
+set(lib "$<TARGET_FILE_DIR:a68c>/lib")
+set(interfaces ga68 ${modules} bigints bigdecimals)
+list(TRANSFORM interfaces REPLACE "(.+)" "${generated}/modules/\\1.m68")
+add_custom_target(a68c-lib ALL
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${lib}/include"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${interfaces}
+          $<TARGET_FILE:a68modules> $<TARGET_FILE:a68rt> $<TARGET_FILE:a68gc> "${lib}"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${headers}
+          "${CMAKE_CURRENT_BINARY_DIR}/runtime/include/a68_config.h" "${lib}/include"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/config-$<CONFIG>.txt" "${lib}/config.txt"
+  DEPENDS a68c
+  VERBATIM)

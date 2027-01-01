@@ -18,9 +18,15 @@ and the compiler cannot check that it fits: a wrong mode is an error that only
 shows when the program runs, or not at all. A name that the linker does not
 find is an error of the linker.
 
-`tools/run_c.py` compiles a file `NAME.c` next to `NAME.a68` with the program.
-More C files and libraries are given with `--link`, for example
-`--link=helper.c --link=-lz`.
+C files, object files and libraries are given to `a68c` with the program:
+
+```sh
+a68c program.a68 helper.c -lz -o program
+```
+
+Directories named with `-I` are also searched for the headers of the C files.
+Warnings of the C compiler are switched off; to see them, compile the C file
+separately and give `a68c` the object file.
 
 ## Functions
 

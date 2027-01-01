@@ -44,21 +44,21 @@ This is an experiment and not complete:
 
 ## Build
 
-It needs CMake 3.21, Python 3 and GCC or Clang; on Windows either
-MinGW-w64 or the Clang of Visual Studio 2022 (then add `-T ClangCL` to the
-commands of CMake that have `-S`, and `--config Release` to the others).
+It needs CMake 3.21 and GCC or Clang; on Windows either MinGW-w64 or the Clang
+of Visual Studio 2022 (then add `-T ClangCL` to the command of CMake that has
+`-S`, and `--config Release` to the other; the compiler is then in
+`build-a68c/Release`). The tests need Python 3.
 
 ```
 git clone -b windows_macos https://github.com/stefan-zobel/whippet.git
 cmake -S compiler -B build-a68c -DCMAKE_BUILD_TYPE=Release -DWHIPPET_DIR=whippet
 cmake --build build-a68c
-cmake -S runtime -B build -DCMAKE_BUILD_TYPE=Release -DWHIPPET_DIR=whippet
-cmake --build build
 ```
 
-The first two commands build the compiler `a68c`, the other two the runtime of
-compiled programs. For the runtime, `-DA68_COLLECTOR=...` selects the variant of
-the collector:
+This builds the compiler `a68c` and, in the directory `lib` next to it, what it
+needs to make programs: the headers, the runtime, the garbage collector and
+the bundled modules. `a68c` and `lib` can be moved together to another place.
+`-DA68_COLLECTOR=...` selects the variant of the collector for the programs:
 
 | Collector | |
 |---|---|
@@ -75,14 +75,13 @@ variants and their settings: [docs/collectors.md](docs/collectors.md).
 
 ### The compiler
 
-The compiler is written in C++20 and is in the directory `compiler/`. The
-build writes the export data of the bundled modules into the directory
-`lib` next to the program, where the compiler looks for it (or in the
-directory named by the environment variable `A68C_LIB`). The option `-fgenie`
-uses a tool that is written in Algol 68, so the build first makes a compiler
-without that option, translates the tool with it, and links the tool, the
-runtime and the collector into the compiler. `-DA68C_GENIE=OFF` leaves this
-out; such a compiler has no `-fgenie` and does not need Whippet.
+The compiler is written in C++20 and is in the directory `compiler/`. It looks
+for the directory `lib` next to the program, or uses the one named by the
+environment variable `A68C_LIB`. The option `-fgenie` uses a tool that is
+written in Algol 68, so the build first makes a compiler without that option,
+translates the tool with it, and links the tool, the runtime and the collector
+into the compiler. `-DA68C_GENIE=OFF` leaves this out; such a compiler has no
+`-fgenie`, does not need Whippet, and only writes C code.
 
 Not translated yet: reading the export data of a module from an object file or
 a library (`a68j.front.ElfSection`); export data in `.m68` files works.
@@ -100,36 +99,36 @@ java -cp backend/a68j-backend.jar a68j.c.Compile examples/hello.a68 -o hello.c
 
 ## Usage
 
-There is no single command yet that makes a program of a source file.
-`tools/run_c.py` calls the compiler, the C compiler and the linker. It finds
-the compiler in the directory `build-a68c`, or with the variable `A68C` or the
-option `--a68c`:
-
 ```sh
-python3 tools/run_c.py --build build --run examples/hello.a68
+build-a68c/a68c examples/hello.a68 -o hello
+./hello
 Hello, world!
 ```
 
-`--keep DIR` keeps the C file and the program, here `bin/hello.c` and
-`bin/hello.exe` (with this name on every system). The program needs no files
-of a68c:
+`a68c` translates the program to C and calls the C compiler and the linker. The
+program needs no files of a68c. On Windows it is `hello.exe`. Without `-o` the
+program is named as the source and is in the current directory.
 
-```sh
-python3 tools/run_c.py --build build --keep bin --run examples/hello.a68
-bin/hello.exe
-```
-
-The compiler alone writes the C file:
+If the name after `-o` ends with `.c`, `a68c` only writes the C code:
 
 ```sh
 build-a68c/a68c examples/hello.a68 -o hello.c
 ```
 
+The C compiler is the one that the runtime was built with. `--cc=PROGRAM` or the
+environment variable `A68C_CC` selects another one; it must understand the
+options of GCC and fit the libraries.
+
 ### Options
 
 | Option of `a68c` | Meaning |
 |---|---|
-| `-o file.c` | the C file |
+| `-o file` | the program; the C file if the name ends with `.c`; with `-c` the object file |
+| `-c` | make an object file, for a module with its interface ([below](#modules)) |
+| `-O0` … `-O3` | the optimization level of the C compiler (default: `-O2`) |
+| `--keep-c=file.c` | keep the C code of a program or an object file |
+| `--cc=program` | the C compiler |
+| `file.c`, `file.o`, `file.a`, `-lname`, `-Ldir`, `-Wl,…` | C files, object files, libraries and options of the linker for the program |
 | `-fstropping=supper` / `-fstropping=upper` | stropping regime (default: SUPPER) |
 | `-std=algol68` / `-std=gnu68` | strict Algol 68 or the GNU dialect (default) |
 | `-fgenie` | a program written for Algol 68 Genie, such as a Rosetta Code solution, as it is: UPPER stropping, `PR read`, `FILE`, format texts, widening between lengths, and access to `Genie_Transput`, `Genie_Formats`, `Regex`, `Files`, `Times` and `Math` ([docs/genie-formats.md](docs/genie-formats.md)) |
@@ -140,19 +139,21 @@ build-a68c/a68c examples/hello.a68 -o hello.c
 | `-d dir` | write the interface of a module to this directory |
 | `-fmodules-map=…`, `-fmodules-map-file=…` | map module names to files, as in ga68 |
 
-With `tools/run_c.py` a program has its options in a comment, such as
-`{ dg-options "-fpar-threads" }`; `--default-opts` gives them for programs
-without one:
-
-```sh
-python3 tools/run_c.py --build build --default-opts=-fgenie --run program.a68
-```
+`a68c --help` lists the options.
 
 ### Modules
 
-`tools/run_c.py` compiles the [modules](https://gcc.gnu.org/onlinedocs/gcc-16.1.0/ga68/Modules.html)
-that the program names in a comment, such as `{ dg-modules "stack queue" }` for
-`stack.a68` and `queue.a68` next to it. The bundled modules need no comment:
+A [module](https://gcc.gnu.org/onlinedocs/gcc-16.1.0/ga68/Modules.html) is compiled
+with `-c`, which writes the object file `stack.o` and the interface `stack.m68`.
+A program that accesses it needs both: the interface in the current directory
+or one named with `-I`, and the object file on the command line.
+
+```sh
+build-a68c/a68c -c stack.a68
+build-a68c/a68c program.a68 stack.o -o program
+```
+
+The bundled modules need nothing of this:
 
 | Module | |
 |---|---|
@@ -168,7 +169,8 @@ that the program names in a comment, such as `{ dg-modules "stack queue" }` for
 [![hashmaps.a68](images/hashmaps.svg)](examples/hashmaps.a68)
 
 ```sh
-python3 tools/run_c.py --build build --run examples/hashmaps.a68
+build-a68c/a68c examples/hashmaps.a68 -o hashmaps
+./hashmaps
 to: 2
 be: 2
 or: 1
@@ -186,8 +188,8 @@ begin
 end
 ```
 
-A file `NAME.c` next to `NAME.a68` is compiled with the program, and `--link`
-adds other C files and libraries ([docs/nest-c.md](docs/nest-c.md)).
+C files and libraries are given to `a68c` with the program
+([docs/nest-c.md](docs/nest-c.md)).
 
 ### Garbage collector
 
@@ -255,17 +257,22 @@ the expected ones:
 
 ```sh
 S=tests/ga68/execute
-python3 tools/run_c.py --build build $S/*.a68 $S/modules/*.a68 tests/c/*.a68
-python3 tools/run_c.py --build build --native tests/extra/expected tests/extra/*.a68 tests/partial/*.a68
-python3 tools/formats_tests.py --no-java --c-build build
-python3 tools/par_c_tests.py --build build
+python3 tools/run_c.py --build build-a68c/runtime $S/*.a68 $S/modules/*.a68 tests/c/*.a68
+python3 tools/run_c.py --build build-a68c/runtime --native tests/extra/expected tests/extra/*.a68 tests/partial/*.a68
+python3 tools/formats_tests.py --no-java --c-build build-a68c/runtime
+python3 tools/par_c_tests.py --build build-a68c/runtime
+python3 tools/command_tests.py
 python3 tools/check_c_output.py $S/*.a68 tests/c/*.a68    # is the C code always the same?
 ```
 
 The runners use `a68c`, or the compiler in Java with the option
 `--java-compiler`. `--gc` runs the programs with settings of the collector; a
-small heap makes many collections. A runtime built with `-DCMAKE_BUILD_TYPE=Debug`
-has assertions. The workflow `.github/workflows/c-backend.yml` runs these commands
+small heap makes many collections. `--build` is a build directory of the
+runtime: the one in the build of the compiler, or a separate one of
+`runtime/CMakeLists.txt`. With `-DCMAKE_BUILD_TYPE=Debug` it has assertions.
+`tools/run_c.py --run program.a68` runs one program. `tools/command_tests.py`
+tests `a68c` as a command; the other runners call the C compiler themselves.
+The workflow `.github/workflows/c-backend.yml` runs these commands
 on the three systems; the Rosetta Code programs are not part of it.
 
 ## The JVM back end
