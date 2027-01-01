@@ -8,7 +8,7 @@
 #
 # The option -fgenie of the compiler uses a tool that is written in Algol 68
 # (tools/formats/rewrite.a68).  The build therefore has two steps: a first
-# compiler without -fgenie (a68c-stage1) translates the tool, and the tool is
+# compiler without -fgenie (a68c-bootstrap) translates the tool, and the tool is
 # linked into the compiler a68c with the runtime and the garbage collector.
 # That needs the source of Whippet (WHIPPET_DIR, see runtime/CMakeLists.txt);
 # -DA68C_GENIE=OFF builds a compiler without -fgenie and without Whippet.
@@ -72,8 +72,8 @@ if(NOT A68C_GENIE)
   return()
 endif()
 
-add_executable(a68c-stage1 $<TARGET_OBJECTS:a68c-common> genie/NoRewrite.cc)
-a68c_program(a68c-stage1)
+add_executable(a68c-bootstrap $<TARGET_OBJECTS:a68c-common> genie/NoRewrite.cc)
+a68c_program(a68c-bootstrap)
 
 # The runtime and the garbage collector of compiled programs.
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../runtime" runtime)
@@ -83,18 +83,18 @@ add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../runtime" runtime)
 set(root "${CMAKE_CURRENT_SOURCE_DIR}/..")
 set(generated "${CMAKE_CURRENT_BINARY_DIR}/genie")
 file(MAKE_DIRECTORY "${generated}")
-set(stage1 ${CMAKE_COMMAND} -E env "A68C_LIB=${root}/backend/lib" $<TARGET_FILE:a68c-stage1>)
+set(bootstrap ${CMAKE_COMMAND} -E env "A68C_LIB=${root}/backend/lib" $<TARGET_FILE:a68c-bootstrap>)
 add_custom_command(OUTPUT "${generated}/standard.c"
-  COMMAND ${stage1} -fbuilding-libga68 lib/standard.a68 -o "${generated}/standard.c"
+  COMMAND ${bootstrap} -fbuilding-libga68 lib/standard.a68 -o "${generated}/standard.c"
   WORKING_DIRECTORY "${root}/backend"
-  DEPENDS a68c-stage1 "${root}/backend/lib/standard.a68" "${root}/backend/lib/ga68.m68"
+  DEPENDS a68c-bootstrap "${root}/backend/lib/standard.a68" "${root}/backend/lib/ga68.m68"
   VERBATIM)
 add_custom_command(OUTPUT "${generated}/genierewrite.c" "${generated}/entry.c"
-  COMMAND ${stage1} -fstropping=upper ../tools/formats/rewrite-fgenie.a68 -o "${generated}/genierewrite.c"
+  COMMAND ${bootstrap} -fstropping=upper ../tools/formats/rewrite-fgenie.a68 -o "${generated}/genierewrite.c"
   COMMAND ${CMAKE_COMMAND} "-DINPUT=${generated}/genierewrite.c" "-DOUTPUT=${generated}/entry.c"
           -P "${CMAKE_CURRENT_SOURCE_DIR}/genie/entry.cmake"
   WORKING_DIRECTORY "${root}/backend"
-  DEPENDS a68c-stage1 "${root}/tools/formats/rewrite-fgenie.a68" "${root}/tools/formats/rewrite.a68"
+  DEPENDS a68c-bootstrap "${root}/tools/formats/rewrite-fgenie.a68" "${root}/tools/formats/rewrite.a68"
           "${root}/backend/lib/ga68.m68" "${CMAKE_CURRENT_SOURCE_DIR}/genie/entry.cmake"
   VERBATIM)
 
