@@ -18,4 +18,14 @@ namespace a68c {
 // file.a68.  Returns the exit status.
 int tokenDump(const List<String> &args);
 
+// Parse an Algol 68 program up to the end of syntax analysis, or with
+// SEMANTIC up to the end of the semantic analysis, and print the syntax
+// tree, one node per line, indented by depth:
+//
+//   ATTRIBUTE "symbol" file:line:column [prio=N] [annotation=ATTR]
+//
+// The arguments are [-fstropping=upper|supper] [-std=algol68|gnu68]
+// [-fbrackets] [-Idir] [-Ldir] [-W...] file.a68.  Returns the exit status.
+int syntaxDump(const List<String> &args, bool semantic);
+
 }  // namespace a68c

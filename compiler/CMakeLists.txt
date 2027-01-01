@@ -20,13 +20,16 @@ file(GLOB sources CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/cgen/*.cc"
   "${CMAKE_CURRENT_SOURCE_DIR}/support/*.cc")
 
+find_package(Threads REQUIRED)
+
 add_executable(a68c ${sources})
 target_include_directories(a68c PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(a68c PRIVATE Threads::Threads)
 if(MSVC)
   target_compile_options(a68c PRIVATE /W3 /EHsc)
   target_compile_definitions(a68c PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX)
 else()
-  target_compile_options(a68c PRIVATE -Wall -Wextra -Wno-unused-parameter)
+  target_compile_options(a68c PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-switch)
 endif()
 if(MINGW)
   target_link_options(a68c PRIVATE -static)

@@ -95,8 +95,8 @@ class LineMaps {
     return static_cast<long long>((loc - map.startLocation) >> map.columnAndRangeBits) + map.toLine;
   }
   static long long sourceColumn(const Map &map, loc_t loc) {
-    return static_cast<long long>(((loc - map.startLocation) & ((1ULL << map.columnAndRangeBits) - 1))
-                                  >> map.rangeBits);
+    return static_cast<long long>(((loc - map.startLocation) & ((1ULL << map.columnAndRangeBits) - 1)) >>
+                                  map.rangeBits);
   }
   static bool mainFileP(const Map &map) { return map.includedFrom == 0; }
   // linemap_ordinary_map_lookup: index of the map containing LOC, or -1.

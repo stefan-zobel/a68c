@@ -82,8 +82,9 @@ int LineMaps::add(Reason reason, bool sysp, const std::string *toFileIn, long lo
         --i;
       }
       const Map &mi = maps[idx + i];
-      map.includedFrom = ((map.startLocation - 1 - mi.startLocation)
-                          & ~((1ULL << mi.columnAndRangeBits) - 1)) + mi.startLocation;
+      map.includedFrom =
+          ((map.startLocation - 1 - mi.startLocation) & ~((1ULL << mi.columnAndRangeBits) - 1)) +
+          mi.startLocation;
     }
     depth++;
   } else if (reason == Reason::LC_RENAME) {
@@ -104,13 +105,11 @@ long long LineMaps::lineStart(long long toLine, long long maxColumnHintIn) {
   bool addMap = false;
   long long hint = maxColumnHintIn;
   int effectiveColumnBits = maps[mapIndex].columnAndRangeBits - maps[mapIndex].rangeBits;
-  if (lineDelta < 0
-      || (lineDelta > 10 && lineDelta * maps[mapIndex].columnAndRangeBits > 1000)
-      || (hint >= (1LL << effectiveColumnBits))
-      || (hint <= 80 && effectiveColumnBits >= 10)
-      || (highest > LINE_MAP_MAX_LOCATION_WITH_PACKED_RANGES && maps[mapIndex].rangeBits > 0)
-      || (highest > LINE_MAP_MAX_LOCATION_WITH_COLS
-          && (this->maxColumnHint != 0 || highest >= LINE_MAP_MAX_LOCATION))) {
+  if (lineDelta < 0 || (lineDelta > 10 && lineDelta * maps[mapIndex].columnAndRangeBits > 1000) ||
+      (hint >= (1LL << effectiveColumnBits)) || (hint <= 80 && effectiveColumnBits >= 10) ||
+      (highest > LINE_MAP_MAX_LOCATION_WITH_PACKED_RANGES && maps[mapIndex].rangeBits > 0) ||
+      (highest > LINE_MAP_MAX_LOCATION_WITH_COLS &&
+       (this->maxColumnHint != 0 || highest >= LINE_MAP_MAX_LOCATION))) {
     addMap = true;
   } else {
     hint = this->maxColumnHint;
@@ -142,11 +141,9 @@ long long LineMaps::lineStart(long long toLine, long long maxColumnHintIn) {
     // Allocate the new line_map.  However, if the current map only has a
     // single line we can sometimes just increase its column_bits instead.
     const Map &map = maps[mapIndex];
-    if (lineDelta < 0
-        || lastLine != map.toLine
-        || sourceColumn(map, highest) >= (1LL << (columnBits - rangeBits))
-        || ((toLine - map.toLine) & 0xFFFFFFFFLL) >= (1LL << (32 - columnBits))
-        || rangeBits < map.rangeBits) {
+    if (lineDelta < 0 || lastLine != map.toLine ||
+        sourceColumn(map, highest) >= (1LL << (columnBits - rangeBits)) ||
+        ((toLine - map.toLine) & 0xFFFFFFFFLL) >= (1LL << (32 - columnBits)) || rangeBits < map.rangeBits) {
       bool sysp = map.sysp;
       std::string file = map.toFile;
       mapIndex = add(Reason::LC_RENAME, sysp, &file, toLine);
@@ -212,8 +209,7 @@ long long LineMaps::positionForLocAndOffset(long long locIn, long long columnOff
   // If MAP is not the last line map of its set, then the new location
   // (loc + offset) should be less than the first location encoded by the
   // next line map of the set.
-  for (; mi != static_cast<int>(maps.size()) - 1 && loc + shiftedOffset >= maps[mi + 1].startLocation;
-       mi++) {
+  for (; mi != static_cast<int>(maps.size()) - 1 && loc + shiftedOffset >= maps[mi + 1].startLocation; mi++) {
     const Map &next = maps[mi + 1];
     if (next.reason != Reason::LC_RENAME || line < next.toLine || next.toFile != maps[mi].toFile) {
       return locIn;

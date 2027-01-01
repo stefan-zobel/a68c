@@ -8,6 +8,9 @@
 
 #include "front/Diagnostics.h"
 
+#include "front/MoidsToString.h"
+#include "front/Parser.h"
+
 namespace a68c {
 
 A68::A68() : diagnostics(new Diagnostics(*this)) {
@@ -87,8 +90,8 @@ bool Diagnostics::warningAt(const Node *p, Warn opt, const String &text) {
   }
   // GCC does not report warnings located in system headers; the prelude and
   // postlude are entered as system headers (append_environ).
-  if (p != nullptr && p->info != nullptr && p->info->line != nullptr && p->info->line->maps != nullptr
-      && p->info->line->maps->inSystemHeader(p->info->line->location)) {
+  if (p != nullptr && p->info != nullptr && p->info->line != nullptr && p->info->line->maps != nullptr &&
+      p->info->line->maps->inSystemHeader(p->info->line->location)) {
     a68.job.warningCount++;  // diagnostic() counts before GCC filters
     return false;
   }
@@ -129,25 +132,16 @@ String Diagnostics::format(const String &fmtIn, Args args) {
     }
     std::string piece;
     switch (d) {
-      case '%':
-        piece = "%";
-        break;
+      case '%': piece = "%"; break;
       case '<':
-      case '>':
-        piece = "'";
-        break;
+      case '>': piece = "'"; break;
       case 's':
       case 'e':
       case 'd':
       case 'i':
-      case 'u':
-        piece = (arg++)->text;
-        break;
-      case 'c':
-        piece = std::string(1, static_cast<char>((arg++)->value));
-        break;
-      default:
-        throw std::invalid_argument(std::string("unsupported directive %") + d + " in: " + fmt);
+      case 'u': piece = (arg++)->text; break;
+      case 'c': piece = std::string(1, static_cast<char>((arg++)->value)); break;
+      default: throw std::invalid_argument(std::string("unsupported directive %") + d + " in: " + fmt);
     }
     if (quoted) {
       sb += '\'';
@@ -224,12 +218,35 @@ Fmt Fmt::sort(Attribute s) {
 Fmt Fmt::line(const Line *l, const Node *n) {
   if (l->filename.equals("prelude") || l->filename.equals("postlude")) {
     return Fmt{"in standard environment"};
-  } else if (n != nullptr && n->info != nullptr && n->info->line != nullptr
-             && l->number == n->info->line->number) {
+  } else if (n != nullptr && n->info != nullptr && n->info->line != nullptr &&
+             l->number == n->info->line->number) {
     return Fmt{"in this line"};
   } else {
     return Fmt{String("in line ") + l->number};
   }
+}
+
+Fmt Fmt::moid(A68 &a68, Moid *m) {
+  return Fmt{MoidsToString::moidToString(a68, m, Parser::MOID_ERROR_WIDTH, nullptr)};
+}
+
+Fmt Fmt::opmoid(A68 &a68, Moid *m) {
+  if (m == nullptr || m == a68.modes.ERROR) {
+    m = a68.modes.UNDEFINED;
+  }
+  String str;
+  if (m == a68.modes.VOID) {
+    str = a68.options().stropping == Stropping::UPPER ? "UNION (VOID, ..)" : "union (void, ..)";
+  } else if (m->attribute == Attribute::SERIES_MODE) {
+    if (m->pack != nullptr && m->pack->next == nullptr) {
+      str = MoidsToString::moidToString(a68, m->pack->type, Parser::MOID_ERROR_WIDTH, nullptr);
+    } else {
+      str = MoidsToString::moidToString(a68, m, Parser::MOID_ERROR_WIDTH, nullptr);
+    }
+  } else {
+    str = MoidsToString::moidToString(a68, m, Parser::MOID_ERROR_WIDTH, nullptr);
+  }
+  return Fmt{str};
 }
 
 }  // namespace a68c

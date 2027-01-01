@@ -64,9 +64,7 @@ class Scanner {
 
     Cursor(Line *l, String t, int s) : l(l), t(t), s(s) {}
 
-    Cursor copy() const {
-      return Cursor(l, t, s);
-    }
+    Cursor copy() const { return Cursor(l, t, s); }
 
     void set(const Cursor &o) {
       l = o.l;
@@ -81,9 +79,7 @@ class Scanner {
     }
 
     // v[0]
-    jchar ch() const {
-      return at(0);
-    }
+    jchar ch() const { return at(0); }
 
     // v = &(STRING (u)[0]), or NO_TEXT if u is null.
     void startOf(Line *u) {
@@ -98,9 +94,7 @@ class Scanner {
     }
 
     // v == NO_TEXT
-    bool noText() const {
-      return t == nullptr;
-    }
+    bool noText() const { return t == nullptr; }
 
     // strlen (v)
     int strlen() const {

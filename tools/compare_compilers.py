@@ -46,6 +46,9 @@ def options(f, stage, variant):
     opts = run_c.options(f) if stage == "c" else run_jvm.opts_for(f)
     if stage != "c":
         opts = [o for o in opts if o in DUMP_OPTIONS or o.startswith("-I")]
+    if stage in ("syntax", "semantic"):
+        # The standard prelude: the export data ga68.m68.
+        opts.append("-Lbackend/lib")
     if variant == "upper":
         opts = [o for o in opts if not o.startswith("-fstropping")] + ["-fstropping=upper"]
     elif variant == "strict":

@@ -13,9 +13,13 @@
 #include "front/Keywords.h"
 #include "support/Files.h"
 
+#include "front/All.h"
+
 namespace a68c {
 
 using enum Attribute;
+using enum Kindo;
+using enum Access;
 
 // Standard prelude and postlude for particular programs, per stropping regime.
 static const List<String> UPPER_PRELUDE_START = {"BEGIN", "      BEGIN"};
@@ -27,9 +31,9 @@ static const List<String> SUPPER_PRELUDE_START = {"begin", "     begin"};
 static const List<String> SUPPER_POSTLUDE = {"      end;", "      stop: skip", "end"};
 
 // a68j: -fgenie (Options#genie) puts the program into an access clause,
-// // on lines of the environ, so that the lines of the program keep their
-// // numbers and a file included by a pragmat on the first line, which
-// // goes before that line, is inside the clause too.
+// on lines of the environ, so that the lines of the program keep their
+// numbers and a file included by a pragmat on the first line, which
+// goes before that line, is inside the clause too.
 static const List<String> GENIE_POSTLUDE = {")"};
 
 Scanner::Scanner(A68 &a68)
@@ -57,8 +61,8 @@ void Scanner::scanError(bool c, const Cursor &at, String txt) {
 }
 
 // ------------------------------------------------------------------
-// // Scanner state for character look-ahead.
-// // ------------------------------------------------------------------
+// Scanner state for character look-ahead.
+// ------------------------------------------------------------------
 
 // save_state
 void Scanner::saveState(jchar ch) {
@@ -77,8 +81,8 @@ jchar Scanner::restoreState() {
 }
 
 // ------------------------------------------------------------------
-// // Reading the source file.
-// // ------------------------------------------------------------------
+// Reading the source file.
+// ------------------------------------------------------------------
 
 // append_source_line; returns the new last line.
 Line *Scanner::appendSourceLine(String str, Line *refL, String filename, int *lineNum) {
@@ -155,7 +159,7 @@ bool Scanner::readSourceFile(String filename) {
 
   // scan_buf is an auxiliary buffer known to be big enough to hold any
   // string contained in the source file.
-  ps.maxScanBufLength = sourceFileSize + 1 + 1024; // +1024 for the environment.
+  ps.maxScanBufLength = sourceFileSize + 1 + 1024;  // +1024 for the environment.
   ps.scanBuf.assign(ps.maxScanBufLength, NULL_CHAR);
 
   Line *refL = nullptr;
@@ -163,7 +167,7 @@ bool Scanner::readSourceFile(String filename) {
   refL = appendEnviron(upper() ? UPPER_PRELUDE_START : SUPPER_PRELUDE_START, refL, "prelude");
   // a68j: the access clause of -fgenie.
   if (opts.genie) {
-    refL = appendEnviron(List<String>{"ACCESS " + opts.genieModules + " ("}, refL, "prelude");
+    refL = appendEnviron(List<String>{String("ACCESS ") + opts.genieModules + String(" (")}, refL, "prelude");
   }
   Line *beforeFile = refL;
 
@@ -178,8 +182,7 @@ bool Scanner::readSourceFile(String filename) {
     int l = 0;
     sb[0] = NULL_CHAR;
     while (k < sourceFileSize && buffer.charAt(k) != NEWLINE_CHAR) {
-      if (k < sourceFileSize - 1 && buffer.charAt(k) == CR_CHAR
-          && buffer.charAt(k + 1) == NEWLINE_CHAR) {
+      if (k < sourceFileSize - 1 && buffer.charAt(k) == CR_CHAR && buffer.charAt(k + 1) == NEWLINE_CHAR) {
         k++;
       } else {
         sb[l++] = buffer.charAt(k++);
@@ -217,8 +220,8 @@ bool Scanner::readSourceFile(String filename) {
 }
 
 // ------------------------------------------------------------------
-// // Character level.
-// // ------------------------------------------------------------------
+// Character level.
+// ------------------------------------------------------------------
 
 // next_char: get the next character from the internal copy of the source.
 // If allowTypo, typographical display features are skipped. If
@@ -302,17 +305,14 @@ bool Scanner::isBold(const Cursor &u, String v) {
     return !CType::isUpper(u.at(len));
   } else {
     // SUPPER stropping.
-    return u.strlen() >= len
-        && CType::isLower(u.at(0))
-        && strneq(u, v, len) == 0
-        && !CType::isAlpha(u.at(len))
-        && !CType::isDigit(u.at(len));
+    return u.strlen() >= len && CType::isLower(u.at(0)) && strneq(u, v, len) == 0 &&
+           !CType::isAlpha(u.at(len)) && !CType::isDigit(u.at(len));
   }
 }
 
 // ------------------------------------------------------------------
-// // Skipping strings, comments and pragmats (used when looking for INCLUDE).
-// // ------------------------------------------------------------------
+// Skipping strings, comments and pragmats (used when looking for INCLUDE).
+// ------------------------------------------------------------------
 
 // skip_string: returns true if the end of the string denotation is found.
 bool Scanner::skipString(Cursor &top) {
@@ -343,8 +343,8 @@ bool Scanner::skipComment(Cursor &top, Attribute delim) {
   while (v.l != nullptr) {
     while (v.ch() != NULL_CHAR) {
       Cursor c = v.copy();
-      if (v.ch() == QUOTE_CHAR && skipString(c)
-          && (delim == BOLD_COMMENT_BEGIN_SYMBOL || delim == BRIEF_COMMENT_BEGIN_SYMBOL)) {
+      if (v.ch() == QUOTE_CHAR && skipString(c) &&
+          (delim == BOLD_COMMENT_BEGIN_SYMBOL || delim == BRIEF_COMMENT_BEGIN_SYMBOL)) {
         v.set(c);
       } else if (isBold(v, "COMMENT") && delim == BOLD_COMMENT_SYMBOL) {
         top.set(v);
@@ -373,8 +373,8 @@ bool Scanner::skipComment(Cursor &top, Attribute delim) {
           return true;
         }
       } else {
-        if ((isBold(v, "NOTE") && delim == BOLD_COMMENT_BEGIN_SYMBOL)
-            || (v.ch() == '{' && delim == BRIEF_COMMENT_BEGIN_SYMBOL)) {
+        if ((isBold(v, "NOTE") && delim == BOLD_COMMENT_BEGIN_SYMBOL) ||
+            (v.ch() == '{' && delim == BRIEF_COMMENT_BEGIN_SYMBOL)) {
           nestingLevel += 1;
         }
         v.s++;
@@ -471,10 +471,10 @@ bool Scanner::nextPreprocessorItem(Cursor &top, Attribute *delim) {
         scanError(!skipComment(v, BOLD_COMMENT_BEGIN_SYMBOL), startLine, startPos, "unterminated comment");
       } else if (Keywords::findKeyword(a68, "{") != nullptr && v.ch() == '{') {
         scanError(!skipComment(v, BRIEF_COMMENT_BEGIN_SYMBOL), startLine, startPos, "unterminated comment");
-      } else if ((Keywords::findKeyword(a68, "PRAGMAT") != nullptr && isBold(v, "PRAGMAT"))
-          || (Keywords::findKeyword(a68, "PR") != nullptr && isBold(v, "PR"))
-          || (Keywords::findKeyword(a68, "ORDER") != nullptr && isBold(v, "ORDER"))
-          || (Keywords::findKeyword(a68, "[[") != nullptr && v.ch() == '[' && v.at(1) == '[')) {
+      } else if ((Keywords::findKeyword(a68, "PRAGMAT") != nullptr && isBold(v, "PRAGMAT")) ||
+                 (Keywords::findKeyword(a68, "PR") != nullptr && isBold(v, "PR")) ||
+                 (Keywords::findKeyword(a68, "ORDER") != nullptr && isBold(v, "ORDER")) ||
+                 (Keywords::findKeyword(a68, "[[") != nullptr && v.ch() == '[' && v.at(1) == '[')) {
         // We caught a PRAGMAT.
         if (isBold(v, "PRAGMAT")) {
           delim[0] = BOLD_PRAGMAT_SYMBOL;
@@ -518,8 +518,8 @@ bool Scanner::nextPreprocessorItem(Cursor &top, Attribute *delim) {
 }
 
 // ------------------------------------------------------------------
-// // Include files.
-// // ------------------------------------------------------------------
+// Include files.
+// ------------------------------------------------------------------
 
 // libiberty ldirname: directory part, without trailing slash; "" if none.
 String Scanner::ldirname(String filename) {
@@ -551,9 +551,9 @@ String Scanner::relpath(String p1, String p2, String fn) {
   // one in the home directory, and a ~ elsewhere is an ordinary
   // character.
   if (opts.genie && p2.startsWith("~")) {
-    return lrealpath(homeDirectory() + p2.substring(1) + "/" + fn);
+    return lrealpath(homeDirectory() + p2.substring(1) + String("/") + fn);
   }
-  String q = windowsLongNames(p1 + "/" + p2) + "/" + fn;
+  String q = windowsLongNames(p1 + String("/") + p2) + String("/") + fn;
   // Home directory shortcut ~ is a shell extension.
   // Sic: any ~ in the path makes the file not found, also one in the
   // name of a directory (docs/ga68-bug-reports.md, entry 27). a68j:
@@ -586,8 +586,6 @@ String Scanner::windowsLongNames(String dir) {
   String r = Files::realPath(dir);
   return r != nullptr ? r : dir;
 }
-
-
 
 // a68j: whether FILENAME is an absolute path (false for a name that the
 // file system cannot have: one with a NUL character, and on Windows also
@@ -744,8 +742,8 @@ void Scanner::includeFiles(Line *top) {
             while (k < fsize && fbuf.charAt(k) != NEWLINE_CHAR) {
               jchar fc = fbuf.charAt(k);
               // In C, char is signed: bytes >= 128 are not control characters.
-              scanError((CType::isCntrl(fc) && !CType::isSpace(fc)) || fc == STOP_CHAR,
-                  startL, startC, "invalid characters in included file");
+              scanError((CType::isCntrl(fc) && !CType::isSpace(fc)) || fc == STOP_CHAR, startL, startC,
+                        "invalid characters in included file");
               sb[n++] = fbuf.charAt(k++);
               sb[n] = NULL_CHAR;
             }
@@ -779,16 +777,17 @@ void Scanner::filterError(const SourceFilter::Result *filtered, Line *first) {
     return;
   }
   Line *u = first;
-  for (int n = 1; n < filtered->errorLine && u != nullptr && u->next != nullptr
-      && u->next->filename.equals(first->filename); n++) {
+  for (int n = 1; n < filtered->errorLine && u != nullptr && u->next != nullptr &&
+                  u->next->filename.equals(first->filename);
+       n++) {
     u = u->next;
   }
   diag->scanError(u, 0, "%s", filtered->error);
 }
 
 // ------------------------------------------------------------------
-// // Pragments (pragmats and comments).
-// // ------------------------------------------------------------------
+// Pragments (pragmats and comments).
+// ------------------------------------------------------------------
 
 // pragment: handle a pragmat or comment; returns its text including the delimiters.
 String Scanner::pragment(Attribute type) {
@@ -847,7 +846,7 @@ String Scanner::pragment(Attribute type) {
   }
   if (termS == nullptr) {
     // In C this would dereference a NULL pointer.
-    throw std::logic_error("no terminator for pragment");
+    throw InternalError("no terminator for pragment");
   }
 
   int begSLength = begS != nullptr ? begS.length() : 0;
@@ -871,7 +870,7 @@ String Scanner::pragment(Attribute type) {
       c = nextChar(false);
       while (!eos) {
         scanError(c == NEWLINE_CHAR || c == NULL_CHAR, startLine, startPos,
-            "string within pragment exceeds end of line");
+                  "string within pragment exceeds end of line");
         if (c == delim) {
           sb = addOneChar(charsInBuf++, delim);
           saveState(c);
@@ -931,8 +930,8 @@ std::vector<jchar> &Scanner::addOneChar(int at, jchar ch) {
 }
 
 // ------------------------------------------------------------------
-// // Look-ahead helpers for denotations.
-// // ------------------------------------------------------------------
+// Look-ahead helpers for denotations.
+// ------------------------------------------------------------------
 
 // is_exp_char: whether input shows an exponent character. Works for both regimes.
 bool Scanner::isExpChar(jchar ch) {
@@ -989,7 +988,8 @@ Attribute Scanner::getFormatItem(jchar ch) {
     case 'i': return FORMAT_ITEM_I;
     case 'j': return FORMAT_ITEM_J;
     case 'k': return FORMAT_ITEM_K;
-    case 'l': case '/': return FORMAT_ITEM_L;
+    case 'l':
+    case '/': return FORMAT_ITEM_L;
     case 'm': return FORMAT_ITEM_M;
     case 'n': return FORMAT_ITEM_N;
     case 'o': return FORMAT_ITEM_O;
@@ -1013,8 +1013,8 @@ Attribute Scanner::getFormatItem(jchar ch) {
 }
 
 // ------------------------------------------------------------------
-// // Tokens.
-// // ------------------------------------------------------------------
+// Tokens.
+// ------------------------------------------------------------------
 
 // (sym++)[0] = c
 void Scanner::put(jchar c) {
@@ -1174,7 +1174,7 @@ void Scanner::getNextToken(bool inFormat, Attribute *att) {
       for (int i = 0; i < digits.length() - 1 && radix >= 0; i++) {
         radix = radix * 10 + (digits.charAt(i) - '0');
         if (radix > 1000000000000LL) {
-          radix = -1; // In C: strtoul overflow, an internal error.
+          radix = -1;  // In C: strtoul overflow, an internal error.
         }
       }
       // Validate radix.
@@ -1185,11 +1185,9 @@ void Scanner::getNextToken(bool inFormat, Attribute *att) {
       // typographical display features are not allowed in bits
       // denotations with radix 16, to avoid reading "16r0 do" as 16r0d.
       c = nextChar(true);
-      while ((radix == 2 && (c == '0' || c == '1'))
-          || (radix == 4 && (c >= '0' && c <= '3'))
-          || (radix == 8 && (c >= '0' && c <= '7'))
-          || (!opts.strict && radix == 10 && CType::isDigit(c))
-          || (radix == 16 && (CType::isDigit(c) || CType::strchr("abcdef", c)))) {
+      while ((radix == 2 && (c == '0' || c == '1')) || (radix == 4 && (c >= '0' && c <= '3')) ||
+             (radix == 8 && (c >= '0' && c <= '7')) || (!opts.strict && radix == 10 && CType::isDigit(c)) ||
+             (radix == 16 && (CType::isDigit(c) || CType::strchr("abcdef", c)))) {
         put(c);
         c = nextChar(cur, !supper() || radix != 16, false, nullptr);
       }
@@ -1325,7 +1323,7 @@ void Scanner::getNextToken(bool inFormat, Attribute *att) {
         nextChar(false);
       } else {
         scanError(!CType::cString(ps.scanBuf, scanned + 1).equals("=:"), startL, startC,
-            "invalid operator tag");
+                  "invalid operator tag");
       }
     }
     terminate();
@@ -1347,7 +1345,11 @@ void Scanner::scanStringDenotation(bool inFormat, Attribute *att) {
         put(c);
         c = nextChar(false);
         switch (c) {
-          case APOSTROPHE_CHAR: case 'n': case 'f': case 'r': case 't': put(c); break;
+          case APOSTROPHE_CHAR:
+          case 'n':
+          case 'f':
+          case 'r':
+          case 't': put(c); break;
           case '(': {
             // Sic: num_code_points is never incremented in the original.
             int numCodePoints = 0;
@@ -1361,7 +1363,7 @@ void Scanner::scanStringDenotation(bool inFormat, Attribute *att) {
               // See if we are done.
               if (c == ')') {
                 scanError(numCodePoints == 0, startL, cur.s,
-                    "expected at least one character point in string break");
+                          "expected at least one character point in string break");
                 put(c);
                 break;
               } else if (c == 'u' || c == 'U') {
@@ -1374,9 +1376,9 @@ void Scanner::scanStringDenotation(bool inFormat, Attribute *att) {
                 do {
                   c = nextChar(false);
                   if (!(CType::isDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
-                    scanError(true, startL, startpos, u == 'u'
-                        ? "expected four hex digits in string break character point"
-                        : "expected eight hex digits in string break character point");
+                    scanError(true, startL, startpos,
+                              u == 'u' ? "expected four hex digits in string break character point"
+                                       : "expected eight hex digits in string break character point");
                   }
                   put(c);
                   i += 1;
@@ -1395,8 +1397,7 @@ void Scanner::scanStringDenotation(bool inFormat, Attribute *att) {
                 scanError(true, startL, cur.s, "unterminated list of character codes");
               }
             }
-          }
-          break;
+          } break;
           default: scanError(true, startL, cur.s, "invalid string break sequence"); break;
         }
       } else {
@@ -1420,9 +1421,18 @@ void Scanner::scanStringDenotation(bool inFormat, Attribute *att) {
 // open_nested_clause
 bool Scanner::openNestedClause(Attribute att) {
   switch (att) {
-    case OPEN_SYMBOL: case BEGIN_SYMBOL: case PAR_SYMBOL: case IF_SYMBOL:
-    case CASE_SYMBOL: case FOR_SYMBOL: case FROM_SYMBOL: case BY_SYMBOL:
-    case TO_SYMBOL: case WHILE_SYMBOL: case DO_SYMBOL: case SUB_SYMBOL: return true;
+    case OPEN_SYMBOL:
+    case BEGIN_SYMBOL:
+    case PAR_SYMBOL:
+    case IF_SYMBOL:
+    case CASE_SYMBOL:
+    case FOR_SYMBOL:
+    case FROM_SYMBOL:
+    case BY_SYMBOL:
+    case TO_SYMBOL:
+    case WHILE_SYMBOL:
+    case DO_SYMBOL:
+    case SUB_SYMBOL: return true;
     default: return false;
   }
 }
@@ -1430,8 +1440,12 @@ bool Scanner::openNestedClause(Attribute att) {
 // close_nested_clause
 bool Scanner::closeNestedClause(Attribute att) {
   switch (att) {
-    case CLOSE_SYMBOL: case END_SYMBOL: case FI_SYMBOL: case ESAC_SYMBOL:
-    case OD_SYMBOL: case BUS_SYMBOL: return true;
+    case CLOSE_SYMBOL:
+    case END_SYMBOL:
+    case FI_SYMBOL:
+    case ESAC_SYMBOL:
+    case OD_SYMBOL:
+    case BUS_SYMBOL: return true;
     default: return false;
   }
 }
@@ -1546,30 +1560,26 @@ void Scanner::tokeniseSource(int level, bool inFormat) {
             c = Keywords::addToken(a68, "GFORMAT")->text;
           }
           // Handle pragments.
-          if (att == STYLE_II_COMMENT_SYMBOL
-              || att == STYLE_I_COMMENT_SYMBOL
-              || att == BOLD_COMMENT_SYMBOL
-              || att == BOLD_COMMENT_BEGIN_SYMBOL
-              || att == BRIEF_COMMENT_BEGIN_SYMBOL) {
+          if (att == STYLE_II_COMMENT_SYMBOL || att == STYLE_I_COMMENT_SYMBOL || att == BOLD_COMMENT_SYMBOL ||
+              att == BOLD_COMMENT_BEGIN_SYMBOL || att == BRIEF_COMMENT_BEGIN_SYMBOL) {
             String nlpr = pragment(kw->attribute);
             if (commentLpr == nullptr || commentLpr.isEmpty()) {
               commentLpr = nlpr;
             } else {
               // Sic: "n\n" in the original.
-              commentLpr = commentLpr + "n\n" + nlpr;
+              commentLpr = commentLpr + String("n\n") + nlpr;
             }
             commentLprt = att;
             commentLprl = startL;
             commentLprc = startC;
             makeNode = false;
-          } else if (att == STYLE_I_PRAGMAT_SYMBOL
-              || att == BOLD_PRAGMAT_SYMBOL
-              || att == STYLE_I_PRAGMAT_BEGIN_SYMBOL) {
+          } else if (att == STYLE_I_PRAGMAT_SYMBOL || att == BOLD_PRAGMAT_SYMBOL ||
+                     att == STYLE_I_PRAGMAT_BEGIN_SYMBOL) {
             String nlpr = pragment(kw->attribute);
             if (pragmatLpr == nullptr || pragmatLpr.isEmpty()) {
               pragmatLpr = nlpr;
             } else {
-              pragmatLpr = pragmatLpr + " " + nlpr;
+              pragmatLpr = pragmatLpr + String(" ") + nlpr;
             }
             pragmatLprt = att;
             pragmatLprl = startL;
@@ -1588,14 +1598,22 @@ void Scanner::tokeniseSource(int level, bool inFormat) {
         q->info = new NodeInfo();
         a68.newNodeInfos++;
         switch (att) {
-          case ASSIGN_SYMBOL: case END_SYMBOL: case ESAC_SYMBOL: case OD_SYMBOL:
-          case OF_SYMBOL: case QUOTE_SYMBOL: case FI_SYMBOL: case CLOSE_SYMBOL:
-          case BUS_SYMBOL: case COLON_SYMBOL: case COMMA_SYMBOL: case SEMI_SYMBOL: q->genie = nullptr; break;
+          case ASSIGN_SYMBOL:
+          case END_SYMBOL:
+          case ESAC_SYMBOL:
+          case OD_SYMBOL:
+          case OF_SYMBOL:
+          case QUOTE_SYMBOL:
+          case FI_SYMBOL:
+          case CLOSE_SYMBOL:
+          case BUS_SYMBOL:
+          case COLON_SYMBOL:
+          case COMMA_SYMBOL:
+          case SEMI_SYMBOL: q->genie = nullptr; break;
           default: {
             q->genie = new GInfo();
             a68.newGenieInfos++;
-          }
-          break;
+          } break;
         }
         q->status = Status::NULL_MASK;
         q->info->line = startL;
@@ -1673,14 +1691,13 @@ void Scanner::tokeniseSource(int level, bool inFormat) {
 // format texts find the module and the back end calls its prelude. The
 // new tokens have the position of Genie_Transput. -fgenie needs no such
 // change: its access clause names both modules.
-static const List<String> FORMAT_PROCS = {"printf", "putf", "readf", "getf", "writef"};
+static const Set<String> FORMAT_PROCS = {"printf", "putf", "readf", "getf", "writef"};
 
 void Scanner::accessGenieFormats() {
   bool usesFormats = false;
   for (Node *p = a68.job.topNode; p != nullptr && !usesFormats; p = p->next) {
-    usesFormats = p->is(FORMAT_DELIMITER_SYMBOL)
-        || (p->is(BOLD_TAG) && p->info->symbol.equals("GFORMAT"))
-        || (p->is(IDENTIFIER) && FORMAT_PROCS.contains(p->info->symbol));
+    usesFormats = p->is(FORMAT_DELIMITER_SYMBOL) || (p->is(BOLD_TAG) && p->info->symbol.equals("GFORMAT")) ||
+                  (p->is(IDENTIFIER) && FORMAT_PROCS.contains(p->info->symbol));
   }
   if (!usesFormats) {
     return;

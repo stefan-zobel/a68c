@@ -107,14 +107,11 @@ struct Line {
   // The line table the location belongs to (C: the global line_table).
   LineMaps *maps = nullptr;
 
-  Line(String string, String filename, int number)
-      : string(string), filename(filename), number(number) {}
+  Line(String string, String filename, int number) : string(string), filename(filename), number(number) {}
 
   // Character at index I, or NUL past the end.  This mirrors reading a
   // NUL-terminated C string.
-  jchar at(int i) const {
-    return i >= 0 && i < string.length() ? string.charAt(i) : 0;
-  }
+  jchar at(int i) const { return i >= 0 && i < string.length() ? string.charAt(i) : 0; }
 
   // strlen of the C string starting at index I.
   int lengthFrom(int i) const {
@@ -153,9 +150,7 @@ struct Location {
   int column = 0;
   bool unknown = false;
 
-  static Location UNKNOWN() {
-    return Location{"<unknown>", 0, 0, true};
-  }
+  static Location UNKNOWN() { return Location{"<unknown>", 0, 0, true}; }
 
   // Location of index POS within line L (a68_get_line_location).  As in GCC,
   // the column is 0 (unknown) if the line map cannot encode it.
@@ -163,8 +158,12 @@ struct Location {
   // Location of a token node.
   static Location of(const Node *p);
 
-  String toString() const {
-    return column == 0 ? file + ":" + line : file + ":" + line + ":" + column;
+  String toString() const { return column == 0 ? file + ":" + line : file + ":" + line + ":" + column; }
+
+  // Whether O is the same location.
+  bool equals(const Location &o) const {
+    return (file == nullptr ? o.file == nullptr : file.equals(o.file)) && line == o.line &&
+           column == o.column;
   }
 };
 
@@ -177,8 +176,8 @@ struct Origin {
   bool derefo = false;
   // Flag: local generator of the origin.
   bool geno = false;
-  // Location of the origin (C: location_t); null if unset.
-  const Location *diago = nullptr;
+  // Location of the origin (C: location_t); without a file if unset.
+  Location diago;
 };
 
 // Additional attributes of a parse tree node (NODE_INFO_T).
@@ -234,19 +233,13 @@ struct Node {
   Access access = Access::ACCESS_DIR;
 
   // Struct assignment *this = *p: shallow copy of all fields.
-  void copyFrom(const Node *p) {
-    *this = *p;
-  }
+  void copyFrom(const Node *p) { *this = *p; }
 
   // IS (p, s).
-  bool is(Attribute a) const {
-    return attribute == a;
-  }
+  bool is(Attribute a) const { return attribute == a; }
 
   // NSYMBOL (p).
-  String symbol() const {
-    return info == nullptr ? String() : info->symbol;
-  }
+  String symbol() const { return info == nullptr ? String() : info->symbol; }
 };
 
 // a68_is_one_of: true if the node is non-null and has one of the attributes.
@@ -293,12 +286,10 @@ struct Moid {
   bool hasRows = false, hasRefs = false, use = false, portable = false, derivate = false;
   Node *node = nullptr;
   Pack *pack = nullptr;
-  Moid *sub = nullptr, *equivalentMode = nullptr, *slice = nullptr, *deflexedMode = nullptr,
-       *name = nullptr, *multipleMode = nullptr, *next = nullptr, *rowed = nullptr, *trim = nullptr;
+  Moid *sub = nullptr, *equivalentMode = nullptr, *slice = nullptr, *deflexedMode = nullptr, *name = nullptr,
+       *multipleMode = nullptr, *next = nullptr, *rowed = nullptr, *trim = nullptr;
 
-  Moid *deflex() {
-    return deflexedMode != nullptr ? deflexedMode : this;
-  }
+  Moid *deflex() { return deflexedMode != nullptr ? deflexedMode : this; }
 };
 
 struct Pack {
@@ -515,9 +506,7 @@ struct Options {
   // docs/genie-formats.md.
   bool formats = false;
 
-  bool warns(Warn w) const {
-    return std::find(warnings.begin(), warnings.end(), w) != warnings.end();
-  }
+  bool warns(Warn w) const { return std::find(warnings.begin(), warnings.end(), w) != warnings.end(); }
   void enable(Warn w, bool on) {
     warnings.erase(std::remove(warnings.begin(), warnings.end(), w), warnings.end());
     if (on) {
@@ -648,9 +637,7 @@ struct A68 {
   }
 
   // Shorthand for job.options.
-  Options &options() {
-    return job.options;
-  }
+  Options &options() { return job.options; }
 
  private:
   std::unordered_map<std::type_index, std::shared_ptr<void>> passState;

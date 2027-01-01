@@ -9,6 +9,8 @@
 #include <cstddef>
 #include <cstring>
 #include <functional>
+#include <initializer_list>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -44,6 +46,8 @@ class String {
   int length() const { return len; }
   bool isEmpty() const { return len == 0; }
   jchar charAt(int i) const { return static_cast<jchar>(data[i]); }
+  // The byte at index I as a signed number, for strings that hold data.
+  signed char operator[](long long i) const { return static_cast<signed char>(data[i]); }
   const char *bytes() const { return data; }
   std::string str() const { return data == nullptr ? std::string() : std::string(data, len); }
 
@@ -52,6 +56,7 @@ class String {
   }
   // Whether this is the same string object as O, as == does in Java.
   bool same(const String &o) const { return data == o.data && len == o.len; }
+  bool differs(const String &o) const { return !same(o); }
 
   // The part from BEGIN up to END; the text is shared.
   String substring(int begin, int end) const {
@@ -115,6 +120,33 @@ class String {
     return String(r);
   }
 
+  // The text with its ASCII letters in lower or upper case.
+  String toLowerCase() const {
+    std::string r(data, len);
+    for (char &c : r) {
+      c = c >= 'A' && c <= 'Z' ? static_cast<char>(c + ('a' - 'A')) : c;
+    }
+    return String(r);
+  }
+  String toUpperCase() const {
+    std::string r(data, len);
+    for (char &c : r) {
+      c = c >= 'a' && c <= 'z' ? static_cast<char>(c - ('a' - 'A')) : c;
+    }
+    return String(r);
+  }
+  // The text without white space at its ends.
+  String trim() const {
+    int b = 0, e = len;
+    while (b < e && static_cast<jchar>(data[b]) <= ' ') {
+      b++;
+    }
+    while (e > b && static_cast<jchar>(data[e - 1]) <= ' ') {
+      e--;
+    }
+    return substring(b, e);
+  }
+
   // The comparison of Java's String#compareTo.
   int compareTo(const String &o) const {
     int n = std::min(len, o.len);
@@ -157,23 +189,122 @@ class String {
 };
 
 // The text of a value as Java's String.valueOf gives it.
-inline std::string textOf(const String &s) { return s.isNull() ? std::string("null") : s.str(); }
-inline std::string textOf(const char *s) { return s; }
-inline std::string textOf(const std::string &s) { return s; }
-inline std::string textOf(char c) { return std::string(1, c); }
-inline std::string textOf(jchar c) { return std::string(1, static_cast<char>(c)); }
-inline std::string textOf(bool b) { return b ? "true" : "false"; }
-inline std::string textOf(int v) { return std::to_string(v); }
-inline std::string textOf(long v) { return std::to_string(v); }
-inline std::string textOf(long long v) { return std::to_string(v); }
-inline std::string textOf(unsigned long long v) { return std::to_string(v); }
+inline std::string textOf(const String &s) {
+  return s.isNull() ? std::string("null") : s.str();
+}
+inline std::string textOf(const char *s) {
+  return s;
+}
+inline std::string textOf(const std::string &s) {
+  return s;
+}
+inline std::string textOf(char c) {
+  return std::string(1, c);
+}
+inline std::string textOf(jchar c) {
+  return std::string(1, static_cast<char>(c));
+}
+inline std::string textOf(bool b) {
+  return b ? "true" : "false";
+}
+inline std::string textOf(int v) {
+  return std::to_string(v);
+}
+inline std::string textOf(long v) {
+  return std::to_string(v);
+}
+inline std::string textOf(long long v) {
+  return std::to_string(v);
+}
+inline std::string textOf(unsigned long long v) {
+  return std::to_string(v);
+}
+
+// The texts of numbers, as the class Integer of Java gives them.
+namespace Integer {
+inline String toString(int v);
+inline String toHexString(int v);
+// The decimal number S; OK is false if it is none or does not fit.
+inline int parseInt(const String &s, bool &ok);
+}  // namespace Integer
+
+namespace Long {
+// The decimal text of V as an unsigned number.
+inline std::string toUnsignedString(long long v) {
+  return std::to_string(static_cast<unsigned long long>(v));
+}
+// The comparison of A and B as unsigned numbers.
+inline int compareUnsigned(long long a, long long b) {
+  unsigned long long x = static_cast<unsigned long long>(a), y = static_cast<unsigned long long>(b);
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+}  // namespace Long
 
 // Concatenation, as + on strings in Java.
 template <typename T>
-inline String operator+(const String &a, const T &b) { return String(textOf(a) + textOf(b)); }
-inline String operator+(const char *a, const String &b) { return String(textOf(a) + textOf(b)); }
-inline String operator+(jchar a, const String &b) { return String(textOf(a) + textOf(b)); }
-inline String operator+(char a, const String &b) { return String(textOf(a) + textOf(b)); }
+inline String operator+(const String &a, const T &b) {
+  return String(textOf(a) + textOf(b));
+}
+inline String operator+(const char *a, const String &b) {
+  return String(textOf(a) + textOf(b));
+}
+inline String operator+(jchar a, const String &b) {
+  return String(textOf(a) + textOf(b));
+}
+inline String operator+(char a, const String &b) {
+  return String(textOf(a) + textOf(b));
+}
+
+inline String Integer::toString(int v) {
+  return String(std::to_string(v));
+}
+
+inline String Integer::toHexString(int v) {
+  static const char digits[] = "0123456789abcdef";
+  unsigned u = static_cast<unsigned>(v);
+  std::string r;
+  do {
+    r.insert(r.begin(), digits[u & 15]);
+    u >>= 4;
+  } while (u != 0);
+  return String(r);
+}
+
+inline int Integer::parseInt(const String &s, bool &ok) {
+  long long v = 0;
+  int i = 0;
+  bool negative = false;
+  ok = false;
+  if (s.length() > 0 && (s.charAt(0) == '-' || s.charAt(0) == '+')) {
+    negative = s.charAt(0) == '-';
+    i = 1;
+  }
+  if (i >= s.length()) {
+    return 0;
+  }
+  for (; i < s.length(); i++) {
+    jchar c = s.charAt(i);
+    if (c < '0' || c > '9') {
+      return 0;
+    }
+    v = v * 10 + (c - '0');
+    if (v > 2147483648LL) {
+      return 0;
+    }
+  }
+  v = negative ? -v : v;
+  if (v > 2147483647LL) {
+    return 0;
+  }
+  ok = true;
+  return static_cast<int>(v);
+}
+
+template <typename T>
+inline String &operator+=(String &a, const T &b) {
+  a = a + b;
+  return a;
+}
 
 struct StringHash {
   size_t operator()(const String &s) const {
@@ -181,80 +312,139 @@ struct StringHash {
   }
 };
 struct StringEq {
-  bool operator()(const String &a, const String &b) const {
-    return a.isNull() ? b.isNull() : a.equals(b);
-  }
+  bool operator()(const String &a, const String &b) const { return a.isNull() ? b.isNull() : a.equals(b); }
 };
+
+// The collections below are handles, as the objects of Java are: a copy of
+// a list, map, set or string builder is the same object, and copy() makes a
+// new one with the same content.  A function can therefore change a
+// collection that it got as an argument, and a member that is assigned
+// another collection keeps the old one alive for those that still use it.
+// The collections live as long as the compiler.
 
 // A text under construction, as Java's StringBuilder.
 class StringBuilder {
  public:
-  StringBuilder() = default;
-  explicit StringBuilder(int) {}
-  explicit StringBuilder(const String &s) : text(s.str()) {}
+  StringBuilder() : text(std::make_shared<std::string>()) {}
+  explicit StringBuilder(int) : StringBuilder() {}
+  explicit StringBuilder(const String &s) : text(std::make_shared<std::string>(s.str())) {}
   template <typename T>
-  StringBuilder &append(const T &v) {
-    text += textOf(v);
+  const StringBuilder &append(const T &v) const {
+    *text += textOf(v);
     return *this;
   }
-  int length() const { return static_cast<int>(text.size()); }
-  bool isEmpty() const { return text.empty(); }
-  jchar charAt(int i) const { return static_cast<jchar>(text[i]); }
-  void setLength(int n) { text.resize(n); }
-  void setCharAt(int i, jchar c) { text[i] = static_cast<char>(c); }
-  StringBuilder &insert(int at, const String &s) {
-    text.insert(at, s.str());
+  int length() const { return static_cast<int>(text->size()); }
+  bool isEmpty() const { return text->empty(); }
+  jchar charAt(int i) const { return static_cast<jchar>((*text)[i]); }
+  void setLength(int n) const { text->resize(n); }
+  void setCharAt(int i, jchar c) const { (*text)[i] = static_cast<char>(c); }
+  const StringBuilder &insert(int at, const String &s) const {
+    text->insert(at, s.str());
     return *this;
   }
-  StringBuilder &deleteCharAt(int i) {
-    text.erase(i, 1);
+  const StringBuilder &deleteCharAt(int i) const {
+    text->erase(i, 1);
     return *this;
   }
-  String toString() const { return String(text); }
-  std::string &str() { return text; }
+  int indexOf(const String &s) const {
+    size_t at = text->find(s.str());
+    return at == std::string::npos ? -1 : static_cast<int>(at);
+  }
+  String toString() const { return String(*text); }
+  std::string &str() const { return *text; }
+  operator String() const { return String(*text); }
 
  private:
-  std::string text;
+  std::shared_ptr<std::string> text;
 };
-inline std::string textOf(const StringBuilder &b) { return b.toString().str(); }
+inline std::string textOf(const StringBuilder &b) {
+  return b.str();
+}
+
+namespace detail {
+inline bool sameItem(const String &a, const String &b) {
+  return StringEq()(a, b);
+}
+template <typename U>
+inline bool sameItem(const U &a, const U &b) {
+  return a == b;
+}
+}  // namespace detail
 
 // A list, with the methods of Java's List.
 template <typename T>
-struct List : std::vector<T> {
-  using std::vector<T>::vector;
-  void add(const T &x) { this->push_back(x); }
-  void add(int at, const T &x) { this->insert(this->begin() + at, x); }
-  void addAll(const List<T> &o) { this->insert(this->end(), o.begin(), o.end()); }
-  T &get(int i) { return this->at(i); }
-  const T &get(int i) const { return this->at(i); }
-  void set(int i, const T &x) { this->at(i) = x; }
-  int size() const { return static_cast<int>(std::vector<T>::size()); }
-  bool isEmpty() const { return this->empty(); }
-  T removeAt(int i) {
-    T x = this->at(i);
-    this->erase(this->begin() + i);
+class List {
+ public:
+  using iterator = typename std::vector<T>::iterator;
+
+  List() : v(std::make_shared<std::vector<T>>()) {}
+  List(std::initializer_list<T> init) : v(std::make_shared<std::vector<T>>(init)) {}
+  // A list of N elements T().
+  explicit List(int n) : v(std::make_shared<std::vector<T>>(n)) {}
+
+  // A new list with the same elements.
+  List<T> copy() const {
+    List<T> r;
+    *r.v = *v;
+    return r;
+  }
+
+  void add(const T &x) const { v->push_back(x); }
+  void add(int at, const T &x) const { v->insert(v->begin() + at, x); }
+  void addAll(const List<T> &o) const {
+    std::vector<T> items = *o.v;
+    v->insert(v->end(), items.begin(), items.end());
+  }
+  void addFirst(const T &x) const { v->insert(v->begin(), x); }
+  T &get(int i) const { return v->at(i); }
+  void set(int i, const T &x) const { v->at(i) = x; }
+  int size() const { return static_cast<int>(v->size()); }
+  bool isEmpty() const { return v->empty(); }
+  void clear() const { v->clear(); }
+  T removeAt(int i) const {
+    T x = v->at(i);
+    v->erase(v->begin() + i);
     return x;
   }
-  T &getLast() { return this->back(); }
-  T removeLast() {
-    T x = this->back();
-    this->pop_back();
+  bool removeItem(const T &x) const {
+    int i = indexOf(x);
+    if (i >= 0) {
+      v->erase(v->begin() + i);
+    }
+    return i >= 0;
+  }
+  T &getFirst() const { return v->front(); }
+  T &getLast() const { return v->back(); }
+  T removeFirst() const { return removeAt(0); }
+  T removeLast() const {
+    T x = v->back();
+    v->pop_back();
     return x;
   }
   int indexOf(const T &x) const {
     for (int i = 0; i < size(); i++) {
-      if (same(this->at(i), x)) {
+      if (detail::sameItem(v->at(i), x)) {
         return i;
       }
     }
     return -1;
   }
   bool contains(const T &x) const { return indexOf(x) >= 0; }
+  // The part from BEGIN up to END, as a new list.
+  List<T> subList(int begin, int end) const {
+    List<T> r;
+    r.v->assign(v->begin() + begin, v->begin() + end);
+    return r;
+  }
+
+  iterator begin() const { return v->begin(); }
+  iterator end() const { return v->end(); }
+  T &operator[](int i) const { return v->at(i); }
+  // Whether O is the same list object.
+  bool same(const List<T> &o) const { return v == o.v; }
 
  private:
-  static bool same(const String &a, const String &b) { return StringEq()(a, b); }
-  template <typename U>
-  static bool same(const U &a, const U &b) { return a == b; }
+  std::shared_ptr<std::vector<T>> v;
 };
 
 namespace detail {
@@ -278,73 +468,102 @@ struct KeyEq<String> : StringEq {};
 template <typename K, typename V>
 class Map {
  public:
-  bool containsKey(const K &k) const { return index.find(k) != index.end(); }
+  Map() : m(std::make_shared<Impl>()) {}
+
+  // A new map with the same entries.
+  Map<K, V> copy() const {
+    Map<K, V> r;
+    *r.m = *m;
+    return r;
+  }
+
+  bool containsKey(const K &k) const { return m->index.find(k) != m->index.end(); }
   V get(const K &k) const {
-    auto it = index.find(k);
-    return it == index.end() ? V() : items[it->second].second;
+    auto it = m->index.find(k);
+    return it == m->index.end() ? V() : m->items[it->second].second;
   }
   V getOrDefault(const K &k, const V &d) const {
-    auto it = index.find(k);
-    return it == index.end() ? d : items[it->second].second;
+    auto it = m->index.find(k);
+    return it == m->index.end() ? d : m->items[it->second].second;
   }
   // The place of the value of K, which is made if absent.
-  V &at(const K &k) {
-    auto it = index.find(k);
-    if (it != index.end()) {
-      return items[it->second].second;
+  V &at(const K &k) const {
+    auto it = m->index.find(k);
+    if (it != m->index.end()) {
+      return m->items[it->second].second;
     }
-    index.emplace(k, items.size());
-    items.emplace_back(k, V());
-    return items.back().second;
+    m->index.emplace(k, m->items.size());
+    m->items.emplace_back(k, V());
+    return m->items.back().second;
   }
-  void put(const K &k, const V &v) { at(k) = v; }
-  bool putIfAbsent(const K &k, const V &v) {
+  void put(const K &k, const V &v) const { at(k) = v; }
+  void putAll(const Map<K, V> &o) const {
+    std::vector<std::pair<K, V>> items = o.m->items;
+    for (const auto &e : items) {
+      put(e.first, e.second);
+    }
+  }
+  bool putIfAbsent(const K &k, const V &v) const {
     if (containsKey(k)) {
       return false;
     }
     put(k, v);
     return true;
   }
-  void remove(const K &k) {
-    auto it = index.find(k);
-    if (it == index.end()) {
+  // The value of K, which is made by MAKE if absent.
+  template <typename F>
+  V computeIfAbsent(const K &k, F make) const {
+    if (!containsKey(k)) {
+      V v = make(k);
+      put(k, v);
+    }
+    return get(k);
+  }
+  void remove(const K &k) const {
+    auto it = m->index.find(k);
+    if (it == m->index.end()) {
       return;
     }
     size_t at = it->second;
-    items.erase(items.begin() + at);
-    index.erase(it);
-    for (auto &e : index) {
+    m->items.erase(m->items.begin() + at);
+    m->index.erase(it);
+    for (auto &e : m->index) {
       if (e.second > at) {
         e.second--;
       }
     }
   }
-  int size() const { return static_cast<int>(items.size()); }
-  bool isEmpty() const { return items.empty(); }
-  void clear() {
-    items.clear();
-    index.clear();
+  int size() const { return static_cast<int>(m->items.size()); }
+  bool isEmpty() const { return m->items.empty(); }
+  void clear() const {
+    m->items.clear();
+    m->index.clear();
   }
-  // The entries, in the order of insertion.
-  const std::vector<std::pair<K, V>> &entries() const { return items; }
+  // The entries at this moment, in the order of insertion.
+  std::vector<std::pair<K, V>> entries() const { return m->items; }
   List<K> keys() const {
     List<K> r;
-    for (auto &e : items) {
+    for (auto &e : m->items) {
       r.add(e.first);
     }
     return r;
   }
   List<V> values() const {
     List<V> r;
-    for (auto &e : items) {
+    for (auto &e : m->items) {
       r.add(e.second);
     }
     return r;
   }
+  // Whether O is the same map object.
+  bool same(const Map<K, V> &o) const { return m == o.m; }
 
  private:
-  std::vector<std::pair<K, V>> items;
-  std::unordered_map<K, size_t, detail::KeyHash<K>, detail::KeyEq<K>> index;
+  struct Impl {
+    std::vector<std::pair<K, V>> items;
+    std::unordered_map<K, size_t, detail::KeyHash<K>, detail::KeyEq<K>> index;
+  };
+  std::shared_ptr<Impl> m;
 };
 
 // A set that is iterated in the order of insertion, with the methods of
@@ -352,16 +571,96 @@ class Map {
 template <typename K>
 class Set {
  public:
+  Set() = default;
+  Set(std::initializer_list<K> init) {
+    for (const K &k : init) {
+      add(k);
+    }
+  }
+  // A new set with the same elements.
+  Set<K> copy() const {
+    Set<K> r;
+    r.map = map.copy();
+    return r;
+  }
   bool contains(const K &k) const { return map.containsKey(k); }
-  bool add(const K &k) { return map.putIfAbsent(k, true); }
-  void remove(const K &k) { map.remove(k); }
+  bool add(const K &k) const { return map.putIfAbsent(k, true); }
+  void addAll(const Set<K> &o) const {
+    for (const K &k : o.items()) {
+      add(k);
+    }
+  }
+  void addAll(const List<K> &o) const {
+    for (const K &k : o.copy()) {
+      add(k);
+    }
+  }
+  void remove(const K &k) const { map.remove(k); }
+  void removeAll(const Set<K> &o) const {
+    for (const K &k : o.items()) {
+      remove(k);
+    }
+  }
+  template <typename P>
+  void removeIf(P pred) const {
+    for (const K &k : items()) {
+      if (pred(k)) {
+        remove(k);
+      }
+    }
+  }
   int size() const { return map.size(); }
   bool isEmpty() const { return map.isEmpty(); }
-  void clear() { map.clear(); }
+  void clear() const { map.clear(); }
+  // The elements at this moment, in the order of insertion.
   List<K> items() const { return map.keys(); }
 
  private:
   Map<K, bool> map;
+};
+
+// A place that holds a value: the T * of the C sources (for example a
+// NODE_T **), so that a function can change a variable of its caller.  It
+// is passed by reference.
+template <typename T>
+struct Ref {
+  // No place.
+  Ref() : p(nullptr) {}
+  Ref(std::nullptr_t) : p(nullptr) {}
+  // The place of a variable or of a member.
+  explicit Ref(T *place) : p(place) {}
+
+  T get() const { return *p; }
+  void set(const T &value) const { *p = value; }
+  // The value in the place.
+  T &val() const { return *p; }
+  bool operator==(std::nullptr_t) const { return p == nullptr; }
+  bool operator!=(std::nullptr_t) const { return p != nullptr; }
+
+ private:
+  T *p;
+};
+
+// A new place with the value INITIAL, which lives as long as the compiler.
+template <typename T>
+inline Ref<T> box(const T &initial) {
+  return Ref<T>(new T(initial));
+}
+
+// The place PLACE.
+template <typename T>
+inline Ref<T> ref(T *place) {
+  return Ref<T>(place);
+}
+
+// An operation that the compiler does not support.
+struct UnsupportedOperation : std::runtime_error {
+  explicit UnsupportedOperation(const String &what) : std::runtime_error(what.str()) {}
+};
+
+// A defect of the compiler: a state that cannot occur.
+struct InternalError : std::logic_error {
+  explicit InternalError(const String &what) : std::logic_error(what.str()) {}
 };
 
 // Locale-independent ASCII character classes, exactly as GCC's safe-ctype
@@ -373,17 +672,33 @@ class Set {
 // can be ported literally.
 namespace CType {
 
-inline bool isUpper(jchar c) { return c >= 'A' && c <= 'Z'; }
-inline bool isLower(jchar c) { return c >= 'a' && c <= 'z'; }
-inline bool isAlpha(jchar c) { return isUpper(c) || isLower(c); }
-inline bool isDigit(jchar c) { return c >= '0' && c <= '9'; }
+inline bool isUpper(jchar c) {
+  return c >= 'A' && c <= 'Z';
+}
+inline bool isLower(jchar c) {
+  return c >= 'a' && c <= 'z';
+}
+inline bool isAlpha(jchar c) {
+  return isUpper(c) || isLower(c);
+}
+inline bool isDigit(jchar c) {
+  return c >= '0' && c <= '9';
+}
 inline bool isSpace(jchar c) {
   return c == ' ' || c == '\t' || c == '\n' || c == 0x0b || c == '\f' || c == '\r';
 }
-inline bool isPrint(jchar c) { return c >= 0x20 && c <= 0x7e; }
-inline bool isCntrl(jchar c) { return c < 0x20 || c == 0x7f; }
-inline jchar toLower(jchar c) { return isUpper(c) ? static_cast<jchar>(c + ('a' - 'A')) : c; }
-inline jchar toUpper(jchar c) { return isLower(c) ? static_cast<jchar>(c - ('a' - 'A')) : c; }
+inline bool isPrint(jchar c) {
+  return c >= 0x20 && c <= 0x7e;
+}
+inline bool isCntrl(jchar c) {
+  return c < 0x20 || c == 0x7f;
+}
+inline jchar toLower(jchar c) {
+  return isUpper(c) ? static_cast<jchar>(c + ('a' - 'A')) : c;
+}
+inline jchar toUpper(jchar c) {
+  return isLower(c) ? static_cast<jchar>(c - ('a' - 'A')) : c;
+}
 
 // strchr (set, c) != NULL.  Note that, as in C, searching for the NUL
 // character always succeeds (it matches the terminator).

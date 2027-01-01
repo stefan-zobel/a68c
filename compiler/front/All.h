@@ -1,0 +1,40 @@
+// All headers of the front end.
+//
+// Copyright (C) 2027 The a68c authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include "front/Attribute.h"
+#include "front/BottomUp.h"
+#include "front/Brackets.h"
+#include "front/Diagnostics.h"
+#include "front/ElfSection.h"
+#include "front/Exports.h"
+#include "front/Extractor.h"
+#include "front/Imports.h"
+#include "front/Keywords.h"
+#include "front/LineMaps.h"
+#include "front/Low.h"
+#include "front/ModeBuilder.h"
+#include "front/MoidsCheck.h"
+#include "front/MoidsCoerce.h"
+#include "front/MoidsDiagnostics.h"
+#include "front/MoidsEquivalence.h"
+#include "front/MoidsMisc.h"
+#include "front/MoidsSorting.h"
+#include "front/MoidsToString.h"
+#include "front/Parser.h"
+#include "front/ParserDriver.h"
+#include "front/Postulates.h"
+#include "front/Pragmat.h"
+#include "front/Prelude.h"
+#include "front/Scanner.h"
+#include "front/Scope.h"
+#include "front/SerialDsa.h"
+#include "front/Sprops.h"
+#include "front/Taxes.h"
+#include "front/TopDown.h"
+#include "front/Types.h"
+#include "front/Victal.h"
+#include "front/WarningOptions.h"
