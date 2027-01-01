@@ -690,6 +690,19 @@ A68_INLINE int64_t a68_to_l(double d) {
 /* ROUND rounds halfway cases away from zero. */
 A68_INLINE int64_t a68_round(double d) { return a68_to_l(round(d)); }
 
+/* The powers of ten from 10 ** -323 to 10 ** 308, rounded correctly. */
+extern const double a68_powers_of_ten[323 + 308 + 1];
+
+/* X ** N.  The C libraries round some powers of ten above 10 ** 22 or below
+   1 incorrectly, and each library different ones, so these come from the table. */
+A68_INLINE double a68_power(double x, int32_t n) {
+  if (__builtin_constant_p(n) && n >= 0 && n <= 22)
+    return n == 2 ? x * x : pow(x, n);
+  if (x == 10.0 && n >= -323 && n <= 308)
+    return a68_powers_of_ten[n + 323];
+  return pow(x, n);
+}
+
 /* The next number of rand() of the GNU C library, which ga68 uses: 0 to 2^31 - 1. */
 int32_t a68_rand(void);
 

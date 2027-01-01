@@ -1,4 +1,5 @@
-// a68c runtime of the C back end: the functions of the module Math.
+// a68c runtime of the C back end: the functions of the module Math and the
+// powers of ten.
 //
 // Copyright (C) 2026 The a68c authors
 // SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
@@ -25,6 +26,33 @@
 
 #include <cmath>
 #include <limits>
+
+// Ten powers with the first digits T of the exponent, from 0 to 9 or from 9
+// to 0.
+#define UP(t)                                                                  \
+  1e##t##0, 1e##t##1, 1e##t##2, 1e##t##3, 1e##t##4, 1e##t##5, 1e##t##6,        \
+      1e##t##7, 1e##t##8, 1e##t##9
+#define DOWN(t)                                                                \
+  1e-##t##9, 1e-##t##8, 1e-##t##7, 1e-##t##6, 1e-##t##5, 1e-##t##4, 1e-##t##3, \
+      1e-##t##2, 1e-##t##1, 1e-##t##0
+
+const double a68_powers_of_ten[323 + 308 + 1] = {
+    1e-323, 1e-322, 1e-321, 1e-320,
+    DOWN(31), DOWN(30), DOWN(29), DOWN(28), DOWN(27), DOWN(26), DOWN(25),
+    DOWN(24), DOWN(23), DOWN(22), DOWN(21), DOWN(20), DOWN(19), DOWN(18),
+    DOWN(17), DOWN(16), DOWN(15), DOWN(14), DOWN(13), DOWN(12), DOWN(11),
+    DOWN(10), DOWN(9), DOWN(8), DOWN(7), DOWN(6), DOWN(5), DOWN(4), DOWN(3),
+    DOWN(2), DOWN(1),
+    1e-9, 1e-8, 1e-7, 1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1,
+    1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9,
+    UP(1), UP(2), UP(3), UP(4), UP(5), UP(6), UP(7), UP(8), UP(9), UP(10),
+    UP(11), UP(12), UP(13), UP(14), UP(15), UP(16), UP(17), UP(18), UP(19),
+    UP(20), UP(21), UP(22), UP(23), UP(24), UP(25), UP(26), UP(27), UP(28),
+    UP(29),
+    1e300, 1e301, 1e302, 1e303, 1e304, 1e305, 1e306, 1e307, 1e308};
+
+#undef UP
+#undef DOWN
 
 namespace {
 

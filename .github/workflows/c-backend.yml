@@ -69,7 +69,8 @@ jobs:
         if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
         run: |
           tests=$(ls tests/java/hashmaps-*.a68 tests/java/lists-*.a68 tests/java/files-*.a68 | grep -v -e hashmaps-both -e lists-nil)
-          python tools/run_c.py --build build/release $tests tests/java/texts-hashmaps.a68 tests/java/math-basic.a68 tests/java/regex-unicode.a68
+          python tools/run_c.py --build build/release $tests tests/java/texts-hashmaps.a68 tests/java/math-basic.a68 tests/java/regex-unicode.a68 \
+            tests/java/standard-prelude-defects.a68
           python tools/run_c.py --build build/debug --timeout 300 \
             --gc heap-size-policy=growable,heap-size=1000000 $tests
       - name: Test format texts

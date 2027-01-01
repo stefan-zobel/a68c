@@ -109,7 +109,7 @@ final class Operators {
             C.put("opround_" + m, (single ? "(int32_t)" : "") + "a68_round($1)");
             for (String up : new String[] {"$times$times_", "$up_", "up_"}) {
                 String pow = (single ? "(float)" : "") + "pow($1, $2)";
-                C.put(up + m + "_i", pow);
+                C.put(up + m + "_i", (single ? "(float)" : "") + "a68_power($1, $2)");
                 C.put(up + m + "_" + m, pow);
             }
         }

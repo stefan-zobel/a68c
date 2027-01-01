@@ -219,11 +219,11 @@ the expected ones:
 | `tests/ga68/execute`: the ga68 test suite | ga68 | 450 of 450, and 25 of 25 with modules |
 | `tests/extra`: more tests of the language | ga68 | 64 of 64 (62 on Windows, where 2 cannot run) |
 | `tests/rosetta`: Rosetta Code programs | JVM back end | 647 of 647 |
-| `tests/c`: the garbage collector, `nest C`, and what the C back end does differently | JVM back end, Algol 68 Genie, or checked by hand | 46 of 46 |
+| `tests/c`: the garbage collector, `nest C`, and what the C back end does differently | JVM back end, Algol 68 Genie, or checked by hand | 47 of 47 |
 | `tests/partial`: partial parametrization | Algol 68 Genie | 16 of 16 |
 | `tests/formats`: format texts, `-fgenie` | Algol 68 Genie | 62 of 62 |
 | `tests/par`: parallel clauses | JVM back end | 7 of 7, with and without threads |
-| `tests/java`: `Lists`, `Hashmaps`, `Files`, `Regex` and `Math` | JVM back end | 21 of 21 |
+| `tests/java`: `Lists`, `Hashmaps`, `Files`, `Regex`, `Math` and the standard prelude | JVM back end | 22 of 22 |
 
 ```sh
 S=tests/ga68/execute

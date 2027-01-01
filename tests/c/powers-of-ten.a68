@@ -1,0 +1,20 @@
+{ Powers of ten are rounded correctly, as a denotation is.  The function pow of
+  the C libraries misses some, 10 ** 23 for example, which gave wrong digits. }
+begin
+   proc b = (bool x) string: (x | "T" | "F");
+   [] int n = (23, 210, 304, -163, -323, -310, -308, -100, -22, -1, 0, 1, 2, 15, 22, 24, 29, 45, 98, 150, 211, 299, 300, 307, 308);
+   [] long real v = (
+      long 1.0e23, long 1.0e210, long 1.0e304, long 1.0e-163, long 1.0e-323,
+      long 1.0e-310, long 1.0e-308, long 1.0e-100, long 1.0e-22, long 1.0e-1,
+      long 1.0e0, long 1.0e1, long 1.0e2, long 1.0e15, long 1.0e22,
+      long 1.0e24, long 1.0e29, long 1.0e45, long 1.0e98, long 1.0e150,
+      long 1.0e211, long 1.0e299, long 1.0e300, long 1.0e307, long 1.0e308);
+   for i to UPB n do puts (b (long 10.0 ** n[i] = v[i])) od;
+   puts ("'n" + b (long 10.0 ** 23 = long 1.0e23) + b (10.0 ** 23 = 1.0e23) + b (long 10.0 ** 400 > long_max_real) + b (long 10.0 ** -400 = long 0.0) + "'n");
+   { Other bases. }
+   long real ten := long 10.0, three := long 3.0;
+   int k := 3;
+   puts (b (three ** k = long 27.0) + b (- ten ** k = - long 1000.0) + b ((- ten) ** k = - long 1000.0) + b (long 0.5 ** -k = long 8.0) + "'n");
+   puts (fixed (long 1.0e22, 0, 0) + " " + fixed (long 9.0e22, 0, 0) + " " + fixed (long 1.0e15, 0, 1) + "'n");
+   puts (float (long 1.0e-163, 12, 4, 4) + " " + float (long 1.0e210, 12, 4, 4) + "'n")
+end
