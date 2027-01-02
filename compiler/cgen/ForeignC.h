@@ -44,6 +44,8 @@ class ForeignC {
   String result(Moid *m, String expr);
   // The C type of a pointer for names of the mode M.
   String pointer(Moid *m, Node *at);
+  // The size of the elements of mode M of a row in the memory of C.
+  int elementSize(Moid *m, Node *at);
   // The size of the C objects that names of the mode REF M can refer to.
   int size(Moid *m, Node *at);
   // The C type for values of the mode M, which is neither a name nor a string.

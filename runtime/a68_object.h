@@ -113,7 +113,9 @@ typedef struct a68_row {
   a68_obj *elements;
   /* How to get from an element of ELEMENTS to one of this row, 16 bits for
      each step, the lowest first: 0 ends the path, A68_THROUGH_NAME follows a
-     name, and I + 1 selects field I of a structure. */
+     name, and I + 1 selects field I of a structure.  A68_IN_C is the only
+     step of a row in the memory of C: ELEMENTS is the name of the element
+     with the index 0. */
   uint64_t path;
   int32_t offset; /* the index of the first element */
   uint32_t count; /* of a joined row: the number of its elements */
@@ -123,6 +125,7 @@ typedef struct a68_row {
 } a68_row;
 
 #define A68_THROUGH_NAME 0xffff
+#define A68_IN_C 0xfffe
 #define A68_FOREIGN (-1)
 #define A68_MAX_DIMS 8
 #define A68_ROW_SLOTS(dims) ((28 + 12 * (dims) + 7) / 8)

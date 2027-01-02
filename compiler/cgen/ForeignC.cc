@@ -197,15 +197,18 @@ String ForeignC::caller(Node *p) {
     before.append("  uint32_t *text = 0;\n  size_t length = 0;\n");
   }
   bool rowed = isRow(yield);
-  if (rowed) {
-    String element = ctype(yield->sub, p);
+  bool ref = yield->attribute == Attribute::REF_SYMBOL;
+  // The name of a row refers to the elements where the C code has them.
+  bool named = ref && isRow(yield->sub);
+  int bytes = named ? elementSize(yield->sub->sub, p) : 0;
+  if (rowed || named) {
+    String element = ctype(named ? yield->sub->sub : yield->sub, p);
     types.append(n == 0 ? "" : ", ").append(element).append(" **, size_t *");
     values.append(n == 0 ? "" : ", ").append("&result, &length");
     before.append("  ").append(element).append(" *result = 0;\n  size_t length = 0;\n");
   }
-  bool ref = yield->attribute == Attribute::REF_SYMBOL;
   bool structured = isStructure(yield);
-  String type = text || rowed ? "void " : ref ? pointer(yield, p) : ctype(yield, p) << String(" ");
+  String type = text || rowed || named ? "void " : ref ? pointer(yield, p) : ctype(yield, p) << String(" ");
   String c = declare(type, symbol,
                      String("(") << (types.isEmpty() ? String("void") : types.toString()) << String(")"), p);
   String call = c << String("(") << values << String(")");
@@ -235,6 +238,10 @@ String ForeignC::caller(Node *p) {
       sb.append(")result[i];\n");
     }
     sb.append("  return v");
+  } else if (named) {
+    sb.append(call).append(";\n").append(after);
+    sb.append("  return a68_foreign_row_name(mut, result, length, ").append(bytes).append(", ");
+    sb.append(g->where(p)).append(")");
   } else if (structured) {
     String number = structure(yield, p);
     sb.append(type).append("r = ").append(call).append(";\n").append(after);
@@ -272,6 +279,22 @@ String ForeignC::pointer(Moid *m, Node *at) {
   return ctype(m->sub, at) << String(" *");
 }
 
+// The size of the elements of a row in the memory of C. Structures, truth
+// values and the short modes are stored in another way than in C.
+int ForeignC::elementSize(Moid *m, Node *at) {
+  Moid *b = JType::base(m);
+  auto &modes = g->a68.modes;
+  if (isStructure(b)) {
+    throw Unsupported(at, "the name of a row of structures as the result of a C function");
+  }
+  if (b == modes.BOOL || b == modes.SHORT_INT || b == modes.SHORT_SHORT_INT || b == modes.SHORT_BITS ||
+      b == modes.SHORT_SHORT_BITS) {
+    throw Unsupported(at,
+                      "the name of a row of truth values or of a short mode as the result of a C function");
+  }
+  return size(b, at);
+}
+
 // The size of the C objects that names of the mode REF M can refer to.
 int ForeignC::size(Moid *m, Node *at) {
   Moid *b = JType::base(m);
@@ -282,6 +305,9 @@ int ForeignC::size(Moid *m, Node *at) {
   if (b == modes.LONG_INT || b == modes.LONG_LONG_INT || b == modes.LONG_BITS || b == modes.LONG_LONG_BITS ||
       b == modes.LONG_REAL) {
     return 8;
+  }
+  if (b == modes.STRING) {
+    throw Unsupported(at, "the name of a string as the result of a C function");
   }
   if (isStructure(b)) {
     throw Unsupported(at, "the name of a structure as a C variable or as the result of a C function");

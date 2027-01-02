@@ -49,6 +49,7 @@ A hole of a procedure mode is a C function with these types:
 | `ref struct (...)` (parameter) | a pointer to such a C structure; `nil` is a null pointer |
 | `[] T` (parameter) | three parameters: `T *s, size_t length, size_t stride` |
 | `[] T` (result) | two parameters at the end: `T **result, size_t *length` |
+| `ref [] T` (result) | the same two parameters; the name refers to the elements in C, and is `nil` for a null pointer |
 
 `long int` has 64 bits on every system. The C type `long` has only 32 bits on
 Windows, so write `int64_t` or `long long` in C.
@@ -117,6 +118,34 @@ the length 0.
   elements, which lie one after the other there, to a new row `[1 : length]`
   and does not free them.
 
+### Names of rows
+
+```
+proc (int) ref [] long real buffer = nest C "buffer";
+ref [] long real b = buffer (1000);
+b[3] := long 1.5
+```
+
+```c
+void buffer(int n, double **result, size_t *length);
+```
+
+The result is the name of a row `[1 : length]` whose elements stay where the C
+function has them. Nothing is copied: C sees what is assigned to the elements,
+and the program sees what C stores there. If the function leaves `*result`
+alone or sets it to a null pointer, the name is `nil`.
+
+- The elements can have the modes `int`, `bits`, `char`, `real` and the longer
+  ones of them. a68c stores the others in another way than C does, so a name
+  cannot refer to them in C.
+- Slices and the names of elements (`b[2:5]`, `b[3]`) refer to the memory of C
+  too.
+- As an argument for a parameter `[] T` the row is a value, as always: the
+  function gets a copy.
+- An access to an element takes longer than for other rows, in simple loops two
+  to three times as long. If the elements are read often, copy them first
+  (`[] long real v = b`).
+
 ## Variables
 
 - `int n = nest C "n"` is the value that the C variable has when the
@@ -141,14 +170,16 @@ The compiler reports these:
 
 - procedures as parameters or results;
 - `ref` to `bool`, to the short modes and to names;
-- a name of a structure as a result or as a C variable (`nest C "&v"` with a
+- the name of a structure as a result or as a C variable (`nest C "&v"` with a
   mode `ref struct (...)`);
 - fields that are names, procedures, strings, rows or united values;
 - `string` in other places than the ones above;
-- rows with more dimensions, `flex` rows, names of rows, rows of rows, and
-  rows as C variables or as fields;
+- rows with more dimensions, `flex` rows, rows of rows, and rows as C variables
+  or as fields;
+- names of rows in other places than as a result, and as a result those of rows
+  of structures, `bool` and the short modes, and `ref string`;
 - united modes.
 
 ga68 passes structures in the same way, and since December 2026 rows as well.
-It also accepts the name of a row as a result (`proc ref [] int`), which a68c
-does not.
+It accepts `ref string` and the name of a row with any of the elements above as
+a result, of which a68c only has the ones named there.

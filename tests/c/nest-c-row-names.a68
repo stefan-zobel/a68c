@@ -1,0 +1,144 @@
+{ Formal holes for C that yield the name of a row: functions of nest-c-row-names.c. }
+begin
+   proc line = (string s) void: puts (s + "'n");
+   proc num = (int i) string: whole (i, 0);
+   proc fix = (long real x) string: fixed (x, 0, 2);
+   proc show = ([] int v) string:
+   begin string s := "";
+         for i from LWB v to UPB v do s +:= " " + num (v[i]) od;
+         "[" + num (LWB v) + ":" + num (UPB v) + "]" + s
+   end;
+
+   { All modes: reading, and writing so that C sees it. }
+   proc (int) ref [] int ints = nest C "nn_ints";
+   proc (int) ref [] long int longs = nest C "nn_longs";
+   proc (int) ref [] bits bit_rows = nest C "nn_bits";
+   proc (int) ref [] long bits long_bits = nest C "nn_long_bits";
+   proc (int) ref [] real reals = nest C "nn_reals";
+   proc (int) ref [] long real long_reals = nest C "nn_long_reals";
+   proc ref [] char chars = nest C "nn_chars";
+   proc (int) int int_at = nest C "nn_int_at";
+   proc (int) long int long_at = nest C "nn_long_at";
+   proc (int) bits bits_at = nest C "nn_bits_at";
+   proc (int) long bits long_bits_at = nest C "nn_long_bits_at";
+   proc (int) real real_at = nest C "nn_real_at";
+   proc (int) long real long_real_at = nest C "nn_long_real_at";
+   proc (int) char char_at = nest C "nn_char_at";
+   ref [] int a = ints (6);
+   a[3] := 30;
+   a[1] +:= 100;
+   line ("ints " + show (a) + " " + num (int_at (0)) + " " + num (int_at (2)));
+   ref [] long int l = longs (3);
+   l[2] := long 5000000000;
+   line ("longs " + whole (l[1], 0) + " " + whole (l[2], 0) + " " + whole (long_at (1), 0) + " " + whole (long_at (2), 0));
+   ref [] bits b = bit_rows (3);
+   b[2] := 16r7fff0000;
+   line ("bits " + num (ABS b[1]) + " " + num (ABS b[2]) + " " + num (ABS bits_at (1)) + " " + num (ABS bits_at (2)));
+   ref [] long bits lb = long_bits (3);
+   lb[3] := long 16r100000001;
+   line ("long bits " + whole (ABS lb[1], 0) + " " + whole (ABS lb[3], 0) + " " + whole (ABS long_bits_at (2), 0));
+   ref [] real r = reals (3);
+   r[1] := 1.25;
+   r[2] *:= 1.5;
+   line ("reals " + fixed (r[1], 0, 2) + " " + fixed (real_at (0), 0, 2) + " " + fixed (real_at (1), 0, 2));
+   ref [] long real lr = long_reals (3);
+   lr[3] /:= long 8.0;
+   line ("long reals " + fix (lr[2]) + " " + fix (lr[3]) + " " + fix (long_real_at (2)));
+   ref [] char c = chars;
+   c[1] := "j";
+   line ("chars " + c + " " + char_at (0) + char_at (4) + " " + num (UPB c));
+
+   { What C stores afterwards is seen, but not in a copy. }
+   proc (int, int) void set_int = nest C "nn_set_int";
+   proc (int) ref [] int same_ints = nest C "nn_same_ints";
+   [] int value = a;
+   [1:6] int variable := a;
+   set_int (4, 55);
+   line ("changed by C " + num (a[5]) + " " + num (value[5]) + " " + num (variable[5]) + " " + num (same_ints (5)[5]));
+   same_ints (2)[2] := 22;
+   line ("again " + show (a));
+
+   { The whole row, slices, also of the same elements. }
+   a := (1, 2, 3, 4, 5, 6);
+   line ("assigned " + show (a) + " " + num (int_at (5)));
+   a[1:3] := (7, 8, 9);
+   a[2:6] := a[1:5];
+   line ("shifted up " + show (a));
+   a[1:5] := a[2:6];
+   line ("shifted down " + show (a));
+   ref [] int middle = a[2:4 @ 0];
+   middle[0] := -1;
+   line ("slice " + show (middle) + " " + show (a[5:]) + " " + show (a[7:]) + " " + num (int_at (1)));
+   variable := a;
+   variable[6] := 66;
+   a := variable;
+   variable[1:2] := a[5:6];
+   a[3:4] := variable[1:2];
+   line ("variable " + show (variable) + " " + show (a));
+   [1:2, 1:6] int m;
+   m[1, ] := a;
+   m[2, ] := a[1:6];
+   a := m[2, ];
+   m[, 2] := a[1:2];
+   line ("matrix " + show (m[1, ]) + " " + show (m[2, ]));
+
+   { The names of elements, and a matrix of one row. }
+   ref int third = a[3];
+   ref int first_in_c = nest C "&nn_ints_data";
+   third := 333;
+   line ("names " + num (int_at (2)) + " " + (third is a[3] | "T" | "F") + (third is a[4] | "T" | "F")
+         + (third is same_ints (3)[3] | "T" | "F") + (third is middle[1] | "T" | "F")
+         + (first_in_c is a[1] | "T" | "F"));
+   ref [, ] int rowed = a;
+   rowed[1, 2] := 222;
+   line ("rowed " + num (1 UPB rowed) + " " + num (2 UPB rowed) + " " + num (int_at (1)));
+
+   { As an argument it is a value: C gets a copy and cannot change it. }
+   proc ([] int) int sum_up = nest C "nn_sum";
+   proc ([] int) int twice = nest C "nn_double";
+   proc (string) int codes = nest C "nn_sum";
+   line ("arguments " + num (sum_up (a)) + " " + num (sum_up (a[3:])) + " " + num (sum_up (middle)) + " "
+         + num (codes (c)) + " " + num (twice (a[5:6])) + " " + num (twice (a)) + " " + show (a));
+
+   { Empty rows and no row. }
+   proc (bool) ref [] int nothing = nest C "nn_nothing";
+   ref [] int no_elements = ints (0);
+   ref [] int none = nothing (false);
+   line ("empty " + show (no_elements) + " " + (no_elements is nil | "nil" | "row") + " " + num (sum_up (no_elements)) + " "
+         + (none is nil | "nil" | "row") + " " + (nothing (true) is nil | "nil" | "row"));
+
+   { With a structure that is copied back. }
+   mode Range = struct (int lower, upper);
+   proc (ref Range, int) ref [] int range = nest C "nn_range";
+   Range q := (2, 4);
+   ref [] int part = range (q, 10);
+   line ("range " + show (part) + " " + num (lower of q) + " " + num (upper of q));
+
+   { Procedures as values and operators. }
+   op (int) ref [] int FIRST = nest C "nn_same_ints";
+   proc sum = (ref [] int v) int: (int s := 0; for i from LWB v to UPB v do s +:= v[i] od; s);
+   proc use = (proc (int) ref [] int f, int n) int: sum (f (n));
+   line ("values " + num (sum (FIRST 3)) + " " + num (use (same_ints, 2)) + " " + num (use (nest C "nn_ints", 4)));
+
+   { Loops, and names in the heap while the collector works. }
+   ref [] int large = ints (2000);
+   for i to UPB large do large[i] := i * 2 od;
+   int total := 0;
+   for i to UPB large do total +:= large[i] od;
+   line ("large " + num (total) + " " + num (int_at (1999)));
+   mode Node = struct (ref [] int v, ref int e, ref Node next);
+   ref Node list := nil;
+   for k to 20000 do
+      int n = k MOD 10 + 1;
+      list := heap Node := (same_ints (2000)[n:n + 2], large[n], (k MOD 2000 = 1 | nil | list))
+   od;
+   int nodes := 0;
+   total := 0;
+   while ref Node (list) isnt nil do
+      nodes +:= 1;
+      (v of list)[1] +:= 1;
+      total +:= (v of list)[3] + e of list;
+      list := next of list
+   od;
+   line ("list " + num (nodes) + " " + num (total) + " " + num (int_at (0)) + " " + num (int_at (9)))
+end

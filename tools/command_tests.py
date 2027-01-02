@@ -244,6 +244,10 @@ HOLES = (
     ('ref Point r = nest C "&v"', "the name of a structure as a C variable or as the result of a C function"),
     ('ref Point r = nest C "v"', "the name of a structure as a C variable or as the result of a C function"),
     ('proc ref Point f = nest C "f"', "the name of a structure as a C variable or as the result of a C function"),
+    ('proc ref [] Point f = nest C "f"', "the name of a row of structures as the result of a C function"),
+    ('proc ref [] bool f = nest C "f"', "the name of a row of truth values or of a short mode as the result of"),
+    ('proc ref [] short int f = nest C "f"', "the name of a row of truth values or of a short mode as the result of"),
+    ('proc ref string f = nest C "f"', "the name of a string as the result of a C function"),
     ('proc (ref ref Point) void f = nest C "f"', "a name of this mode in a formal hole for C"),
     ('proc (struct (ref int r)) void f = nest C "f"', "a field that is a name in a structure for C"),
     ('proc (ref struct (Point p, ref Point q)) void f = nest C "f"', "a field that is a name in a structure for C"),
@@ -260,6 +264,11 @@ HOLES = (
     ('proc ([] ref int) void f = nest C "f"', "formal hole cannot be of mode"),
     ('proc ([] string) void f = nest C "f"', "formal hole cannot be of mode"),
     ('proc [] [] int f = nest C "f"', "formal hole cannot be of mode"),
+    ('proc ref [, ] int f = nest C "f"', "formal hole cannot be of mode"),
+    ('proc ref flex [] int f = nest C "f"', "formal hole cannot be of mode"),
+    ('proc ref ref [] int f = nest C "f"', "formal hole cannot be of mode"),
+    ('proc ref [] string f = nest C "f"', "formal hole cannot be of mode"),
+    ('ref [] int v = nest C "&v"', "formal hole cannot be of mode"),
     ('[] int v = nest C "v"', "formal hole cannot be of mode"),
 )
 

@@ -43,13 +43,6 @@ What a change touches here:
 - programs with the old brackets are not accepted any more, unless both
   forms are.
 
-### The name of a row as the result of a C function
-
-ga68 commit 65211df70b37 also accepts `proc ref [] int` as the mode of a
-formal hole for C. The C back end has rows as parameters and as results
-([`nest-c.md`](nest-c.md)), but not their names. Of the changes in this
-section this is the most urgent one.
-
 ### Extensions of GNU: possible later
 
 - The operator `WORDEN` (ga68 commit 9ad9f7f18): from `SIZETY int`, `real`
@@ -67,3 +60,6 @@ section this is the most urgent one.
 - Procedures as parameters, so that a C function can call back.
 - The name of a C structure: as the result of a C function and as a C
   variable (`nest C "&v"`).
+- The name of a row of structures, truth values or short modes as the result
+  of a C function, which ga68 accepts (commit 65211df70b37). Its elements have
+  the layout of C, so this needs the same new kind of names.

@@ -416,6 +416,11 @@ a68_obj *a68_row_of_rows(a68_mut *mut, const a68_desc *elem, int n,
 
 void *a68_locate(a68_row *row, int64_t i, a68_obj **holder) {
   a68_obj *obj = row->elements;
+  if (row->path == A68_IN_C) {
+    auto elements = static_cast<a68_obj *>(obj->s[0].p);
+    *holder = elements;
+    return a68_element(elements, obj->s[1].l + i, a68_desc_of(elements)->elem);
+  }
   void *at = a68_element(obj, i, 8);
   for (uint64_t path = row->path; path; path >>= 16) {
     obj = *static_cast<a68_obj **>(at);
@@ -644,11 +649,15 @@ a68_obj *a68_foreign_row(a68_mut *mut, a68_obj *row, const a68_desc *elem) {
   return as_row(row)->path ? a68_copy_row(mut, row, elem) : row;
 }
 
+static void check_foreign_length(size_t length, const char *file, int line) {
+  if (length > static_cast<size_t>(A68_MAX_ELEMENTS))
+    a68_error(file, line, "a row from a C function has too many elements");
+}
+
 a68_obj *a68_foreign_result(a68_mut *mut, const a68_desc *elem,
                             const void *from, size_t length, const char *file,
                             int line) {
-  if (length > static_cast<size_t>(A68_MAX_ELEMENTS))
-    a68_error(file, line, "a row from a C function has too many elements");
+  check_foreign_length(length, file, line);
   if (length && !from)
     a68_error(file, line, "a C function yielded no elements for a row");
   int64_t bounds[] = {1, static_cast<int64_t>(length)};
@@ -694,6 +703,17 @@ a68_obj *a68_foreign_name(a68_mut *mut, void *address, uint32_t size) {
                   reinterpret_cast<intptr_t>(&elements.first)) /
                  static_cast<int32_t>(size);
   return name;
+}
+
+a68_obj *a68_foreign_row_name(a68_mut *mut, void *address, size_t length,
+                              uint32_t size, const char *file, int line) {
+  if (!address)
+    return nullptr;
+  check_foreign_length(length, file, line);
+  a68_obj *first = a68_foreign_name(mut, address, size);
+  a68_row *row = new_row(mut, first, 0, A68_IN_C, 1);
+  row->dim[0] = {1, static_cast<int32_t>(length), 1};
+  return a68_location(mut, as_object(row));
 }
 
 a68_obj *a68_concat(a68_mut *mut, a68_obj *a, a68_obj *b) {

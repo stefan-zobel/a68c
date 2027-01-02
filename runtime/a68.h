@@ -618,6 +618,9 @@ void a68_leave_module(void);
 /* The name of the C object at ADDRESS, of 4 or 8 bytes; NIL for a null
    pointer. */
 a68_obj *a68_foreign_name(a68_mut *mut, void *address, uint32_t size);
+/* The name of a row [1 : LENGTH] of such objects; NIL for a null pointer. */
+a68_obj *a68_foreign_row_name(a68_mut *mut, void *address, size_t length,
+                              uint32_t size, const char *file, int line);
 /* The string TEXT, or a copy of it if its characters are in structures or
    behind names. */
 a68_obj *a68_foreign_text(a68_mut *mut, a68_obj *text);

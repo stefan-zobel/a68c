@@ -207,7 +207,8 @@ of the tests are recorded with GCC commit bb5c3bfcb28b.
 From later commits a68c has 9eb44775b (an operator that is declared
 without operands is reported, and a formula with it no longer ends the
 compiler) and, written anew for its own back end, what 65211df70 adds:
-one-dimensional rows in formal holes for C ([nest-c.md](nest-c.md)). The
+one-dimensional rows in formal holes for C, and their names as results, but
+not for all modes of the elements ([nest-c.md](nest-c.md)). The
 powers of complex numbers, which ga68 has since 14a576f7d, are written
 anew in `backend/lib/standard.a68`, with `UP` and `^` as well; what else
 is newer in ga68 is in [TODO.md](TODO.md).

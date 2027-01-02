@@ -1316,7 +1316,8 @@ bool isCMode(A68 &a68, Moid *m, int level) {
   } else if (m->attribute == PROC_SYMBOL) {
     bool yieldedModeValid =
         ((level == 0 && (m->sub == a68.modes.STRING || isCRow(a68, m->sub, level) ||
-                         (m->sub->attribute == REF_SYMBOL && m->sub->sub == a68.modes.STRING))) ||
+                         (m->sub->attribute == REF_SYMBOL &&
+                          (m->sub->sub == a68.modes.STRING || isCRow(a68, m->sub->sub, level))))) ||
          isCMode(a68, m->sub, level + 1));
     bool paramsValid = true;
 
