@@ -794,9 +794,16 @@ static Tag *searchTableForOperator(A68 &a68, Tag *t, String n, Moid *x, Moid *y)
     return a68.parserState.errorTag;
   }
 
+  // An operator that was declared without operands: the declaration is
+  // reported, a formula with it is not reported again.
+  bool broken = false;
   for (; t != nullptr; t = t->next) {
     if (t->node->info->symbol.same(n) || t->node->info->symbol.equals(n)) {
       Pack *p = t->type->pack;
+      if (p == nullptr) {
+        broken = true;
+        continue;
+      }
       if (MoidsMisc::isCoercible(a68, x, p->type, FIRM, ALIAS_DEFLEXING)) {
         p = p->next;
         if (p == nullptr && y == nullptr) {
@@ -810,7 +817,7 @@ static Tag *searchTableForOperator(A68 &a68, Tag *t, String n, Moid *x, Moid *y)
       }
     }
   }
-  return nullptr;
+  return broken ? a68.parserState.errorTag : nullptr;
 }
 
 // Search chain of symbol tables and return matching operator "x n y" or

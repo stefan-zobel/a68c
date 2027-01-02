@@ -830,9 +830,16 @@ public final class MoidsCheck {
             return a68.parserState.errorTag;
         }
 
+        // An operator that was declared without operands: the declaration
+        // is reported, a formula with it is not reported again.
+        boolean broken = false;
         for (; t != null; t = t.next) {
             if (t.node.info.symbol == n || t.node.info.symbol.equals(n)) {
                 Pack p = t.type.pack;
+                if (p == null) {
+                    broken = true;
+                    continue;
+                }
                 if (MoidsMisc.isCoercible(a68, x, p.type, FIRM, ALIAS_DEFLEXING)) {
                     p = p.next;
                     if (p == null && y == null) {
@@ -846,7 +853,7 @@ public final class MoidsCheck {
                 }
             }
         }
-        return null;
+        return broken ? a68.parserState.errorTag : null;
     }
 
     /**

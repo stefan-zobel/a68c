@@ -972,6 +972,12 @@ public final class Taxes {
                 pack = pack.sub;
             }
             k = 1 + Parser.countOperands(a68, pack);
+            // A routine text without parameters has no operand: it begins
+            // with the declarer of what it yields.
+            Node text = p.next.next.attribute == ROUTINE_TEXT ? p.next.next : p.next.next.sub;
+            if (text != null && text.is(ROUTINE_TEXT) && text.sub != null && !text.sub.is(PARAMETER_PACK)) {
+                k = 0;
+            }
         } else {
             k = ModeBuilder.countPackMembers(a68, u.pack);
         }

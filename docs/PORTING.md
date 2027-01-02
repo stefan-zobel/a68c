@@ -204,6 +204,11 @@ the pow operator and the cross-terms of `word real`) and f34ab6459 (the
 message for a module whose exports cannot be decoded). The ga68 results
 of the tests are recorded with GCC commit bb5c3bfcb28b.
 
+From later commits a68c has 9eb44775b (an operator that is declared
+without operands is reported, and a formula with it no longer ends the
+compiler) and, written anew for its own back end, what 65211df70 adds:
+one-dimensional rows in formal holes for C ([nest-c.md](nest-c.md)).
+
 ga68 commits up to bb5c3bfcb28b that are not ported, and why:
 
 | Commit | Change in ga68 | Why not in a68j |

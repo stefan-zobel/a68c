@@ -72,8 +72,8 @@ class Test:
         for name in names:
             self.check(os.path.isfile(os.path.join(self.dir, name)), f"{name} is missing")
 
-    def compile(self, *args, status=0, error="", **env):
-        """Call the compiler; ERROR is a part of its messages."""
+    def compile(self, *args, status=0, error="", messages=False, **env):
+        """Call the compiler; ERROR is a part of its messages, which are the result with MESSAGES."""
         tmp = os.path.join(self.dir, "tmp")
         p = subprocess.run([self.a68c, *args], cwd=self.dir, capture_output=True, text=True, encoding="latin-1",
                            env={**os.environ, "TMPDIR": tmp, "TEMP": tmp, "TMP": tmp, **env})
@@ -81,7 +81,7 @@ class Test:
         # The linker of Visual Studio writes its messages to the standard output.
         self.check(error in p.stderr + p.stdout if error else not p.stderr, f"{args}: messages: {p.stderr[:500]}")
         self.check(not os.listdir(tmp), f"{args}: temporary files are left: {os.listdir(tmp)}")
-        return p.stdout
+        return p.stderr if messages else p.stdout
 
     def run(self, name, expected):
         try:
@@ -221,6 +221,11 @@ def errors(t):
     t.compile("bad.a68", "-o", "bad", status=1, error="bad.a68:1:")
     t.check(not os.path.exists(os.path.join(t.dir, "bad" + EXE)), "a program with an error is made")
     t.compile("big.a68", "-o", "big", status=1, error="the module 'BIGINTS' is not supported yet")
+    # An operator without operands: one message, also where it is used.
+    t.write("operands.a68", "begin op NONE = real: 2.5; real x := NONE 1.0; skip end\n")
+    out = t.compile("operands.a68", "-o", "operands", status=1, error="incorrect number of operands for NONE",
+                    messages=True)
+    t.check(out.count("error:") == 1, f"operands.a68: {out[:300]}")
     t.compile("hello.a68", "bad.a68", status=1, error="more than one Algol 68 file")
     t.compile("hello.a68", "-o", "hello.a68", *(["--keep-c=hello.a68"] if EXE else []), status=1,
               error="would replace the input file")
