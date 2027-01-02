@@ -28,6 +28,7 @@ String CGen::compile() {
   stackRows->analyse(top);
   ownStructs->analyse(top);
   stackCells->analyse(top);
+  foreignC->findCallbacks(top);
   cur = program;
   indent = 1;
   line("a68_obj *env = 0;");

@@ -92,6 +92,7 @@ void cancel(Clause *clause, const Unit *except) {
 }
 
 [[noreturn]] void end_unit() {
+  a68_leave_callbacks(nullptr);
 #ifdef _WIN32
   longjmp(current->start, 1);
 #else
@@ -103,6 +104,7 @@ void *unit_body(struct gc_stack_addr base, void *data) {
   auto unit = static_cast<Unit *>(data);
   a68_mut *mut = gc_init_for_thread(base, unit->clause->heap);
   current = unit;
+  a68_this_mutator = mut;
   if (a68_setjmp(unit->start) == 0) {
 #ifdef _WIN32
     reinterpret_cast<_JUMP_BUFFER *>(unit->start)->Frame = 0;

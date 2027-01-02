@@ -57,7 +57,15 @@ What a change touches here:
 
 ## Formal holes for C
 
-- Procedures as parameters, so that a C function can call back.
+- Procedures that C can keep and call later, for functions such as `atexit`.
+  Now the pointer is valid until the C function returns
+  ([`nest-c.md`](nest-c.md)). In ga68 a procedure of the outermost range has
+  no environment, so its pointer stays valid. Here such a procedure would keep
+  its entry until the end of the program, and its environment would be a root
+  of the garbage collector.
+- Calls of procedures in threads that the C code started. The thread would
+  have to become one of the collector, and the one that waits for it in C must
+  not hold up a collection.
 - The name of a C structure: as the result of a C function and as a C
   variable (`nest C "&v"`).
 - The name of a row of structures, truth values or short modes as the result

@@ -50,6 +50,7 @@ A hole of a procedure mode is a C function with these types:
 | `[] T` (parameter) | three parameters: `T *s, size_t length, size_t stride` |
 | `[] T` (result) | two parameters at the end: `T **result, size_t *length` |
 | `ref [] T` (result) | the same two parameters; the name refers to the elements in C, and is `nil` for a null pointer |
+| `proc (...) ...` (parameter) | a pointer to a C function, which is valid until the function that gets it returns |
 
 `long int` has 64 bits on every system. The C type `long` has only 32 bits on
 Windows, so write `int64_t` or `long long` in C.
@@ -146,6 +147,45 @@ alone or sets it to a null pointer, the name is `nil`.
   to three times as long. If the elements are read often, copy them first
   (`[] long real v = b`).
 
+## Procedures
+
+```
+proc (ref int, long bits, long bits, proc (ref int, ref int) int) void qsort = nest C "qsort";
+[5] int a := (3, 1, 5, 2, 4);
+qsort (a[1], long 16r5, long 16r4,
+       (ref int x, ref int y) int: (x < y | -1 |: x > y | 1 | 0))
+```
+
+A parameter of a procedure mode is a pointer to a C function, with the types
+of the table above. Every procedure can be the argument: a local one that uses
+the variables around it, a routine text, a partial parametrization or a
+formal hole itself. It can call C functions that call procedures again.
+
+- **The pointer is valid until the C function that got it returns.** C must
+  not keep it for later. To register a handler and then wait for events, write
+  a C function that does both. A call that comes too late is usually reported
+  as an error when the program runs, but it can also reach another procedure
+  that was passed since.
+- The parameters of the procedure can have the plain modes, `struct (...)`,
+  `ref struct (...)` and the modes `ref` of the table; the result can have the
+  same modes but `ref struct (...)`, or `void`. Strings, rows and procedures
+  are neither.
+- A name that the procedure gets refers to the memory of C, and must not be
+  used after that is gone. For `ref struct (...)` it refers to a copy, whose
+  fields are copied back to the C structure when the procedure returns.
+- At most 64 procedures of the same mode can be passed at a time. This only
+  matters when calls through C are nested deeply.
+- A procedure can jump to a label outside. This leaves the C functions in
+  between as `longjmp` does: they do not free their memory or unlock their
+  locks. Do not jump over C++ code that has destructors to run.
+- C must call the procedure in the thread that called the C function, or in
+  another one that the program itself started with `-fpar-threads`. A call in
+  a thread that the C code started is an error when the program runs.
+
+A call from C takes about 7 ns longer than one of a C function, and a name as
+a parameter is a new object each time: sorting a million numbers with `qsort`
+took six times as long as with a comparison in C.
+
 ## Variables
 
 - `int n = nest C "n"` is the value that the C variable has when the
@@ -158,7 +198,8 @@ alone or sets it to a null pointer, the name is `nil`.
 ## Memory
 
 - A pointer that a C function gets is valid until the function returns. It must
-  not be kept: the garbage collector moves objects.
+  not be kept: the garbage collector moves objects. This also holds when the
+  function calls procedures that allocate memory.
 - Names of C variables can be stored anywhere. The memory they refer to must
   stay allocated in C.
 - With `-fpar-threads` a collection waits until the running C functions have
@@ -168,7 +209,9 @@ alone or sets it to a null pointer, the name is `nil`.
 
 The compiler reports these:
 
-- procedures as parameters or results;
+- procedures as results, as fields, and as parameters or results of procedures
+  that C calls;
+- `ref struct (...)` as the result of a procedure that C calls;
 - `ref` to `bool`, to the short modes and to names;
 - the name of a structure as a result or as a C variable (`nest C "&v"` with a
   mode `ref struct (...)`);
@@ -182,4 +225,6 @@ The compiler reports these:
 
 ga68 passes structures in the same way, and since December 2026 rows as well.
 It accepts `ref string` and the name of a row with any of the elements above as
-a result, of which a68c only has the ones named there.
+a result, of which a68c only has the ones named there. Procedures are passed in
+the same way; in ga68 C can keep the pointer for a procedure that is declared
+in the outermost range.

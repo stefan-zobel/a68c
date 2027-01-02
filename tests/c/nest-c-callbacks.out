@@ -1,0 +1,25 @@
+sorted T 1 210 T
+reals 1
+T -8 -1600 32000000 -6400000000 8364 1.50 -2.25
+plain F
+248 61462 T
+bits T
+results 1
+times 5050
+integral .3333 .2500 2.0000 .667
+compose 12 20 12
+variable 8
+recursion 1023
+deep 60
+structures 8 6
+items 657.0
+names 2173
+pick 25
+row 45150 300
+slice 15050 100
+sort 1
+outer 1 11 8008
+jumps 1999 -1
+far 600
+inner 725
+caught 300 8

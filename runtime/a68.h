@@ -638,6 +638,76 @@ void a68_foreign_set(a68_mut *mut, a68_obj *row, int64_t i, a68_obj *value);
 void *a68_foreign_array(size_t n, size_t size, const char *file, int line);
 void a68_foreign_free(void *array);
 
+/* A pointer into an object that a C function gets: the object must not move
+   before the function has returned, so the pointer is used once more then. */
+#define a68_in_use(pointer) __asm__ volatile("" : : "r"(pointer))
+
+/* A pointer to a C function has no room for the environment of a procedure.
+   So there are 64 C functions, the entries, for every mode of procedures that
+   C can call.  Each of them calls the procedure that has its number. */
+enum { A68_ENTRIES = 64 };
+
+/* A procedure that a C function can call until it returns.  It is on the
+   stack of the caller of the C function, so that the collector finds it. */
+typedef struct a68_callback {
+  a68_obj *proc;
+  struct a68_callbacks *set;
+  int entry;
+  a68_catch *catches; /* the innermost clause with labels at the call */
+  struct a68_callback *up;
+  const char *file;
+  int line;
+} a68_callback;
+
+/* The entries for one mode and the procedures that have them now. */
+typedef struct a68_callbacks {
+  void *const *entries;
+  int next;
+  a68_callback *active[A68_ENTRIES];
+} a68_callbacks;
+
+/* The C function that calls PROC, until CALLBACK is closed. */
+void *a68_open_callback(a68_callback *callback, a68_callbacks *set,
+                        a68_obj *proc, const char *file, int line);
+void a68_close_callback(a68_callback *callback);
+
+/* The procedure for the entry I, and the mutator of this thread. */
+a68_obj *a68_called_back(a68_callbacks *set, int i, a68_mut **mut);
+
+/* The entries: functions with the result R and the parameters P that call
+   callback_N with their number and the arguments. */
+#define A68_ENTRY(n, i, r, p, ...)                                           \
+  static r entry_##n##_##i p { return callback_##n(0##i, ##__VA_ARGS__); }
+#define A68_ENTRIES_8(n, i, r, p, ...)                                       \
+  A68_ENTRY(n, i##0, r, p, ##__VA_ARGS__)                                    \
+  A68_ENTRY(n, i##1, r, p, ##__VA_ARGS__)                                    \
+  A68_ENTRY(n, i##2, r, p, ##__VA_ARGS__)                                    \
+  A68_ENTRY(n, i##3, r, p, ##__VA_ARGS__)                                    \
+  A68_ENTRY(n, i##4, r, p, ##__VA_ARGS__)                                    \
+  A68_ENTRY(n, i##5, r, p, ##__VA_ARGS__)                                    \
+  A68_ENTRY(n, i##6, r, p, ##__VA_ARGS__)                                    \
+  A68_ENTRY(n, i##7, r, p, ##__VA_ARGS__)
+#define A68_ENTRY_NAMES_8(n, i)                                              \
+  (void *)entry_##n##_##i##0, (void *)entry_##n##_##i##1,                    \
+  (void *)entry_##n##_##i##2, (void *)entry_##n##_##i##3,                    \
+  (void *)entry_##n##_##i##4, (void *)entry_##n##_##i##5,                    \
+  (void *)entry_##n##_##i##6, (void *)entry_##n##_##i##7
+#define A68_CALLBACKS(n, r, p, ...)                                          \
+  A68_ENTRIES_8(n, 0, r, p, ##__VA_ARGS__)                                   \
+  A68_ENTRIES_8(n, 1, r, p, ##__VA_ARGS__)                                   \
+  A68_ENTRIES_8(n, 2, r, p, ##__VA_ARGS__)                                   \
+  A68_ENTRIES_8(n, 3, r, p, ##__VA_ARGS__)                                   \
+  A68_ENTRIES_8(n, 4, r, p, ##__VA_ARGS__)                                   \
+  A68_ENTRIES_8(n, 5, r, p, ##__VA_ARGS__)                                   \
+  A68_ENTRIES_8(n, 6, r, p, ##__VA_ARGS__)                                   \
+  A68_ENTRIES_8(n, 7, r, p, ##__VA_ARGS__)                                   \
+  static void *const entries_##n[A68_ENTRIES] = {                            \
+      A68_ENTRY_NAMES_8(n, 0), A68_ENTRY_NAMES_8(n, 1),                      \
+      A68_ENTRY_NAMES_8(n, 2), A68_ENTRY_NAMES_8(n, 3),                      \
+      A68_ENTRY_NAMES_8(n, 4), A68_ENTRY_NAMES_8(n, 5),                      \
+      A68_ENTRY_NAMES_8(n, 6), A68_ENTRY_NAMES_8(n, 7)};                     \
+  static a68_callbacks callbacks_##n = {entries_##n, 0, {0}}
+
 /* --- Integers ------------------------------------------------------------- */
 
 A68_INLINE int32_t a68_add_i(int32_t a, int32_t b) {

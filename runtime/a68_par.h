@@ -19,6 +19,11 @@
 
 #include "a68.h"
 
+// The mutator of the current thread, or null if the program did not start it.
+extern thread_local constinit a68_mut *a68_this_mutator;
+// Close the callbacks of the current thread that were opened after CATCH was
+// entered, or all of them if it is null: a jump leaves them.
+void a68_leave_callbacks(const a68_catch *target);
 // Whether the current thread is that of a unit.
 bool a68_in_unit();
 // Jump to a label outside the parallel clause of the current unit.

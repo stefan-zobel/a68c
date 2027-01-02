@@ -48,6 +48,68 @@ NEST = """begin
    puts (whole (twice (21), 0) + "'n")
 end
 """
+CALLS = """#ifdef _WIN32
+#include <windows.h>
+#else
+#include <pthread.h>
+#endif
+static void (*kept)(void);
+void now(void (*f)(void)) { f(); }
+void keep(void (*f)(void)) { kept = f; }
+void late(void) { kept(); }
+void during(void (*f)(void), void (*then)(void)) { kept = f; then(); }
+#ifdef _WIN32
+static DWORD WINAPI body(void *data) { kept(); return 0; }
+void thread(void (*f)(void)) {
+  kept = f;
+  WaitForSingleObject(CreateThread(0, 0, body, 0, 0, 0), INFINITE);
+}
+#else
+static void *body(void *data) { kept(); return 0; }
+void thread(void (*f)(void)) {
+  pthread_t t;
+  kept = f;
+  pthread_create(&t, 0, body, 0);
+  pthread_join(t, 0);
+}
+#endif
+"""
+CALLER = """begin
+   proc (proc void) void now = nest C "now", keep = nest C "keep", thread = nest C "thread";
+   proc void late = nest C "late";
+   proc (proc void, proc void) void during = nest C "during";
+   proc line = (int i) void: puts (whole (i, 0) + "'n");
+   proc deep = (int n) void: (n = 0 | line (0) | now (void: deep (n - 1)));
+   %s
+end
+"""
+# Collections in all units, and jumps out of one.
+UNITS = """mode List = struct (int item, ref List next);
+   proc work = (int n) int:
+      begin
+         ref List list := nil;
+         for i to n do list := heap List := (i, list) od;
+         int sum := 0;
+         while ref List (list) :/=: ref List (nil) do sum +:= 1; list := next of list od;
+         sum
+      end;
+   proc unit = int:
+      begin
+         int sum := 0;
+         for i to 200 do now (void: now (void: sum +:= work (1000))) od;
+         sum
+      end;
+   int a, b, c;
+   par (a := unit, b := unit, c := unit);
+   line (a + b + c);
+   int left := 0;
+   for i to 100
+   do par (now (void: now (void: (work (10); next))), now (void: work (100)));
+      left +:= 1000;
+      next: left +:= 1
+   od;
+   line (left);
+   deep (64)"""
 TWICE = '#include "twice.h"\nint twice(int n) { return FACTOR * n; }\n'
 
 
@@ -83,13 +145,15 @@ class Test:
         self.check(not os.listdir(tmp), f"{args}: temporary files are left: {os.listdir(tmp)}")
         return p.stderr if messages else p.stdout
 
-    def run(self, name, expected):
+    def run(self, name, expected, status=0, error=""):
         try:
             p = subprocess.run([os.path.join(self.dir, name + EXE)], cwd=self.dir, capture_output=True, text=True,
                                encoding="latin-1", stdin=subprocess.DEVNULL, timeout=60)
         except OSError as e:
             return self.check(False, f"cannot run {name}: {e}")
-        self.check((p.returncode, p.stdout) == (0, expected), f"{name}: status {p.returncode}, output {p.stdout[:300]!r}")
+        self.check((p.returncode, p.stdout) == (status, expected),
+                   f"{name}: status {p.returncode}, output {p.stdout[:300]!r}")
+        self.check(error in p.stderr if error else not p.stderr, f"{name}: messages: {p.stderr[:300]}")
 
 
 def program(t):
@@ -211,6 +275,25 @@ def par_threads(t):
     t.run("par", "3\n")
 
 
+def callbacks(t):
+    """C functions that call procedures: wrong uses, and parallel clauses."""
+    t.write("calls.c", CALLS)
+    for name, text, expected, status, error in (
+            ("deep", "deep (64)", "0\n", 0, ""),
+            ("deeper", "line (1); deep (65)", "1\n", 134,
+             "deeper.a68:2: runtime error: too many procedures for C functions at a time"),
+            ("late", "keep (void: line (1)); now (void: line (2)); late", "2\n", 134,
+             "C code called a procedure after the function that got it had returned"),
+            ("thread", "line (1); thread (void: line (2))", "1\n", 134,
+             "thread.a68:2: runtime error: C code called a procedure in a thread of its own"),
+            ("shared", "int n := 0; during (void: n +:= 1, void: par (late, skip)); line (n)", "1\n", 0, ""),
+            ("stopped", "now (void: (line (1); stop)); line (2)", "1\n", 0, ""),
+            ("units", UNITS, "600000\n100\n0\n", 0, "")):
+        t.write(name + ".a68", CALLER % text)
+        t.compile("-fpar-threads", name + ".a68", "calls.c", "-o", name)
+        t.run(name, expected, status, error)
+
+
 def errors(t):
     t.write("hello.a68", HELLO)
     t.write("bad.a68", "begin int i := true; skip end\n")
@@ -253,8 +336,13 @@ HOLES = (
     ('proc (ref struct (Point p, ref Point q)) void f = nest C "f"', "a field that is a name in a structure for C"),
     ('proc ([] struct (ref int r)) void f = nest C "f"', "a field that is a name in a structure for C"),
     ('proc (struct (proc void p)) void f = nest C "f"', "a field that is a procedure in a structure for C"),
-    ('proc (proc (int) int) void f = nest C "f"', "a procedure as a parameter or as the result of a C function"),
-    ('proc proc int f = nest C "f"', "a procedure as a parameter or as the result of a C function"),
+    ('proc proc int f = nest C "f"', "a procedure as the result of a C function"),
+    ('proc (proc (proc int) int) void f = nest C "f"', "a procedure as a parameter of a procedure that C calls"),
+    ('proc (proc proc int) void f = nest C "f"', "a procedure as the result of a procedure that C calls"),
+    ('proc (proc ref Point) void f = nest C "f"', "the name of a structure as the result of a procedure that C calls"),
+    ('proc (proc (ref bool) void) void f = nest C "f"', "a name of this mode in a formal hole for C"),
+    ('proc (proc (string) void) void f = nest C "f"', "formal hole cannot be of mode"),
+    ('proc (proc [] int) void f = nest C "f"', "formal hole cannot be of mode"),
     ('proc (struct (string s)) void f = nest C "f"', "formal hole cannot be of mode"),
     ('proc (struct ([] int s)) void f = nest C "f"', "formal hole cannot be of mode"),
     ('proc (union (int, real)) void f = nest C "f"', "formal hole cannot be of mode"),
@@ -313,7 +401,7 @@ def environment(cc):
     return env
 
 
-TESTS = (program, levels, c_code, c_files, own_module, collectors, nested_module, bundled_modules, genie, par_threads, errors,
+TESTS = (program, levels, c_code, c_files, own_module, collectors, nested_module, bundled_modules, genie, par_threads, callbacks, errors,
          holes, moved, help_text)
 
 

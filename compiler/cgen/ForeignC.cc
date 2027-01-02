@@ -17,6 +17,18 @@ using enum JType::Kind;
 
 ForeignC::ForeignC(CGen *g) : g(g) {}
 
+void ForeignC::findCallbacks(Node *p) {
+  for (; p != nullptr && !callsBack; p = p->next) {
+    if (p->attribute == Attribute::FORMAL_HOLE && p->type != nullptr && !MoidsCheck::isJavaHole(p) &&
+        JType::base(p->type)->attribute == Attribute::PROC_SYMBOL) {
+      for (Pack *z = JType::base(p->type)->pack; z != nullptr; z = z->next) {
+        callsBack |= JType::base(z->type)->attribute == Attribute::PROC_SYMBOL;
+      }
+    }
+    findCallbacks(p->sub);
+  }
+}
+
 // The value of the formal hole P.
 String ForeignC::hole(Node *p) {
   Moid *m = JType::base(p->type);
@@ -93,7 +105,23 @@ String ForeignC::caller(Node *p) {
   StringBuilder before;
   StringBuilder after;
   StringBuilder values;
+  // Close the callbacks, the last one first.
+  String closing = "";
   int n = 0;
+  // The argument VALUE, a pointer to TYPE into the heap. If the collector can
+  // run during the call, the pointer stays on the stack until its end.
+  auto point = [&](String type, String value) -> String {
+    if (!callsBack) {
+      return value;
+    }
+    String a = String("p") << n;
+    before.append("  ").append(type).append(" *").append(a).append(" = ").append(value).append(";\n");
+    after.append("  a68_in_use(").append(a).append(");\n");
+    return a;
+  };
+  if (yield->attribute == Attribute::PROC_SYMBOL) {
+    throw Unsupported(p, "a procedure as the result of a C function");
+  }
   for (Pack *z = m->pack; z != nullptr; z = z->next, n++) {
     Moid *t = JType::base(z->type);
     String x = String("x") << n;
@@ -103,9 +131,8 @@ String ForeignC::caller(Node *p) {
       types.append(separator).append("uint32_t *, size_t, size_t");
       before.append("  ").append(x).append(" = a68_foreign_text(mut, ").append(x).append(");\n");
       values.append(separator)
-          .append("(uint32_t *)a68_elem_at(")
-          .append(x)
-          .append(", 0, 4), (size_t)a68_length(a68_first_dimension(")
+          .append(point("uint32_t", String("(uint32_t *)a68_elem_at(") << x << String(", 0, 4)")))
+          .append(", (size_t)a68_length(a68_first_dimension(")
           .append(x)
           .append(")), (size_t)((int64_t)a68_first_dimension(")
           .append(x)
@@ -146,8 +173,9 @@ String ForeignC::caller(Node *p) {
       types.append(separator).append(type).append(" *, size_t, size_t");
       before.append("  ").append(x).append(" = a68_foreign_row(mut, ").append(x).append(", &");
       before.append(g->elements(t, p)).append(");\n");
-      values.append(separator).append("(").append(type).append(" *)a68_elem_at(").append(x).append(", 0, ");
-      values.append(bytes).append("), (size_t)a68_length(").append(first).append("), (size_t)((int64_t)");
+      values.append(separator).append(point(type, String("(") << type << String(" *)a68_elem_at(") << x
+                                                              << String(", 0, ") << bytes << String(")")));
+      values.append(", (size_t)a68_length(").append(first).append("), (size_t)((int64_t)");
       values.append(first).append("->stride * ").append(bytes).append(")");
     } else if (isStructure(t) || (t->attribute == Attribute::REF_SYMBOL && isStructure(t->sub))) {
       // A structure is copied to a C structure, and for a name back from
@@ -176,19 +204,24 @@ String ForeignC::caller(Node *p) {
       }
     } else if (t->attribute == Attribute::REF_SYMBOL) {
       types.append(separator).append(pointer(t, p));
-      values.append(separator)
-          .append(x)
-          .append(" ? (")
-          .append(pointer(t, p))
-          .append(")a68_at(")
-          .append(x)
-          .append(", ")
-          .append(g->where(p))
-          .append(") : 0");
+      values.append(separator).append(
+          point(ctype(t->sub, p), String(x) << String(" ? (") << pointer(t, p) << String(")a68_at(") << x
+                                            << String(", ") << g->where(p) << String(") : 0")));
+    } else if (t->attribute == Attribute::PROC_SYMBOL) {
+      String b = String("b") << n;
+      types.append(separator).append("void *");
+      before.append("  a68_callback ").append(b).append(";\n");
+      before.append("  void *e").append(n).append(" = a68_open_callback(&").append(b).append(", &callbacks_");
+      before.append(callback(t, p)).append(", ").append(x).append(", ").append(g->where(p)).append(");\n");
+      values.append(separator).append("e").append(n);
+      closing = String("  a68_close_callback(&") << b << String(");\n") << closing;
     } else {
       types.append(separator).append(ctype(t, p));
       values.append(separator).append('(').append(ctype(t, p)).append(')').append(x);
     }
+  }
+  if (!closing.isEmpty()) {
+    after = StringBuilder(closing).append(after);
   }
   bool text = yield == g->a68.modes.STRING;
   if (text) {
@@ -345,10 +378,99 @@ String ForeignC::ctype(Moid *m, Node *at) {
     return "double";
   } else if (isStructure(b)) {
     return String("struct c_struct_") << structure(b, at);
-  } else if (b->attribute == Attribute::PROC_SYMBOL) {
-    throw Unsupported(at, "a procedure as a parameter or as the result of a C function");
   }
   throw Unsupported(at, "this mode in a formal hole for C");
+}
+
+String ForeignC::callback(Moid *m, Node *at) {
+  Moid *b = JType::base(m);
+  String known = callbacks.get(b);
+  if (known != nullptr) {
+    return known;
+  }
+  Moid *yield = JType::base(b->sub);
+  bool ref = yield->attribute == Attribute::REF_SYMBOL;
+  if (yield->attribute == Attribute::PROC_SYMBOL) {
+    throw Unsupported(at, "a procedure as the result of a procedure that C calls");
+  }
+  if (ref && isStructure(yield->sub)) {
+    throw Unsupported(at, "the name of a structure as the result of a procedure that C calls");
+  }
+  String number = String("") << callbacks.size();
+  callbacks.put(b, number);
+  StringBuilder types;
+  StringBuilder parameters;
+  StringBuilder arguments;
+  StringBuilder before;
+  StringBuilder values;
+  StringBuilder after;
+  int n = 0;
+  for (Pack *z = b->pack; z != nullptr; z = z->next, n++) {
+    Moid *t = JType::base(z->type);
+    bool name = t->attribute == Attribute::REF_SYMBOL;
+    Moid *s = name ? JType::base(t->sub) : t;
+    if (t->attribute == Attribute::PROC_SYMBOL) {
+      throw Unsupported(at, "a procedure as a parameter of a procedure that C calls");
+    }
+    String x = String("x") << n;
+    String v = String("v") << n;
+    JType jt = g->type(t, at);
+    String type = isStructure(s) ? ctype(s, at) << String(name ? " *" : " ")
+                  : name         ? pointer(t, at)
+                                 : ctype(t, at) << String(" ");
+    types.append(", ").append(CGen::ctype(jt));
+    parameters.append(n == 0 ? "" : ", ").append(type).append(x);
+    arguments.append(", ").append(x);
+    values.append(", ");
+    if (isStructure(s)) {
+      // A name refers to a copy, which is copied back after the call.
+      String inner = structure(s, at);
+      String guard = name ? String("  if (") << x << String(")\n    ") : String("  ");
+      String from = String(name ? "" : "&") << x;
+      before.append("  a68_obj *")
+          .append(v)
+          .append(" = ")
+          .append(name ? String(x) << String(" ? ") : String(""));
+      before.append("a68_zero_struct(mut, &").append(g->descriptor(s, at)).append(")");
+      before.append(name ? " : 0" : "").append(";\n").append(guard).append("foreign_unpack_").append(inner);
+      before.append("(").append(v).append(", ").append(from).append(");\n");
+      values.append(v);
+      if (name) {
+        after.append(guard).append("foreign_pack_").append(inner).append("(").append(v).append(", ");
+        after.append(x).append(");\n");
+      }
+    } else if (name) {
+      // The object can be in the heap, if the C function got it from there.
+      before.append("  a68_obj *").append(v).append(" = ").append(foreignName(t->sub, x, at)).append(";\n");
+      values.append(v);
+      after.append("  a68_in_use(").append(x).append(");\n");
+    } else {
+      values.append(result(t, x));
+    }
+  }
+  JType r = g->type(yield, at);
+  bool none = r == JType::VOID;
+  String type = ref ? pointer(yield, at) : ctype(yield, at) << String(" ");
+  String list = String("(") << (n == 0 ? String("void") : parameters.toString()) << String(")");
+  StringBuilder sb = StringBuilder(type).append("callback_").append(number).append("(int entry");
+  sb.append(n == 0 ? "" : ", ").append(parameters).append(") {\n  a68_mut *mut;\n");
+  sb.append("  a68_obj *proc = a68_called_back(&callbacks_").append(number).append(", entry, &mut);\n");
+  sb.append(before).append("  ").append(none ? String("") : CGen::declarator(r, "r") << String(" = "));
+  sb.append("((").append(CGen::ctype(r)).append(" (*)(a68_mut *, a68_obj *").append(types);
+  sb.append("))proc->s[0].p)(mut, proc->s[1].p").append(values).append(");\n").append(after);
+  if (isStructure(yield)) {
+    sb.append("  ").append(type).append("to;\n  foreign_pack_").append(structure(yield, at));
+    sb.append("(r, &to);\n  return to;\n");
+  } else if (ref) {
+    sb.append("  return r ? (").append(type).append(")a68_at(r, ").append(g->where(at)).append(") : 0;\n");
+  } else if (!none) {
+    sb.append("  return (").append(ctype(yield, at)).append(")r;\n");
+  }
+  g->external(String("static a68_callbacks callbacks_") << number);
+  g->define(String("callback_") << number, sb.append("}\n").toString());
+  g->external(String("A68_CALLBACKS(")
+              << number << String(", ") << type << String(", ") << list << arguments << String(")"));
+  return number;
 }
 
 bool ForeignC::isRow(Moid *m) {

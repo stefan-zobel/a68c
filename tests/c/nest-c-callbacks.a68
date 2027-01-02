@@ -1,0 +1,150 @@
+{ Formal holes for C with procedures as parameters, which the C functions of
+  nest-c-callbacks.c call. }
+begin
+   proc line = (string s) void: puts (s + "'n");
+   proc num = (int i) string: whole (i, 0);
+   proc truth = (bool b) string: (b | "T" | "F");
+
+   { Sorting a row: C gets the names of two elements. }
+   proc (ref int, long bits, long bits, proc (ref int, ref int) int) void qsort = nest C "qsort";
+   [200] int a;
+   for i to 200 do a[i] := i * 7919 %* 211 od;
+   int calls := 0;
+   qsort (a[1], long 16rc8, long 16r4,
+          (ref int x, ref int y) int: (calls +:= 1; (x < y | -1 |: x > y | 1 | 0)));
+   bool sorted := true;
+   for i from 2 to 200 do sorted := sorted AND a[i - 1] <= a[i] od;
+   line ("sorted " + truth (sorted) + " " + num (a[1]) + " " + num (a[200]) + " " + truth (calls > 199));
+   proc (int, proc (ref long real, ref long real) int) int sort_reals = nest C "cb_sorted";
+   line ("reals " + num (sort_reals (1000, (ref long real x, ref long real y) int: SIGN (x - y))));
+
+   { All plain modes. }
+   proc (proc (bool, short short int, short int, int, long int, char, real, long real) bool) bool plain =
+      nest C "cb_plain";
+   line ("plain " + truth (plain ((bool b, short short int i, short int j, int k, long int l, char c, real x,
+                                   long real y) bool:
+      (line (truth (b) + " " + num (LENG LENG i) + " " + num (LENG j) + " " + num (k) + " " + whole (l, 0) + " "
+             + num (ABS c) + " " + fixed (x, 0, 2) + " " + fixed (y, 0, 2));
+       false))));
+   proc (proc (short short bits, short bits, bits, long bits) long bits) long bits all_bits = nest C "cb_bits";
+   line ("bits " + truth (all_bits ((short short bits i, short bits j, bits k, long bits l) long bits:
+      (line (num (ABS LENG LENG i) + " " + num (ABS LENG j) + " " + truth (k = 16rf0000032));
+       l)) = long 16rf000000000000064));
+   proc (proc short short int, proc short int, proc short short bits, proc short bits, proc char, proc real,
+         proc bool) int results = nest C "cb_results";
+   line ("results " + num (results (short short int: SHORTEN SHORTEN -5, short int: SHORTEN -500,
+                                    short short bits: SHORTEN SHORTEN 16rfa, short bits: SHORTEN 16rfde8,
+                                    char: REPR ABS 16r20ac, real: 0.5, bool: true)));
+
+   { Local procedures, procedures of the prelude and of C, and variables. }
+   proc (int, proc (int) void) void times = nest C "cb_times";
+   proc (proc void) void call = nest C "cb_call";
+   proc (proc (long real) long real, long real, long real, int) long real integral = nest C "cb_integral";
+   proc (proc (int) int, proc (int) int, int) int compose = nest C "cb_compose";
+   int sum := 0;
+   times (100, (int i) void: sum +:= i);
+   line ("times " + num (sum));
+   proc power = (int n) long real:
+      integral ((long real x) long real: x ** n, long 0.0, long 1.0, 1000);
+   line ("integral " + fixed (power (2), 0, 4) + " " + fixed (power (3), 0, 4) + " "
+         + fixed (integral (long_sin, long 0.0, long_pi, 1000), 0, 4) + " "
+         + fixed (integral (nest C "sqrt", long 0.0, long 1.0, 1000), 0, 3));
+   proc plus = (int x, int y) int: x + y;
+   proc twice = (int x) int: 2 * x;
+   line ("compose " + num (compose (twice, (int x) int: x + calls - calls + 1, 5)) + " "
+         + num (compose (twice, twice, 5)) + " " + num (compose (plus (3, ), plus ( , 4), 5)));
+   proc (int) int variable := twice;
+   line ("variable " + num (compose (variable, (int x) int: x - 1, 5)));
+
+   { Recursion through C. }
+   proc hanoi = (int n) int:
+      if n = 0 then 0
+      else int moves := 1;
+           times (2, (int i) void: moves +:= hanoi (n - 1));
+           moves
+      fi;
+   line ("recursion " + num (hanoi (10)));
+   int deepest := 0;
+   proc deep = (int n) void: (deepest := n; (n < 60 | call (void: deep (n + 1))));
+   deep (1);
+   line ("deep " + num (deepest));
+
+   { Structures. }
+   mode Point = struct (int x, y);
+   mode Item = struct (short short int key, long real weight, Point place);
+   proc (proc (Point, int) Point, Point) Point map = nest C "cb_map";
+   Point p = map ((Point q, int i) Point: (y of q * i, x of q + i), (3, 4));
+   line ("structures " + num (x of p) + " " + num (y of p));
+   proc (proc (ref Item) void, proc (ref Item) bool) long real items = nest C "cb_items";
+   line ("items " + fixed (items ((ref Item i) void: (weight of i *:= long 2.0; y of place of i +:= 10),
+                                  (ref Item i) bool: i :=: ref Item (nil)), 0, 1));
+
+   { Names. }
+   proc (proc (ref int, ref long real, ref char, ref int) void) int names = nest C "cb_names";
+   line ("names " + num (names ((ref int n, ref long real x, ref char c, ref int none) void:
+      (n +:= 1; x := x + long 0.25; c := "b"; (none :/=: ref int (nil) | n := 0)))));
+   proc (int) ref int cell = nest C "cb_cell";
+   proc (proc (int) ref int) int pick = nest C "cb_pick";
+   line ("pick " + num (pick ((int i) ref int: (i < 3 | cell (i) | nil))));
+
+   { Garbage collections during the calls. }
+   mode List = struct (int item, ref List next);
+   proc work = void:
+      begin
+         ref List list := nil;
+         for i to 2000 do list := heap List := (i, list) od;
+         int n := 0;
+         while ref List (list) :/=: ref List (nil) do n +:= item of list; list := next of list od;
+         assert (n = 2001000)
+      end;
+   proc ([] int, ref int, proc void) long int row_sum = nest C "cb_sum";
+   heap int counter := 0;
+   [300] int v;
+   for i to 300 do v[i] := i od;
+   line ("row " + whole (row_sum (v, counter, work), 0) + " " + num (counter));
+   line ("slice " + whole (row_sum (v[101:200], a[3] := 0, work), 0) + " " + num (a[3]));
+   line ("sort " + num (sort_reals (300, (ref long real x, ref long real y) int: (work; SIGN (x - y)))));
+
+   { A procedure of an outer call during an inner one. }
+   proc (proc (int) int, proc void) int keep = nest C "cb_keep";
+   proc (int) int kept = nest C "cb_kept";
+   int inner := 0, outer := 0;
+   int zero = keep ((int x) int: x + 1,
+                    void: (inner := keep ((int x) int: kept (x + 10) + (x > 5 | 100 | 0), void: outer := kept (7));
+                           outer := outer * 1000 + kept (7)));
+   line ("outer " + num (zero) + " " + num (inner) + " " + num (outer));
+
+   { Jumps out of C functions; more often than there are entries. }
+   proc search = (int limit) int:
+      begin
+         int found := -1;
+         times (1000, (int i) void: (i * i > limit | found := i; done));
+         done: found
+      end;
+   int total := 0;
+   for i to 200 do total +:= search (i) od;
+   line ("jumps " + num (total) + " " + num (search (2000000)));
+   proc far = int:
+      begin
+         int n := 0;
+         call (void: times (5, (int i) void: call (void: (n +:= i; (i = 3 | away)))));
+         n := -1;
+         away: n
+      end;
+   total := 0;
+   for i to 100 do total +:= far od;
+   line ("far " + num (total));
+   { Only the inner one is left. }
+   sum := 0;
+   times (100, (int i) void: sum +:= search (i));
+   line ("inner " + num (sum));
+
+   { C leaves a procedure. }
+   proc (proc (int) void) int caught = nest C "cb_caught";
+   proc (int) void leave = nest C "cb_leave";
+   total := 0;
+   for i to 100
+   do total +:= caught ((int x) void: times (1, (int j) void: (x < 0 | fin | leave (x)))) od;
+   line ("caught " + num (total) + " " + num (search (50)));
+   fin: skip
+end

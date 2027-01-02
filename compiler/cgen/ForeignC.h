@@ -28,7 +28,14 @@ class ForeignC {
   int symbols = 0;
   // The numbers of the C structures for the modes of structures.
   Map<Moid *, String> structures;
+  // The numbers of the callbacks for the modes of procedures.
+  Map<Moid *, String> callbacks;
+  // Whether a C function of this file can call procedures, and so the
+  // collector can run before a C function returns.
+  bool callsBack = false;
   ForeignC(CGen *g);
+  // Find out whether formal holes below P have procedures as parameters.
+  void findCallbacks(Node *p);
   // The value of the formal hole P.
   String hole(Node *p);
   // The name of the C object of mode M at the address POINTER.
@@ -58,6 +65,11 @@ class ForeignC {
   // M. It is declared if it is not yet, together with the functions
   // foreign_pack_N and foreign_unpack_N that copy the fields.
   String structure(Moid *m, Node *at);
+  // The number N of the C functions for procedures of the mode M as
+  // parameters of C functions. They are defined if they are not yet:
+  // callback_N converts the arguments and the result, and its entries,
+  // the ones that C calls, are in callbacks_N.
+  String callback(Moid *m, Node *at);
 };
 
 }  // namespace a68c
