@@ -107,9 +107,10 @@ String ForeignC::caller(Node *p) {
   StringBuilder values;
   int n = 0;
   // The argument VALUE, a pointer to TYPE into the heap. If the collector can
-  // run during the call, the pointer stays on the stack until its end.
+  // run during the call, because the C code calls procedures or waits
+  // (a68_wait), the pointer stays on the stack until its end.
   auto point = [&](String type, String value) -> String {
-    if (!callsBack) {
+    if (!callsBack && !g->a68.options().parThreads) {
       return value;
     }
     String a = String("p") << n;

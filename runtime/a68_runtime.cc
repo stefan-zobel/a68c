@@ -378,6 +378,9 @@ a68_obj *a68_called_back(a68_callbacks *set, int i, a68_mut **mut) {
   if (!*mut)
     a68_error(callback->file, callback->line,
               "C code called a procedure in a thread of its own");
+  if (a68_waiting)
+    a68_error(callback->file, callback->line,
+              "C code called a procedure in a68_wait");
   return a68_callee(callback->proc);
 }
 

@@ -29,6 +29,9 @@ and put off for now.
   no environment, so its pointer stays valid. Here such a procedure would keep
   its entry until the end of the program, and its environment would be a root
   of the garbage collector.
+- C files for a module: `a68c -c` takes none, so the program that accesses the
+  module has to name their object files.
+- A ready conversion between strings and the UTF-8 text of C (`char *`).
 - Calls of procedures in threads that the C code started. The thread would
   have to become one of the collector, and the one that waits for it in C must
   not hold up a collection.

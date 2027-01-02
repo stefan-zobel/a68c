@@ -163,8 +163,10 @@ the same behavior; its tests are run by `tools/par_c_tests.py` and are in
 - Every unit is a C function that runs in a thread of the system with a stack
   of 128 MB. The thread is a mutator of the garbage collector.
 - A thread that waits, in `DOWN`, at the end of a clause or for input, does not
-  hold up a collection. With the option every routine starts with a check
-  whether to stop for one, so that a deep recursion does not hold it up either.
+  hold up a collection, nor does one that waits in C code with
+  [`a68_wait`](nest-c.md#waiting). With the option every routine starts with a
+  check whether to stop for one, so that a deep recursion does not hold it up
+  either.
 - `UP` hands over to the unit that has waited longest for the semaphore.
 - Modules are elaborated by one thread at a time.
 

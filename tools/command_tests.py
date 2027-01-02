@@ -48,6 +48,51 @@ NEST = """begin
    puts (whole (twice (21), 0) + "'n")
 end
 """
+WAITS = """#include <a68c.h>
+#include <stdatomic.h>
+#include <stddef.h>
+#include <stdint.h>
+#ifdef _WIN32
+#include <windows.h>
+static void nap(void) { Sleep(1); }
+#else
+#include <time.h>
+static void nap(void) { nanosleep(&(struct timespec){0, 1000000}, 0); }
+#endif
+static atomic_int released;
+static void poll(void *data) { while (atomic_load(&released) < *(int *)data) nap(); }
+void release(void) { atomic_fetch_add(&released, 1); }
+/* Wait for N releases, and then add the characters to *SUM. */
+void await(int n, int *sum, uint32_t *s, size_t length, size_t stride) {
+  a68_wait(poll, &n);
+  for (size_t i = 0; i < length; i++) *sum += (int)*(uint32_t *)((char *)s + i * stride);
+}
+static void call(void *data) { (*(void (**)(void))data)(); }
+void wrong(void (*f)(void)) { a68_wait(call, &f); }
+static void again(void *data) { a68_wait(poll, data); }
+void nested(int n) { a68_wait(again, &n); }
+"""
+WAITING = """begin
+   mode List = struct (int item, ref List next);
+   proc (int, ref int, string) void await = nest C "await";
+   proc void release = nest C "release";
+   proc (proc void) void wrong = nest C "wrong";
+   proc (int) void nested = nest C "nested";
+   proc garbage = (int lists) void:
+      to lists
+      do ref List list := nil;
+         for i to 10000 do list := heap List := (i, list) od
+      od;
+   proc waiter = (int releases) int:
+      begin
+         heap int sum := 0;
+         await (releases, sum, "abc" + whole (releases, 0));
+         sum
+      end;
+   proc line = (int n) void: puts (whole (n, 0) + "'n");
+   %s
+end
+"""
 CALLS = """#ifdef _WIN32
 #include <windows.h>
 #else
@@ -294,6 +339,27 @@ def callbacks(t):
         t.run(name, expected, status, error)
 
 
+def waiting(t):
+    """C functions that wait while other units need the garbage collector."""
+    t.write("waits.c", WAITS)
+    for name, text, expected, status, error in (
+            ("one", "int a, b; par (a := waiter (1), (garbage (600); release; garbage (100)), nested (1));"
+                    " line (a)", "343\n", 0, ""),
+            ("two", "int a, b; par (a := waiter (2), b := waiter (1), (garbage (300); release; garbage (300); release));"
+                    " line (a); line (b)", "344\n343\n", 0, ""),
+            ("none", "release; line (waiter (1))", "343\n", 0, ""),
+            ("wrong", "line (1); wrong (void: line (2))", "1\n", 134,
+             "wrong.a68:5: runtime error: C code called a procedure in a68_wait"),
+            ("wrong-unit", "line (1); par (wrong (void: line (2)), skip)", "1\n", 134,
+             "wrong-unit.a68:5: runtime error: C code called a procedure in a68_wait")):
+        t.write(name + ".a68", WAITING % text)
+        t.compile("-fpar-threads", name + ".a68", "waits.c", "-o", name)
+        t.run(name, expected, status, error)
+    # Without the option there is one thread.
+    t.compile("none.a68", "waits.c", "-o", "single")
+    t.run("single", "343\n")
+
+
 def errors(t):
     t.write("hello.a68", HELLO)
     t.write("bad.a68", "begin int i := true; skip end\n")
@@ -418,7 +484,7 @@ def environment(cc):
     return env
 
 
-TESTS = (program, levels, c_code, c_files, own_module, collectors, nested_module, bundled_modules, genie, par_threads, callbacks, errors,
+TESTS = (program, levels, c_code, c_files, own_module, collectors, nested_module, bundled_modules, genie, par_threads, callbacks, waiting, errors,
          holes, moved, help_text)
 
 

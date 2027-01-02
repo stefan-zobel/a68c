@@ -188,6 +188,60 @@ A call from C takes about 7 ns longer than one of a C function, and a name as
 a parameter is a new object each time: sorting a million numbers with `qsort`
 took six times as long as with a comparison in C.
 
+## Waiting
+
+In a program with `-fpar-threads`, all units must stop when the garbage
+collector runs. A unit in a C function only stops when the function returns. If
+the function waits, for a connection or for input, the other units wait with it
+as soon as one of them needs the collector, and if the function waits for one of
+these units, the program hangs. So C code waits in a call of `a68_wait`:
+
+```
+proc (int) int accept_connection = nest C "accept_connection";
+```
+
+```c
+#include <a68c.h>
+#include <sys/socket.h>
+
+struct request { int listener, result; };
+
+static void wait_for_connection(void *data) {
+  struct request *r = data;
+  r->result = accept(r->listener, 0, 0);
+}
+
+int accept_connection(int listener) {
+  struct request r = {listener, -1};
+  a68_wait(wait_for_connection, &r);
+  return r.result;
+}
+```
+
+`a68_wait (f, data)` calls `f (data)`, and the collector can run during this
+call. `a68c` finds the header `a68c.h` by itself.
+
+- `f` can use the memory that the C function got as arguments: strings, rows
+  and the objects of names stay where they are.
+- `f` must not call procedures of the program, which is an error when the
+  program runs, and must not be left with `longjmp`. Do both after `a68_wait`.
+- Use it only for what can take long. The call takes a lock that all threads
+  share, so it does not pay for short functions.
+- When another unit jumps out of the parallel clause, `f` is not interrupted:
+  the clause ends when it has returned.
+- Without `-fpar-threads`, and in a thread that the C code started, `a68_wait`
+  only calls `f`.
+
+The same C file works with ga68 if it defines the function itself there:
+
+```c
+#if __has_include(<a68c.h>)
+#include <a68c.h>
+#else
+static void a68_wait(void (*f)(void *), void *data) { f(data); }
+#endif
+```
+
 ## Variables
 
 - `int n = nest C "n"` is the value that the C variable has when the
@@ -205,7 +259,8 @@ took six times as long as with a comparison in C.
 - Names of C variables can be stored anywhere. The memory they refer to must
   stay allocated in C.
 - With `-fpar-threads` a collection waits until the running C functions have
-  returned. A function that waits for long holds up the other threads.
+  returned. A function that waits for long must do this with
+  [`a68_wait`](#waiting), or it holds up the other threads.
 
 ## Not supported
 

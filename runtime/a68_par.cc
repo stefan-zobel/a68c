@@ -24,12 +24,14 @@
 
 #include "a68_par.h"
 #include "a68_threads.h"
+#include "a68c.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <new>
 
 bool a68_threads_run = false;
+thread_local constinit bool a68_waiting = false;
 
 namespace {
 
@@ -311,6 +313,18 @@ void a68_down(a68_mut *mut, a68_obj *sema, const char *file, int line) {
       return;
   }
   end_unit();
+}
+
+void a68_wait(void (*wait)(void *), void *data) {
+  a68_mut *mut = a68_this_mutator;
+  // A thread of the C code is not known to the collector.
+  if (!mut || a68_waiting) {
+    wait(data);
+    return;
+  }
+  a68_waiting = true;
+  outside(mut, [=] { wait(data); });
+  a68_waiting = false;
 }
 
 void a68_enter_module(a68_mut *mut) {
