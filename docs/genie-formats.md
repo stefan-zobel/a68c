@@ -153,7 +153,7 @@ keeps the stropping of the input:
 | | UPPER | SUPPER |
 |---|---|---|
 | comments | `# #`, `CO`, `COMMENT`, `NOTE ... ETON`, `{ }` | `{ }` |
-| pragmats | `PR`, `PRAGMAT`, `ORDER ... REDRO`, `[[ ]]` | `[[ ]]` |
+| pragmats | `PR`, `PRAGMAT`, `ORDER ... REDRO` | `[\| \|]` |
 | written by the tool | `GFORMAT`, `INT`, `CASE`, `SKIP`, `GENIE_FORMATS` | `Gformat`, `int`, `case`, `skip`, `Genie_Formats` |
 
 ### Why the format text stays a string

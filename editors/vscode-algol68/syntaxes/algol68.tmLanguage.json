@@ -86,10 +86,10 @@
       ]
     },
     "pragmat": {
-      "comment": "[[ ... ]] is the only pragmat in SUPPER (GNU).",
+      "comment": "[| ... |] is the only pragmat in SUPPER (GNU).",
       "name": "meta.preprocessor.pragmat.algol68",
-      "begin": "\\[\\[",
-      "end": "\\]\\]",
+      "begin": "\\[\\|",
+      "end": "\\|\\]",
       "beginCaptures": {
         "0": {
           "name": "punctuation.definition.pragmat.begin.algol68"

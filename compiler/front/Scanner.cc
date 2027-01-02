@@ -403,7 +403,7 @@ bool Scanner::skipPragmat(Cursor &top, Attribute delim, bool whitespace) {
         top.set(v);
         top.s++;
         return true;
-      } else if (v.ch() == ']' && v.at(1) == ']' && delim == STYLE_I_PRAGMAT_BEGIN_SYMBOL) {
+      } else if (v.ch() == '|' && v.at(1) == ']' && delim == STYLE_I_PRAGMAT_BEGIN_SYMBOL) {
         top.set(v);
         top.s++;
         return true;
@@ -475,7 +475,7 @@ bool Scanner::nextPreprocessorItem(Cursor &top, Attribute *delim) {
       } else if ((Keywords::findKeyword(a68, "PRAGMAT") != nullptr && isBold(v, "PRAGMAT")) ||
                  (Keywords::findKeyword(a68, "PR") != nullptr && isBold(v, "PR")) ||
                  (Keywords::findKeyword(a68, "ORDER") != nullptr && isBold(v, "ORDER")) ||
-                 (Keywords::findKeyword(a68, "[[") != nullptr && v.ch() == '[' && v.at(1) == '[')) {
+                 (!opts.strict && supper() && v.ch() == '[' && v.at(1) == '|')) {
         // We caught a PRAGMAT.
         if (isBold(v, "PRAGMAT")) {
           delim[0] = BOLD_PRAGMAT_SYMBOL;
@@ -483,9 +483,9 @@ bool Scanner::nextPreprocessorItem(Cursor &top, Attribute *delim) {
         } else if (isBold(v, "PR")) {
           delim[0] = STYLE_I_PRAGMAT_SYMBOL;
           v.s += String("PR").length();
-        } else if (v.ch() == '[' && v.at(1) == '[' && !opts.strict && supper()) {
+        } else if (v.ch() == '[') {
           delim[0] = STYLE_I_PRAGMAT_BEGIN_SYMBOL;
-          v.s += String("[[").length();
+          v.s += String("[|").length();
         }
         // Sic: an ORDER pragmat sets no delimiter.
         bool found = getPragmatItem(v);
@@ -838,7 +838,7 @@ String Scanner::pragment(Attribute type) {
       termS = "pr";
       pragmat = true;
     } else if (type == STYLE_I_PRAGMAT_BEGIN_SYMBOL) {
-      termS = "]]";
+      termS = "|]";
       pragmat = true;
     } else if (type == BOLD_PRAGMAT_SYMBOL) {
       termS = "pragmat";
@@ -1200,20 +1200,10 @@ void Scanner::getNextToken(bool inFormat, Attribute *att) {
   } else if (c == QUOTE_CHAR) {
     scanStringDenotation(inFormat, att);
   } else if (c == '[' && !opts.strict && supper()) {
-    // Either a single [ or [[ for a pragmat.
+    // Either a single [ or [| for a pragmat.
     put(c);
     c = nextChar(false);
-    if (c == '[') {
-      put(c);
-      nextChar(false);
-    }
-    terminate();
-    att[0] = STOP;
-  } else if (c == ']' && !opts.strict && supper()) {
-    // Either a single ] or ]] for a pragmat.
-    put(c);
-    c = nextChar(false);
-    if (c == ']') {
+    if (c == '|') {
       put(c);
       nextChar(false);
     }
@@ -1226,10 +1216,10 @@ void Scanner::getNextToken(bool inFormat, Attribute *att) {
     terminate();
     att[0] = STOP;
   } else if (c == '|') {
-    // Bar.
+    // Bar, |: or the |] of a pragmat.
     put(c);
     c = nextChar(false);
-    if (c == ':') {
+    if (c == ':' || (c == ']' && !opts.strict && supper())) {
       put(c);
       nextChar(false);
     }

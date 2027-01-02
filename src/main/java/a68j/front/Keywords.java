@@ -126,8 +126,8 @@ public final class Keywords {
             addKeyword(a68, ORF_SYMBOL, "OREL");
             addKeyword(a68, BRIEF_COMMENT_BEGIN_SYMBOL, "{");
             addKeyword(a68, BRIEF_COMMENT_END_SYMBOL, "}");
-            addKeyword(a68, STYLE_I_PRAGMAT_BEGIN_SYMBOL, "[[");
-            addKeyword(a68, STYLE_I_PRAGMAT_END_SYMBOL, "]]");
+            addKeyword(a68, STYLE_I_PRAGMAT_BEGIN_SYMBOL, "[|");
+            addKeyword(a68, STYLE_I_PRAGMAT_END_SYMBOL, "|]");
             addKeyword(a68, QUOTE_SYMBOL, "'");
             addKeyword(a68, WORD_SYMBOL, "WORD");
 

@@ -89,8 +89,8 @@
       ]
     },
     "supper": {
-      "comment": "SUPPER stropping: from the first reserved word in lower case or [[ to the end of the file",
-      "begin": "(?=\\[\\[|\\b(?:postlude|access|assert|module|struct|andth|begin|false|union|while|bool|case|elif|else|esac|flex|goto|heap|isnt|mode|orel|ouse|prio|proc|skip|then|true|void|end|for|int|loc|nil|par|pub|ref|do|fi|if|od|op)\\b)",
+      "comment": "SUPPER stropping: from the first reserved word in lower case or [| to the end of the file",
+      "begin": "(?=\\[\\||\\b(?:postlude|access|assert|module|struct|andth|begin|false|union|while|bool|case|elif|else|esac|flex|goto|heap|isnt|mode|orel|ouse|prio|proc|skip|then|true|void|end|for|int|loc|nil|par|pub|ref|do|fi|if|od|op)\\b)",
       "end": "(?!)",
       "patterns": [
         {
@@ -757,10 +757,10 @@
       ]
     },
     "s-pragmat": {
-      "comment": "[[ ... ]] is the only pragmat in SUPPER (GNU).",
+      "comment": "[| ... |] is the only pragmat in SUPPER (GNU).",
       "name": "meta.preprocessor.pragmat.algol68",
-      "begin": "\\[\\[",
-      "end": "\\]\\]",
+      "begin": "\\[\\|",
+      "end": "\\|\\]",
       "beginCaptures": {
         "0": {
           "name": "punctuation.definition.pragmat.begin.algol68"

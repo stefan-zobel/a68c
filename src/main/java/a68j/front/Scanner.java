@@ -530,7 +530,7 @@ public final class Scanner {
                     top.set(v);
                     top.s++;
                     return true;
-                } else if (v.ch() == ']' && v.at(1) == ']' && delim == STYLE_I_PRAGMAT_BEGIN_SYMBOL) {
+                } else if (v.ch() == '|' && v.at(1) == ']' && delim == STYLE_I_PRAGMAT_BEGIN_SYMBOL) {
                     top.set(v);
                     top.s++;
                     return true;
@@ -604,7 +604,7 @@ public final class Scanner {
                 } else if ((Keywords.findKeyword(a68, "PRAGMAT") != null && isBold(v, "PRAGMAT"))
                         || (Keywords.findKeyword(a68, "PR") != null && isBold(v, "PR"))
                         || (Keywords.findKeyword(a68, "ORDER") != null && isBold(v, "ORDER"))
-                        || (Keywords.findKeyword(a68, "[[") != null && v.ch() == '[' && v.at(1) == '[')) {
+                        || (!opts.strict && supper() && v.ch() == '[' && v.at(1) == '|')) {
                     // We caught a PRAGMAT.
                     if (isBold(v, "PRAGMAT")) {
                         delim[0] = BOLD_PRAGMAT_SYMBOL;
@@ -612,9 +612,9 @@ public final class Scanner {
                     } else if (isBold(v, "PR")) {
                         delim[0] = STYLE_I_PRAGMAT_SYMBOL;
                         v.s += "PR".length();
-                    } else if (v.ch() == '[' && v.at(1) == '[' && !opts.strict && supper()) {
+                    } else if (v.ch() == '[') {
                         delim[0] = STYLE_I_PRAGMAT_BEGIN_SYMBOL;
-                        v.s += "[[".length();
+                        v.s += "[|".length();
                     }
                     // Sic: an ORDER pragmat sets no delimiter.
                     boolean found = getPragmatItem(v);
@@ -994,7 +994,7 @@ public final class Scanner {
                 termS = "pr";
                 pragmat = true;
             } else if (type == STYLE_I_PRAGMAT_BEGIN_SYMBOL) {
-                termS = "]]";
+                termS = "|]";
                 pragmat = true;
             } else if (type == BOLD_PRAGMAT_SYMBOL) {
                 termS = "pragmat";
@@ -1358,20 +1358,10 @@ public final class Scanner {
         } else if (c == QUOTE_CHAR) {
             scanStringDenotation(inFormat, att);
         } else if (c == '[' && !opts.strict && supper()) {
-            // Either a single [ or [[ for a pragmat.
+            // Either a single [ or [| for a pragmat.
             put(c);
             c = nextChar(false);
-            if (c == '[') {
-                put(c);
-                nextChar(false);
-            }
-            terminate();
-            att[0] = STOP;
-        } else if (c == ']' && !opts.strict && supper()) {
-            // Either a single ] or ]] for a pragmat.
-            put(c);
-            c = nextChar(false);
-            if (c == ']') {
+            if (c == '|') {
                 put(c);
                 nextChar(false);
             }
@@ -1384,10 +1374,10 @@ public final class Scanner {
             terminate();
             att[0] = STOP;
         } else if (c == '|') {
-            // Bar.
+            // Bar, |: or the |] of a pragmat.
             put(c);
             c = nextChar(false);
-            if (c == ':') {
+            if (c == ':' || (c == ']' && !opts.strict && supper())) {
                 put(c);
                 nextChar(false);
             }

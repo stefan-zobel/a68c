@@ -42,7 +42,7 @@ Extensions view, menu "…", "Install from VSIX…", or
 | numbers | `42`, `1 000`, `1.5e-3`, `.25`, `16rff`, `2r1010` | `constant.numeric.*` |
 | strings | `"a""b'n'(u00e4)"` | `string.quoted.double`, escapes `constant.character.escape` |
 | comments | `{ … { nested } … }` | `comment.block` |
-| pragmats | `[[ include "x.a68" ]]` | `meta.preprocessor.pragmat` |
+| pragmats | `[\| include "x.a68" \|]` | `meta.preprocessor.pragmat` |
 | format texts | `$3d$` (split, not compiled by ga68) | `meta.format` |
 | errors | `×`, `¬` outside strings, `2r03`, `foo_Bar` | `invalid.illegal` |
 

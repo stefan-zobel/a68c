@@ -38,7 +38,7 @@ regimes apart decides for the rest of the file:
 | First such word | Regime |
 |---|---|
 | a reserved word in capitals (`BEGIN`, `PROC`, `INT`, `MODE`, `PR`, `CO`, ...) or `#` | UPPER |
-| a reserved word in lower case (`begin`, `proc`, `int`, `mode`, ...) or `[[` | SUPPER |
+| a reserved word in lower case (`begin`, `proc`, `int`, `mode`, ...) or `[\|` | SUPPER |
 
 Before that word, comments in braces, strings, numbers and names are
 colored by rules that hold in both regimes. A program in UPPER declares its

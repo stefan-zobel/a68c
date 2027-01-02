@@ -254,9 +254,6 @@ def to_supper(text):
                 out.append("\n" * src.count("\n"))
         elif kind == "comment":
             emit(brief(txt))
-        elif kind == "other" and txt in "[]" and out and out[-1] == txt:
-            # [[ and ]] are pragmat brackets in SUPPER: a[b[i]] needs a blank.
-            out.append(" "); out.append(txt)
         else:
             emit(txt)
     return "".join(out)

@@ -206,7 +206,10 @@ of the tests are recorded with GCC commit bb5c3bfcb28b.
 
 From later commits a68c has 9eb44775b (an operator that is declared
 without operands is reported, and a formula with it no longer ends the
-compiler) and, written anew for its own back end, what 65211df70 adds:
+compiler), 90405f4f7 (the brackets of the pragmat in SUPPER stropping are
+`[| ... |]` instead of `[[ ... ]]`, so that `a[b[i]]` is accepted; the
+representation can still change until GCC 17 is released) and, written anew
+for its own back end, what 65211df70 adds:
 one-dimensional rows in formal holes for C, and their names as results, but
 not for all modes of the elements ([nest-c.md](nest-c.md)). The
 powers of complex numbers, which ga68 has since 14a576f7d, are written

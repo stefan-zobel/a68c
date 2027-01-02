@@ -252,7 +252,7 @@ PROC brackets end = (INT i, lim) INT:
    BEGIN
       INT j := i + 2, result := 0;
       WHILE result = 0 AND j < lim
-      DO IF s[j] = "]" AND s[j + 1] = "]" THEN result := j + 1 ELSE j +:= 1 FI OD;
+      DO IF s[j] = "|" AND s[j + 1] = "]" THEN result := j + 1 ELSE j +:= 1 FI OD;
       IF result = 0 THEN error ("unterminated pragmat", i); lim ELSE result FI
    END;
 
@@ -278,7 +278,7 @@ PROC comment end = (INT i, lim) INT:
    BEGIN
       CHAR c = s[i];
       IF c = lbrace THEN brace end (i, lim)
-      ELIF c = "[" AND IF i < lim THEN s[i + 1] = "[" ELSE FALSE FI THEN brackets end (i, lim)
+      ELIF NOT upper AND c = "[" AND IF i < lim THEN s[i + 1] = "|" ELSE FALSE FI THEN brackets end (i, lim)
       ELIF upper AND c = hash THEN char end (i, lim, hash)
       ELIF IF upper THEN bold start (i) ELSE FALSE FI
       THEN INT e = bold end (i, lim);

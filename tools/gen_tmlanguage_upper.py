@@ -16,7 +16,7 @@ PR and PRAGMAT exist only in UPPER. A TextMate grammar sees one line at a
 time and cannot look at the whole file first. So the first word that tells
 the regimes apart decides the rest of the file: a reserved word in capitals
 (BEGIN, PROC, INT, PR, CO) or a # opens a region for UPPER, a reserved word
-in lower case (begin, proc, int) or [[ one for SUPPER. Neither region ever
+in lower case (begin, proc, int) or [| one for SUPPER. Neither region ever
 ends (the end pattern (?!) never matches). Before that word, a neutral set
 of rules colors comments in braces, strings, numbers and names.
 
@@ -522,8 +522,8 @@ rules["upper"] = {
     "patterns": [{"include": "#u-" + n} for n in U_ORDER],
 }
 rules["supper"] = {
-    "comment": "SUPPER stropping: from the first reserved word in lower case or [[ to the end of the file",
-    "begin": r"(?=\[\[|" + words(S_DECIDE) + ")",
+    "comment": "SUPPER stropping: from the first reserved word in lower case or [| to the end of the file",
+    "begin": r"(?=\[\||" + words(S_DECIDE) + ")",
     "end": "(?!)",
     "patterns": [{"include": "#s-" + n} for n in ORDER],
 }

@@ -1,0 +1,24 @@
+{ Subscripts that end or begin with another bracket, and the pragmat
+  [| ... |], which only begins with a bracket in front of a bar. }
+begin
+   proc line = (int i) void: puts (whole (i, 0) + "'n");
+   [3] int a := (10, 20, 30), b := (3, 1, 2);
+   [2] [2] int m := ((1, 2), (3, 4));
+   [2, 2] int t := ((5, 6), (7, 8));
+   line (a[b[2]]);
+   line (a[b[b[1]]]);
+   line (m[b[2]][b[3]]);
+   line (t[b[3], b[2]]);
+   line (a[[] int (b)[1]]);
+   line (UPB a[b[2]:b[1]]);
+   a[b[1]] := a[b[2]] + 1;
+   line (a[3]);
+   [b[3]] int c;
+   line (UPB c);
+   { Bars next to brackets. }
+   line ((b[1] = 3|a[1]|a[2]));
+   line ((b[2]|a[1],a[2]|a[3]));
+   line ((false|a[1]|:true|a[b[3]]|0));
+   { Brackets in strings and comments: [| |] ]] [[ }
+   puts ("[| [[ ]] |]'n")
+end

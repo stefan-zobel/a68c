@@ -9,40 +9,6 @@ What is not planned yet. Formatted transput has a file of its own:
 end follows and what was taken over later. These changes of ga68 are newer
 and put off for now.
 
-### The brackets of the pragmat: `[| ... |]` instead of `[[ ... ]]`
-
-In the default stropping regime the scanner reads `]]` as the end of a
-pragmat and `[[` as its begin, wherever they stand. So nested subscripts are
-not accepted without a space:
-
-| Text | Result |
-|---|---|
-| `a[b[2]]` | error: unexpected close symbol, check for missing matching ']' |
-| `a[b[2] ]` | accepted |
-| `m[i[1]][i[2]]` | the same error |
-| `a[[] int (b)[1]]` | error: unrecognized pragmat '' |
-
-With `-fstropping=upper` there is no such pragmat, and all of them are
-accepted. The module `Genie_Formats` (`backend/lib/genieformats.a68`) writes
-`a[b[i] ]` for this reason.
-
-ga68 had the same defect. It was reported on its mailing list on 2026-12-27
-(<https://gcc.gnu.org/pipermail/algol68/2026-December/002073.html>), and since
-commit 90405f4f777d of 2026-12-28 the brackets are `[|` and `|]`: `[` begins
-a pragmat only before `|`, `]` is always a symbol of its own, and `|]` ends a
-pragmat only in the default stropping regime without `-std=algol68`. The
-representation can still change until GCC 17 is released.
-
-What a change touches here:
-
-- the keywords and three places of the scanner, in both compilers;
-- the programs that use `[[include ...]]` (`tests/extra/include-1.a68`,
-  `tests/extra/include/lib/sum.a68`, `tests/options/include-invalid-name.a68`,
-  `tests/options/include-tilde.a68`) and the copies of ga68 tests that do;
-- `docs/editor.md`, `docs/ga68-bug-reports.md` and `tools/gen_tmlanguage.py`;
-- programs with the old brackets are not accepted any more, unless both
-  forms are.
-
 ### Extensions of GNU: possible later
 
 - The operator `WORDEN` (ga68 commit 9ad9f7f18): from `SIZETY int`, `real`

@@ -132,8 +132,8 @@
   breaks, only those names of Genie_Transput that Algol 68 Genie has with
   the same meaning (except col of a File in gf_column and gf_column_in,
   and the procedures gt_... for reading one character at a time, which
-  the test replaces), and no other module.  Not ]] in SUPPER stropping,
-  where it ends a pragmat: a[b[i] ] instead of a[b[i]]. }
+  the test replaces), and no other module.  a[b[i] ] instead of a[b[i]]:
+  ga68 before GCC 17 reads ]] in SUPPER stropping as the end of a pragmat. }
 
 module Genie_Formats =
 access Genie_Transput
@@ -900,7 +900,7 @@ def
              do if ek[i] = gf_frame
                 then (NOT hidden[i] | w +:= outs[i])
                 elif ek[i] = gf_insertion
-                then string s = text of sub[src[i] ];  { not ]]: in SUPPER stropping ]] ends a pragmat }
+                then string s = text of sub[src[i] ];  { not ]], see above }
                      to count[i] do w +:= (blank[i] | (UPB s - LWB s + 1) * " " | s) od
                 else put (f, w);
                      w := "";

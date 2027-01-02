@@ -1130,7 +1130,8 @@ found`. The expected result is a program that prints `ok`, as it does
 when the directory is called `plaindir`, or when ga68 is run in the
 directory as `ga68 main.a68`. The same happens with a `~` in the
 directory of the filename (`[[include "a~b/lib.a68"]]`). Algol 68 Genie
-finds the file in both cases.
+finds the file in both cases. (Since commit 90405f4f777d the brackets of
+the pragmat are `[| ... |]`.)
 
 `a68_relpath` (a68-parser-scanner.cc, line 866; measured with GCC trunk
 17.0.0 20261116, commit bb5c3bfcb28b) joins the directory of the

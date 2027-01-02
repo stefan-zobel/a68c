@@ -51,7 +51,7 @@ with ga68:
   `"…"` inside is skipped: `{ "}" }` is *one* comment. `co`, `comment`,
   `#` and `note` are no comments in SUPPER (ga68 reports a syntax error for
   `# x #`).
-- **Pragmats** exist only as `[[ … ]]`, e.g. `[[ include "file.a68" ]]`.
+- **Pragmats** exist only as `[| … |]`, e.g. `[| include "file.a68" |]`.
   `pr` and `pragmat` do not exist in SUPPER.
 - **Strings**: `"…"`, with `""` for a quote and the GNU escapes
   `'n 'f 'r 't ''` and `'(u00e4, U0001F600)`. Any other character after
@@ -189,7 +189,7 @@ ga68 `-fstropping=upper`, and SUPPER stropping with the rules of sections
 **The regime.** A TextMate grammar sees one line at a time. The first word
 that tells the regimes apart decides for the rest of the file: a reserved
 word in capitals or `#` opens a region with the rules for UPPER, a
-reserved word in lower case or `[[` one with the rules for SUPPER. Neither
+reserved word in lower case or `[|` one with the rules for SUPPER. Neither
 region ever ends (its end pattern `(?!)` never matches). Before that word,
 rules that hold in both regimes color comments in braces, strings, numbers
 and names. Lower case reserved words that are common identifiers in UPPER

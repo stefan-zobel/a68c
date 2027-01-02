@@ -1,6 +1,7 @@
 { dg-options "-fstropping=supper" }
 access Genie_Transput (
-   int k := 3; { a comment with $ }
+   int k := 3; { a comment with $ } [| a pragmat with $ |]
+   int i = a[[] int (b)[1]];
    FORMAT f = $n(k)d, " it''s" l$;
    printf ((f, 42));
    printf (($g(case k in 1, 2 out 3 esac)f($g$)l$, 1, 2));

@@ -20,7 +20,7 @@ src/main/java/a68j/front/Scanner.java and Keywords.java):
 * Comments: only { ... }, nestable; a "..." in a comment is skipped, so a
   } inside it does not end the comment. co, comment, # and note do not
   exist in SUPPER.
-* Pragmats: only [[ ... ]] (e.g. [[ include "file.a68" ]]).
+* Pragmats: only [| ... |] (e.g. [| include "file.a68" |]).
 * Strings: "...", "" is a quote, GNU escapes 'n 'f 'r 't '' and
   '(u0041, U0001F600).
 * Bits denotations 2r, 4r, 8r, 10r, 16r; real numbers 1.5, .5, 1e3, 1.e3.
@@ -135,10 +135,10 @@ repo["comment"] = {
 }
 
 repo["pragmat"] = {
-    "comment": "[[ ... ]] is the only pragmat in SUPPER (GNU).",
+    "comment": "[| ... |] is the only pragmat in SUPPER (GNU).",
     "name": "meta.preprocessor.pragmat.algol68",
-    "begin": r"\[\[",
-    "end": r"\]\]",
+    "begin": r"\[\|",
+    "end": r"\|\]",
     "beginCaptures": {"0": {"name": "punctuation.definition.pragmat.begin" + S}},
     "endCaptures": {"0": {"name": "punctuation.definition.pragmat.end" + S}},
     "patterns": [

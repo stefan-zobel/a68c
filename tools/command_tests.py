@@ -309,6 +309,10 @@ def errors(t):
     out = t.compile("operands.a68", "-o", "operands", status=1, error="incorrect number of operands for NONE",
                     messages=True)
     t.check(out.count("error:") == 1, f"operands.a68: {out[:300]}")
+    # The pragmat [| ... |].
+    for i, (text, message) in enumerate(PRAGMATS):
+        t.write(f"pragmat{i}.a68", text + "\n")
+        t.compile(f"pragmat{i}.a68", "-o", f"pragmat{i}", status=1, error=message, messages=True)
     t.compile("hello.a68", "bad.a68", status=1, error="more than one Algol 68 file")
     t.compile("hello.a68", "-o", "hello.a68", *(["--keep-c=hello.a68"] if EXE else []), status=1,
               error="would replace the input file")
@@ -321,6 +325,19 @@ def errors(t):
     with open(os.path.join(t.dir, "hello.a68")) as f:
         t.check(f.read() == HELLO, "the source is changed")
 
+
+# Wrong uses of the pragmat [| ... |], and a part of the message.
+PRAGMATS = (
+    ('[|invalid Foo in "module"|] begin skip end', "unrecognized pragmat 'invalid'"),
+    ('[|access Foo in|] begin skip end', "in 'access' pragmat, expected string"),
+    ('[|access Foo in "a"|] [|access Foo in "b"|] begin skip end', "cannot appear in multiple 'access' pragmats"),
+    ('begin [|include "x.a68"|] skip end', "included file not found"),
+    ('begin [|include "x.a68" skip end', "error in pragment"),
+    ('begin [|include "x.a68"] skip end', "error in pragment"),
+    ('[| begin skip end', "unterminated pragmat"),
+    ('begin skip |] end', "is an invalid serial clause"),
+    ('[[include "x.a68"]] begin skip end', "error:"),
+)
 
 # Formal holes for C with modes that the compiler does not accept, and a part of its message.
 HOLES = (

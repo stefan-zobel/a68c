@@ -103,7 +103,7 @@ style of the libga68 preludes (`standard.a68.in`, `posix.a68`):
 | identifiers that are reserved in SUPPER: `out`, `in`, `file`, `word` | `out_`, `in_`, `file_`, `word_` |
 | the modes `FILE` and `CHANNEL` | `File` and `Channel`, the modes of `Genie_Transput` (the reserved words `file` and `channel` of ga68 denote modes that ga68 does not provide yet) |
 | comments `# ... #`, `CO ... CO`, `COMMENT ... COMMENT` | `{ ... }` |
-| `a[b[i]]` | `a[b[i] ]` (in SUPPER, `]]` closes a pragmat) |
+| `a[b[i]]` | `a[b[i] ]` in programs converted when `]]` still ended a pragmat in SUPPER; `tools/a68supper.py` no longer writes the blank |
 
 The trailing underscore is the way ga68 provides for this: it is not part
 of the identifier, but it prevents the word from being read as a reserved

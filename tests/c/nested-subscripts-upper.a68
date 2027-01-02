@@ -1,0 +1,7 @@
+{ dg-options "-fstropping=upper" }
+# The same in UPPER stropping, which has no pragmat with brackets. #
+BEGIN
+   [3] INT a := (10, 20, 30), b := (3, 1, 2);
+   puts (whole (a[b[2]], 0) + "'n");
+   puts (whole (a[[] INT (b)[1]], 0) + "'n")
+END

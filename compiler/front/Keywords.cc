@@ -112,8 +112,8 @@ void setUpTables(A68 &a68) {
     addKeyword(a68, Attribute::ORF_SYMBOL, "OREL");
     addKeyword(a68, Attribute::BRIEF_COMMENT_BEGIN_SYMBOL, "{");
     addKeyword(a68, Attribute::BRIEF_COMMENT_END_SYMBOL, "}");
-    addKeyword(a68, Attribute::STYLE_I_PRAGMAT_BEGIN_SYMBOL, "[[");
-    addKeyword(a68, Attribute::STYLE_I_PRAGMAT_END_SYMBOL, "]]");
+    addKeyword(a68, Attribute::STYLE_I_PRAGMAT_BEGIN_SYMBOL, "[|");
+    addKeyword(a68, Attribute::STYLE_I_PRAGMAT_END_SYMBOL, "|]");
     addKeyword(a68, Attribute::QUOTE_SYMBOL, "'");
     addKeyword(a68, Attribute::WORD_SYMBOL, "WORD");
 

@@ -4,7 +4,7 @@ BEGIN NOTE $ not a format ETON
    { a brief comment { nested } with "}" and $ }
    PR some pragmat with $ PR
    PRAGMAT $ PRAGMAT
-   [[ a brief pragmat with $ ]]
+   INT i = a[[] INT (b)[1]]; # brackets that are no pragmat #
    # COUNT and CODE are not CO #
    printf (($g # a comment inside # x CO and another CO g l$, 1, 2))
 END
