@@ -52,6 +52,7 @@ WAITS = """#include <a68c.h>
 #include <stdatomic.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
 #ifdef _WIN32
 #include <windows.h>
 static void nap(void) { Sleep(1); }
@@ -71,13 +72,15 @@ static void call(void *data) { (*(void (**)(void))data)(); }
 void wrong(void (*f)(void)) { a68_wait(call, &f); }
 static void again(void *data) { a68_wait(poll, data); }
 void nested(int n) { a68_wait(again, &n); }
+static void quit(void *data) { _Exit(*(int *)data); }
+void leave(int status) { a68_wait(quit, &status); }
 """
 WAITING = """begin
    mode List = struct (int item, ref List next);
    proc (int, ref int, string) void await = nest C "await";
    proc void release = nest C "release";
    proc (proc void) void wrong = nest C "wrong";
-   proc (int) void nested = nest C "nested";
+   proc (int) void nested = nest C "nested", leave = nest C "leave";
    proc garbage = (int lists) void:
       to lists
       do ref List list := nil;
@@ -347,6 +350,7 @@ def waiting(t):
                     " line (a)", "343\n", 0, ""),
             ("two", "int a, b; par (a := waiter (2), b := waiter (1), (garbage (300); release; garbage (300); release));"
                     " line (a); line (b)", "344\n343\n", 0, ""),
+            ("output", "line (1); leave (0)", "1\n", 0, ""),
             ("none", "release; line (waiter (1))", "343\n", 0, ""),
             ("wrong", "line (1); wrong (void: line (2))", "1\n", 134,
              "wrong.a68:5: runtime error: C code called a procedure in a68_wait"),

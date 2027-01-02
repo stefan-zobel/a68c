@@ -223,6 +223,7 @@ call. `a68c` finds the header `a68c.h` by itself.
 
 - `f` can use the memory that the C function got as arguments: strings, rows
   and the objects of names stay where they are.
+- What the program has written with `puts` appears before it waits.
 - `f` must not call procedures of the program, which is an error when the
   program runs, and must not be left with `longjmp`. Do both after `a68_wait`.
 - Use it only for what can take long. The call takes a lock that all threads

@@ -22,6 +22,7 @@
 
 #include "a68.h"
 
+#include "a68_io.h"
 #include "a68_par.h"
 #include "a68_threads.h"
 #include "a68c.h"
@@ -323,7 +324,10 @@ void a68_wait(void (*wait)(void *), void *data) {
     return;
   }
   a68_waiting = true;
-  outside(mut, [=] { wait(data); });
+  outside(mut, [=] {
+    a68_flush_output();  // the output appears before the program waits
+    wait(data);
+  });
   a68_waiting = false;
 }
 
