@@ -1,0 +1,50 @@
+{ The powers of complex numbers with an integral exponent. }
+begin
+   proc line = (string s) void: puts (s + "'n");
+   proc show = (compl z) string: fixed (re of z, 0, 4) + " " + fixed (im of z, 0, 4);
+   proc long_show = (long compl z) string: fixed (re of z, 0, 10) + " " + fixed (im of z, 0, 10);
+   proc long_long_show = (long long compl z) string: fixed (re of z, 0, 10) + " " + fixed (im of z, 0, 10);
+
+   compl z = 2.0 I 1.0, zero = 0.0 I 0.0, i = 0.0 I 1.0;
+   line ("powers " + show (z ** 0) + " | " + show (z ** 1) + " | " + show (z ** 2) + " | " + show (z ** 3)
+         + " | " + show (z ** 10));
+   line ("negative " + show (z ** -1) + " | " + show (z ** -2) + " | " + show (i ** -1) + " | " + show (i ** -3));
+   line ("unit " + show (i ** 2) + " | " + show (i ** 3) + " | " + show (i ** 4) + " | " + show (i ** 1001));
+   line ("zero " + show (zero ** 0) + " | " + show (zero ** 1) + " | " + show (zero ** 7));
+   compl bad = zero ** -4;
+   line ("not a number " + (re of bad = re of bad | "no" | "yes") + " " + (im of bad = im of bad | "no" | "yes"));
+   line ("others " + show (z UP 3) + " | " + show (z ^ 3) + " | " + show ((1.0 I 0.0) ** max_int) + " | "
+         + show ((1.0 I 0.0) ** (- max_int - 1)) + " | " + show ((-1.0 I 0.0) ** max_int));
+
+   { The formula binds more tightly than the product, and from the left. }
+   line ("priority " + show (z * z ** 2) + " | " + show (z ** 2 ** 2) + " | " + show (- z ** 2));
+
+   { A square root of pi and the logarithm of 2, as checked values. }
+   compl w = 1.772453850905516 I 0.693147180559945;
+   proc near = (compl a, b) bool: ABS (a - b) / ABS b < 1e-5;
+   line ("real " + (near (w ** 3, 3.013585612736274 I 6.199733618921876) | "T" | "F")
+         + (near (w ** -3, 0.063419347404952 I -0.130470180948190) | "T" | "F")
+         + (near (w ** 14, 3.967944811398150e+03 I -7.151534439415600e+03) | "T" | "F")
+         + (near (w ** -14, 5.932130814451802e-05 I 1.069164008955106e-04) | "T" | "F"));
+
+   long compl lz = long 2.0 I long 1.0, lw = long 1.772453850905516 I long 0.693147180559945;
+   proc long_near = (long compl a, b) bool: ABS (a - b) / ABS b < long 1e-13;
+   long compl lbad = (long 0.0 I long 0.0) ** -1;
+   line ("long " + long_show (lz ** 3) + " | " + long_show (lz ** -2) + " | " + long_show (lz UP 2) + " | "
+         + long_show (lz ^ 0) + " | " + (re of lbad = re of lbad | "number" | "not a number"));
+   line ("long real " + (long_near (lw ** 3, long 3.013585612736274 I long 6.199733618921876) | "T" | "F")
+         + (long_near (lw ** -3, long 0.063419347404952 I - long 0.130470180948190) | "T" | "F")
+         + (long_near (lw ** 14, long 3.967944811398150e+03 I - long 7.151534439415600e+03) | "T" | "F")
+         + (long_near (lw ** -14, long 5.932130814451802e-05 I long 1.069164008955106e-04) | "T" | "F"));
+
+   long long compl llz = long long 2.0 I long long 1.0;
+   long long compl llbad = (long long 0.0 I long long 0.0) ** -2;
+   line ("long long " + long_long_show (llz ** 3) + " | " + long_long_show (llz ** -2) + " | "
+         + long_long_show (llz UP 2) + " | " + long_long_show (llz ^ 1) + " | "
+         + (re of llbad = re of llbad | "number" | "not a number"));
+
+   { In a loop: the result is a new value every time. }
+   compl sum := zero;
+   for k from -20 to 20 do sum +:= (0.5 I 0.5) ** k od;
+   line ("sum " + show (sum))
+end

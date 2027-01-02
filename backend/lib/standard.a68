@@ -25,8 +25,9 @@
 
 { a68j: this copy differs from the one generated for libga68 in fixed,
   float and string_to_real (and their long variants) and in
-  long_standardize and long_long_standardize, where libga68 has defects;
-  each change is marked "a68j:".  }
+  long_standardize and long_long_standardize, where libga68 has defects,
+  and it has the powers of complex numbers; each change is marked
+  "a68j:".  }
 
 module Standard =
 def
@@ -86,6 +87,24 @@ def
             else -arctan(zr/zi) + pi/ 2* SIGN zi
             fi
        fi;
+
+    { a68j: the power of a complex number with an integral exponent, by
+      repeated squaring.  A negative power of zero is not a number.  }
+    pub op ** = ( compl z, int n)  compl:
+       if re'z = 0.0 AND im'z = 0.0 AND n < 0
+       then (0.0 / 0.0, 0.0 / 0.0)
+       else  compl power := (1.0, 0.0), square := z;
+            long int rest := ABS LENG n;
+            while rest > long 0
+            do if ODD rest then power := power * square fi;
+               square := square * square;
+               rest := rest OVER long 2
+            od;
+            (n < 0 |  compl (1.0, 0.0) / power | power)
+       fi;
+    pub op UP = ( compl z, int n)  compl: z ** n;
+    pub op ^ = ( compl z, int n)  compl: z ** n;
+
     pub op = = (long compl a,b) bool: (re'a = re'b AND im'a = im'b);
     pub op EQ = (long compl a,b) bool: a = b;
 
@@ -136,6 +155,24 @@ def
             else -long_arctan(zr/zi) + long_pi/long 2*LENG SIGN zi
             fi
        fi;
+
+    { a68j: the power of a complex number with an integral exponent, by
+      repeated squaring.  A negative power of zero is not a number.  }
+    pub op ** = (long compl z, int n) long compl:
+       if re'z = long 0.0 AND im'z = long 0.0 AND n < 0
+       then (long 0.0 / long 0.0, long 0.0 / long 0.0)
+       else long compl power := (long 1.0, long 0.0), square := z;
+            long int rest := ABS LENG n;
+            while rest > long 0
+            do if ODD rest then power := power * square fi;
+               square := square * square;
+               rest := rest OVER long 2
+            od;
+            (n < 0 | long compl (long 1.0, long 0.0) / power | power)
+       fi;
+    pub op UP = (long compl z, int n) long compl: z ** n;
+    pub op ^ = (long compl z, int n) long compl: z ** n;
+
     pub op = = (long long compl a,b) bool: (re'a = re'b AND im'a = im'b);
     pub op EQ = (long long compl a,b) bool: a = b;
 
@@ -186,6 +223,23 @@ def
             else -long_long_arctan(zr/zi) + long_long_pi/long long 2*LENG LENG SIGN zi
             fi
        fi;
+
+    { a68j: the power of a complex number with an integral exponent, by
+      repeated squaring.  A negative power of zero is not a number.  }
+    pub op ** = (long long compl z, int n) long long compl:
+       if re'z = long long 0.0 AND im'z = long long 0.0 AND n < 0
+       then (long long 0.0 / long long 0.0, long long 0.0 / long long 0.0)
+       else long long compl power := (long long 1.0, long long 0.0), square := z;
+            long int rest := ABS LENG n;
+            while rest > long 0
+            do if ODD rest then power := power * square fi;
+               square := square * square;
+               rest := rest OVER long 2
+            od;
+            (n < 0 | long long compl (long long 1.0, long long 0.0) / power | power)
+       fi;
+    pub op UP = (long long compl z, int n) long long compl: z ** n;
+    pub op ^ = (long long compl z, int n) long long compl: z ** n;
 
     { 10.2.3.8.l L bitspack. }
 

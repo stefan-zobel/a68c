@@ -7,7 +7,7 @@ What is not planned yet. Formatted transput has a file of its own:
 
 [`PORTING.md`](PORTING.md), section 10, says which state of ga68 the front
 end follows and what was taken over later. These changes of ga68 are newer
-and not decided yet.
+and put off for now.
 
 ### The brackets of the pragmat: `[| ... |]` instead of `[[ ... ]]`
 
@@ -43,21 +43,24 @@ What a change touches here:
 - programs with the old brackets are not accepted any more, unless both
   forms are.
 
-### The operator `WORDEN`
-
-ga68 commit 9ad9f7f18: from `SIZETY int`, `real` and `bits` to the word
-modes. It was left out because it is only useful together with `nest C`,
-which the C back end now has.
-
-### `ISNAN`, `ISINF` and the power of complex numbers
-
-ga68 commit 14a576f7d6cd, in its standard prelude and its module `GNU`.
-
 ### The name of a row as the result of a C function
 
 ga68 commit 65211df70b37 also accepts `proc ref [] int` as the mode of a
 formal hole for C. The C back end has rows as parameters and as results
-([`nest-c.md`](nest-c.md)), but not their names.
+([`nest-c.md`](nest-c.md)), but not their names. Of the changes in this
+section this is the most urgent one.
+
+### Extensions of GNU: possible later
+
+- The operator `WORDEN` (ga68 commit 9ad9f7f18): from `SIZETY int`, `real`
+  and `bits` to the word modes. It was left out because it is only useful
+  together with `nest C`, which the C back end now has. Alone it is of
+  little use: the word modes are no modes of formal holes for C yet, and
+  there is no way back from them.
+- The operators `ISNAN` and `ISINF` for the real and complex modes (ga68
+  commit 14a576f7d6cd, in its module `GNU`).
+- The power of `word compl` with an integral exponent (the same commit).
+  The powers of `compl`, `long compl` and `long long compl` are there.
 
 ## Formal holes for C
 
