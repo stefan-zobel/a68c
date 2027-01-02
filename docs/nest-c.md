@@ -178,6 +178,8 @@ formal hole itself. It can call C functions that call procedures again.
 - A procedure can jump to a label outside. This leaves the C functions in
   between as `longjmp` does: they do not free their memory or unlock their
   locks. Do not jump over C++ code that has destructors to run.
+- C code can also leave a procedure with `longjmp`. Procedures that the same C
+  function calls after that must not jump to labels outside of themselves.
 - C must call the procedure in the thread that called the C function, or in
   another one that the program itself started with `-fpar-threads`. A call in
   a thread that the C code started is an error when the program runs.

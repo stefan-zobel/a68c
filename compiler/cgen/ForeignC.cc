@@ -105,8 +105,6 @@ String ForeignC::caller(Node *p) {
   StringBuilder before;
   StringBuilder after;
   StringBuilder values;
-  // Close the callbacks, the last one first.
-  String closing = "";
   int n = 0;
   // The argument VALUE, a pointer to TYPE into the heap. If the collector can
   // run during the call, the pointer stays on the stack until its end.
@@ -214,14 +212,14 @@ String ForeignC::caller(Node *p) {
       before.append("  void *e").append(n).append(" = a68_open_callback(&").append(b).append(", &callbacks_");
       before.append(callback(t, p)).append(", ").append(x).append(", ").append(g->where(p)).append(");\n");
       values.append(separator).append("e").append(n);
-      closing = String("  a68_close_callback(&") << b << String(");\n") << closing;
     } else {
       types.append(separator).append(ctype(t, p));
       values.append(separator).append('(').append(ctype(t, p)).append(')').append(x);
     }
   }
-  if (!closing.isEmpty()) {
-    after = StringBuilder(closing).append(after);
+  if (callsBack) {
+    before = StringBuilder("  a68_c_call state = a68_begin_c_call();\n").append(before);
+    after = StringBuilder("  a68_end_c_call(state);\n").append(after);
   }
   bool text = yield == g->a68.modes.STRING;
   if (text) {

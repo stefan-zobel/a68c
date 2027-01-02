@@ -92,7 +92,7 @@ void cancel(Clause *clause, const Unit *except) {
 }
 
 [[noreturn]] void end_unit() {
-  a68_leave_callbacks(nullptr);
+  a68_leave_entries(nullptr);
 #ifdef _WIN32
   longjmp(current->start, 1);
 #else

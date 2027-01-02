@@ -124,10 +124,20 @@ void cb_leave(int x) {
   if (x == 3)
     longjmp(back, x);
 }
-int cb_caught(void (*f)(int)) {
+/* Overwrites what the functions that were left had on the stack. */
+__attribute__((noinline)) static void overwrite(void) {
+  volatile unsigned char stack[10000];
+  for (size_t i = 0; i < sizeof stack; i++)
+    stack[i] = 0xa5;
+}
+
+int cb_caught(void (*volatile f)(int)) {
   int x = setjmp(back);
-  if (x)
+  if (x) {
+    overwrite();
+    f(0);
     return x;
+  }
   for (int i = 0; i < 10; i++)
     f(i);
   return -1;

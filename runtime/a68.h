@@ -556,8 +556,10 @@ typedef struct a68_catch {
   a68_obj *frame; /* of the activation of the routine with the clause */
   int clause;     /* the number of the clause */
   struct a68_catch *up;
+  struct a68_entry *entry; /* the innermost one in use at the begin */
 } a68_catch;
 extern __thread a68_catch *a68_catches; /* of this thread */
+extern __thread struct a68_entry *a68_entries; /* in use by this thread */
 
 /* Without the signal mask, which costs a system call to save. */
 #ifdef _WIN32
@@ -573,6 +575,7 @@ A68_INLINE void a68_catch_ready(a68_catch *c) {
   ((_JUMP_BUFFER *)c->state)->Frame = 0;
 #endif
   c->up = a68_catches;
+  c->entry = a68_entries;
   a68_catches = c;
 }
 
@@ -651,25 +654,46 @@ enum { A68_ENTRIES = 64 };
    stack of the caller of the C function, so that the collector finds it. */
 typedef struct a68_callback {
   a68_obj *proc;
-  struct a68_callbacks *set;
-  int entry;
-  a68_catch *catches; /* the innermost clause with labels at the call */
-  struct a68_callback *up;
   const char *file;
   int line;
 } a68_callback;
 
-/* The entries for one mode and the procedures that have them now. */
+/* What an entry calls.  The entries that a thread uses are linked, the
+   innermost first.  This is not on the stack: C code can leave functions with
+   longjmp, and what they had on the stack is lost then. */
+typedef struct a68_entry {
+  a68_callback *callback; /* or null */
+  struct a68_entry *up;
+} a68_entry;
+
+/* The entries for one mode. */
 typedef struct a68_callbacks {
-  void *const *entries;
+  void *const *functions;
   int next;
-  a68_callback *active[A68_ENTRIES];
+  a68_entry entries[A68_ENTRIES];
 } a68_callbacks;
 
-/* The C function that calls PROC, until CALLBACK is closed. */
+/* The C function that calls PROC.  It gets an entry, which is free again
+   after a68_leave_entries. */
 void *a68_open_callback(a68_callback *callback, a68_callbacks *set,
                         a68_obj *proc, const char *file, int line);
-void a68_close_callback(a68_callback *callback);
+/* Free the entries that this thread uses since ENTRY was the innermost. */
+void a68_leave_entries(a68_entry *entry);
+
+/* The state before the call of a C function, and back to it after the call:
+   the C code may have left procedures with longjmp. */
+typedef struct a68_c_call {
+  a68_catch *catches;
+  a68_entry *entry;
+} a68_c_call;
+A68_INLINE a68_c_call a68_begin_c_call(void) {
+  return (a68_c_call){a68_catches, a68_entries};
+}
+A68_INLINE void a68_end_c_call(a68_c_call call) {
+  a68_catches = call.catches;
+  if (a68_entries != call.entry)
+    a68_leave_entries(call.entry);
+}
 
 /* The procedure for the entry I, and the mutator of this thread. */
 a68_obj *a68_called_back(a68_callbacks *set, int i, a68_mut **mut);
@@ -701,12 +725,12 @@ a68_obj *a68_called_back(a68_callbacks *set, int i, a68_mut **mut);
   A68_ENTRIES_8(n, 5, r, p, ##__VA_ARGS__)                                   \
   A68_ENTRIES_8(n, 6, r, p, ##__VA_ARGS__)                                   \
   A68_ENTRIES_8(n, 7, r, p, ##__VA_ARGS__)                                   \
-  static void *const entries_##n[A68_ENTRIES] = {                            \
+  static void *const functions_##n[A68_ENTRIES] = {                          \
       A68_ENTRY_NAMES_8(n, 0), A68_ENTRY_NAMES_8(n, 1),                      \
       A68_ENTRY_NAMES_8(n, 2), A68_ENTRY_NAMES_8(n, 3),                      \
       A68_ENTRY_NAMES_8(n, 4), A68_ENTRY_NAMES_8(n, 5),                      \
       A68_ENTRY_NAMES_8(n, 6), A68_ENTRY_NAMES_8(n, 7)};                     \
-  static a68_callbacks callbacks_##n = {entries_##n, 0, {0}}
+  static a68_callbacks callbacks_##n = {functions_##n, 0, {{0}}}
 
 /* --- Integers ------------------------------------------------------------- */
 

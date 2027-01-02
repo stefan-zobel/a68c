@@ -53,8 +53,6 @@ Lock random_lock;
 
 // Guards the entries of all callbacks.
 Lock callback_lock;
-// The open ones of this thread, the innermost first.
-thread_local constinit a68_callback *callbacks = nullptr;
 
 bool print_stats = false;
 
@@ -148,19 +146,6 @@ void a68_barrier(a68_mut *mut, a68_obj *obj, a68_slot *slot, void *value) {
 
 thread_local constinit a68_mut *a68_this_mutator = nullptr;
 
-void a68_leave_callbacks(const a68_catch *target) {
-  while (callbacks) {
-    if (target) {
-      const a68_catch *c = callbacks->catches;
-      while (c && c != target)
-        c = c->up;
-      if (!c)
-        return;  // it was opened before the clause was entered
-    }
-    a68_close_callback(callbacks);
-  }
-}
-
 bool a68_write_all(int fd, const char *data, size_t length) {
   while (length > 0) {
 #ifdef _WIN32
@@ -233,6 +218,7 @@ const a68_desc a68_proc_desc = {A68_SIZE(2), 2, 1, 0, 0,
 
 int *a68_stop_flag;
 __thread a68_catch *a68_catches;
+__thread a68_entry *a68_entries;
 
 // ---------------------------------------------------------------------------
 // Errors and the end of the program.
@@ -250,7 +236,7 @@ void a68_jump(a68_obj *frame, int clause, int label) {
     std::fputs("jump to a label of a clause that has been left\n", stderr);
     end(kAborted);
   }
-  a68_leave_callbacks(c);
+  a68_leave_entries(c->entry);
   a68_catches = c;
 #ifdef _WIN32
   longjmp(c->state, label);
@@ -347,43 +333,40 @@ void a68_no_procedure() { end(kSegmentFault); }
 
 void *a68_open_callback(a68_callback *callback, a68_callbacks *set,
                         a68_obj *proc, const char *file, int line) {
-  int entry;
+  *callback = {proc, file, line};
+  int i;
   {
     Guard guard(callback_lock);
     // The entry that was free for the longest time, more or less: a call
     // that comes too late then often finds that it has no procedure.
     int tried = 0;
-    entry = set->next;
-    while (set->active[entry] && ++tried < A68_ENTRIES)
-      entry = (entry + 1) % A68_ENTRIES;
-    if (tried == A68_ENTRIES)
-      entry = -1;
-    else {
-      set->active[entry] = callback;
-      set->next = (entry + 1) % A68_ENTRIES;
+    i = set->next;
+    while (set->entries[i].callback && ++tried < A68_ENTRIES)
+      i = (i + 1) % A68_ENTRIES;
+    if (tried == A68_ENTRIES) {
+      i = -1;
+    } else {
+      set->entries[i] = {callback, a68_entries};
+      set->next = (i + 1) % A68_ENTRIES;
     }
   }
-  if (entry < 0)
+  if (i < 0)
     a68_error(file, line, "too many procedures for C functions at a time");
-  *callback = {proc, set, entry, a68_catches, callbacks, file, line};
-  callbacks = callback;
-  return set->entries[entry];
+  a68_entries = &set->entries[i];
+  return set->functions[i];
 }
 
-void a68_close_callback(a68_callback *callback) {
-  // The C code may have left inner ones with longjmp.
-  a68_callback *c;
-  do {
-    c = callbacks;
-    Guard guard(callback_lock);
-    c->set->active[c->entry] = nullptr;
-    callbacks = c->up;
-  } while (c != callback);
-  a68_catches = callback->catches;
+void a68_leave_entries(a68_entry *entry) {
+  Guard guard(callback_lock);
+  while (a68_entries != entry) {
+    a68_entry *e = a68_entries;
+    a68_entries = e->up;
+    e->callback = nullptr;
+  }
 }
 
 a68_obj *a68_called_back(a68_callbacks *set, int i, a68_mut **mut) {
-  const a68_callback *callback = set->active[i];
+  const a68_callback *callback = set->entries[i].callback;
   if (!callback) {
     claim_end();
     a68_flush_output();
