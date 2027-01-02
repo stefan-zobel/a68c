@@ -1,18 +1,66 @@
 # TODO: ideas for later
 
-Ideas that are not planned yet. The larger topic of formats has a file of
-its own: [`TODO-formats.md`](TODO-formats.md).
+What is not planned yet. Formatted transput has a file of its own:
+[`TODO-formats.md`](TODO-formats.md).
 
-## Compact element access in hot code too
+## From ga68 after the state of the front end
 
-Today the compact element access of a row (`Gen#compactAccess`: a call of
-`Row#index1`, `Rt.elemI` and the like instead of the inline code) is used
-only in code that runs once and in methods that are too large for the JIT
-([`optimizations.md`](optimizations.md), sections 9 and 10); hot code keeps
-the inline access. If C2 inlines the calls, the compact access could be as
-fast in hot code as well, and the code would be smaller everywhere.
+[`PORTING.md`](PORTING.md), section 10, says which state of ga68 the front
+end follows and what was taken over later. These changes of ga68 are newer
+and not decided yet.
 
-To find out: measure the performance tests and the Rosetta programs with
-`A68J_COMPACT_ACCESS=every` against the default, alternately
-(`tools/perf_ab.py`), and compare the machine code of C2 for a few hot
-loops. Only if there is no measurable loss would the default change.
+### The brackets of the pragmat: `[| ... |]` instead of `[[ ... ]]`
+
+In the default stropping regime the scanner reads `]]` as the end of a
+pragmat and `[[` as its begin, wherever they stand. So nested subscripts are
+not accepted without a space:
+
+| Text | Result |
+|---|---|
+| `a[b[2]]` | error: unexpected close symbol, check for missing matching ']' |
+| `a[b[2] ]` | accepted |
+| `m[i[1]][i[2]]` | the same error |
+| `a[[] int (b)[1]]` | error: unrecognized pragmat '' |
+
+With `-fstropping=upper` there is no such pragmat, and all of them are
+accepted. The module `Genie_Formats` (`backend/lib/genieformats.a68`) writes
+`a[b[i] ]` for this reason.
+
+ga68 had the same defect. It was reported on its mailing list on 2026-12-27
+(<https://gcc.gnu.org/pipermail/algol68/2026-December/002073.html>), and since
+commit 90405f4f777d of 2026-12-28 the brackets are `[|` and `|]`: `[` begins
+a pragmat only before `|`, `]` is always a symbol of its own, and `|]` ends a
+pragmat only in the default stropping regime without `-std=algol68`. The
+representation can still change until GCC 17 is released.
+
+What a change touches here:
+
+- the keywords and three places of the scanner, in both compilers;
+- the programs that use `[[include ...]]` (`tests/extra/include-1.a68`,
+  `tests/extra/include/lib/sum.a68`, `tests/options/include-invalid-name.a68`,
+  `tests/options/include-tilde.a68`) and the copies of ga68 tests that do;
+- `docs/editor.md`, `docs/ga68-bug-reports.md` and `tools/gen_tmlanguage.py`;
+- programs with the old brackets are not accepted any more, unless both
+  forms are.
+
+### The operator `WORDEN`
+
+ga68 commit 9ad9f7f18: from `SIZETY int`, `real` and `bits` to the word
+modes. It was left out because it is only useful together with `nest C`,
+which the C back end now has.
+
+### `ISNAN`, `ISINF` and the power of complex numbers
+
+ga68 commit 14a576f7d6cd, in its standard prelude and its module `GNU`.
+
+### The name of a row as the result of a C function
+
+ga68 commit 65211df70b37 also accepts `proc ref [] int` as the mode of a
+formal hole for C. The C back end has rows as parameters and as results
+([`nest-c.md`](nest-c.md)), but not their names.
+
+## Formal holes for C
+
+- Procedures as parameters, so that a C function can call back.
+- The name of a C structure: as the result of a C function and as a C
+  variable (`nest C "&v"`).
